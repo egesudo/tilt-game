@@ -1,8 +1,9 @@
 import { CONFIG } from '../config';
 import { gravityFromTilt, stepTilt, targetTilt } from '../engine/tilt';
-import type { BallColor, LevelData } from '../level/schema';
+import type { BallColor, BumperObject, LevelData } from '../level/schema';
 import { addObjectPhysics, boardToWorld, type ObjectState } from '../objects';
 import { PhysicsWorld } from '../physics/world';
+import { bumperKick } from '../rules/bumper';
 import { evaluateHole } from '../rules/capture';
 import { MoveCounter } from '../rules/moves';
 import type { Quat, TiltInput, TiltVec, Vec3 } from '../types';
@@ -12,6 +13,7 @@ export type SimStatus = 'ready' | 'playing' | 'won' | 'failed';
 export type SimEvent =
   | { type: 'ballCaptured'; ballId: string; holeId: string; kind: 'goal' | 'trap' }
   | { type: 'ballSkimmed'; ballId: string; holeId: string }
+  | { type: 'bumperHit'; objectId: string; ballId: string }
   | { type: 'levelWon'; timeMs: number; moves: number }
   | { type: 'levelFailed'; reason: 'trap'; timeMs: number; moves: number };
 
@@ -45,12 +47,18 @@ export class Simulation {
   /** Ball/goal-hole pairs where the ball is currently over the hole without dropping. */
   private readonly over = new Set<string>();
   private readonly objState = new Map<string, ObjectState>();
+  private readonly bumpers: BumperObject[];
+  /** Ball/bumper pair → object-clock time of the last kick. */
+  private readonly lastKick = new Map<string, number>();
+  /** Object clock (ms): runs from load/restart regardless of the first move. */
+  private clock = 0;
 
   constructor(readonly level: LevelData) {
     this.world = new PhysicsWorld(level.board);
     this.maxTiltRad = deg2rad(level.board.maxTiltDeg);
     this.g = CONFIG.gravity * (level.board.gravityScale ?? 1);
     for (const o of level.objects) addObjectPhysics(this.world, o);
+    this.bumpers = level.objects.filter((o): o is BumperObject => o.type === 'bumper');
     this.placeBalls();
   }
 
@@ -81,6 +89,8 @@ export class Simulation {
     this.tiltVec = stepTilt(this.tiltVec, target, dt, deg2rad(CONFIG.maxTiltSpeedDeg));
     this.world.setGravity(gravityFromTilt(this.tiltVec, this.g));
     this.world.step();
+    this.clock += dt * 1000;
+    this.applyBumpers(events);
 
     let failed = false;
     for (const ball of this.ballState.values()) {
@@ -123,7 +133,30 @@ export class Simulation {
     return events;
   }
 
+  private applyBumpers(events: SimEvent[]): void {
+    if (this.bumpers.length === 0) return;
+    for (const ball of this.ballState.values()) {
+      if (ball.captured) continue;
+      const phys = this.world.getBall(ball.id);
+      if (!phys) continue;
+      for (const b of this.bumpers) {
+        const key = `${ball.id}:${b.id}`;
+        const last = this.lastKick.get(key);
+        if (last !== undefined && this.clock - last < CONFIG.bumperCooldownMs) continue;
+        const v = bumperKick(phys, b, CONFIG.ballRadius, CONFIG.bumperKickSpeed);
+        if (!v) continue;
+        this.world.setBallVelocity(ball.id, v);
+        this.lastKick.set(key, this.clock);
+        this.objState.set(b.id, { ...this.objState.get(b.id), hitAtMs: this.clock });
+        events.push({ type: 'bumperHit', objectId: b.id, ballId: ball.id });
+      }
+    }
+  }
+
   restart(): void {
+    this.clock = 0;
+    this.lastKick.clear();
+    this.objState.clear();
     this.state = 'ready';
     this.time = 0;
     this.tiltVec = { x: 0, y: 0 };

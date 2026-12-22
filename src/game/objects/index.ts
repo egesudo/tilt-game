@@ -3,6 +3,7 @@ import type { LevelObject } from '../level/schema';
 import type { PhysicsWorld } from '../physics/world';
 import type { Vec2, Vec3 } from '../types';
 import * as block from './block';
+import * as bumper from './bumper';
 import * as pillar from './pillar';
 import type { Materials } from './materials';
 import type { ObjectView } from './view';
@@ -25,6 +26,8 @@ export function addObjectPhysics(world: PhysicsWorld, o: LevelObject): void {
       return block.addPhysics(world, o);
     case 'pillar':
       return pillar.addPhysics(world, o);
+    case 'bumper':
+      return bumper.addPhysics(world, o);
     default:
       return; // other types get physics in later tasks of Plan 2
   }
@@ -38,6 +41,8 @@ export function createObjectView(o: LevelObject, mats: Materials, boardWallHeigh
       return block.createView(o, mats);
     case 'pillar':
       return pillar.createView(o, mats, boardWallHeight);
+    case 'bumper':
+      return bumper.createView(o, mats);
     default:
       return { root: new THREE.Group() };
   }

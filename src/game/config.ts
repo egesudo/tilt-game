@@ -28,6 +28,13 @@ export const CONFIG = {
   holePullForce: 2.0,
   sinkMs: 300,
 
+  // Obstacles
+  bumperKickSpeed: 6,
+  bumperCooldownMs: 120,
+  bumperContactSlop: 0.03,
+  bumperHeight: 0.5,
+  bumperFlashMs: 180,
+
   // Input
   gyroGain: 2.0,
   gyroDeadzoneDeg: 1.5,
