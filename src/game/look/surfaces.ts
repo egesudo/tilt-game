@@ -21,6 +21,36 @@ export const SEEDS: Record<SurfaceKey, number> = {
 
 export const RUBBER_STUDS_PER_TILE = 8;
 
+export type Channel = 'map' | 'normal' | 'rough';
+
+/** Which images each surface has, in storage order. */
+export const SURFACE_CHANNELS: Record<SurfaceKey, Channel[]> = {
+  felt: ['map', 'normal'],
+  feltNeutral: ['map', 'normal'],
+  wood: ['map', 'normal'],
+  brushed: ['map', 'rough'],
+  sand: ['map', 'normal'],
+  ice: ['map', 'normal', 'rough'],
+  rubber: ['map', 'normal'],
+  ramp: ['map', 'normal'],
+  chevron: ['map'],
+  contact: ['map'],
+};
+
+/** Placeholder RGBA (roughly each map's average) shown until a surface is generated. */
+export const SURFACE_TINT: Record<SurfaceKey, [number, number, number, number]> = {
+  felt: [180, 208, 188, 255],
+  feltNeutral: [242, 244, 242, 255],
+  wood: [244, 232, 212, 255],
+  brushed: [232, 232, 232, 255],
+  sand: [234, 217, 181, 255],
+  ice: [170, 212, 236, 255],
+  rubber: [226, 160, 184, 255],
+  ramp: [246, 186, 156, 255],
+  chevron: [255, 150, 136, 255],
+  contact: [0, 0, 0, 0],
+};
+
 type RGB = [number, number, number];
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const mix = (a: RGB, b: RGB, t: number): RGB => {
