@@ -1,9 +1,10 @@
 import { CONFIG } from '../config';
 import { gravityFromTilt, stepTilt, targetTilt } from '../engine/tilt';
-import type { BallColor, BumperObject, HillObject, LevelData, MoverObject, SpinnerObject } from '../level/schema';
+import type { BallColor, BoosterObject, BumperObject, HillObject, LevelData, MoverObject, SpinnerObject, ZoneMaterial, ZoneObject } from '../level/schema';
 import { addObjectPhysics, boardToWorld, type ObjectState } from '../objects';
 import { buildFloorField, hillsOf, terrainHeight } from '../objects/terrain';
-import { PhysicsWorld } from '../physics/world';
+import { DEFAULT_BALL_SURFACE, PhysicsWorld, type BallSurface } from '../physics/world';
+import { pointInRect, zoneAt } from '../rules/zones';
 import { bumperKick } from '../rules/bumper';
 import { evaluateHole } from '../rules/capture';
 import { moverPose, spinnerAngleDeg } from './kinematics';
@@ -31,6 +32,10 @@ export interface SimBall {
 }
 
 const deg2rad = (d: number) => (d * Math.PI) / 180;
+
+function surfaceFor(z: ZoneMaterial | 'none'): BallSurface {
+  return z === 'none' ? DEFAULT_BALL_SURFACE : { ...DEFAULT_BALL_SURFACE, ...CONFIG.zones[z] };
+}
 const CAPTURE = {
   captureSpeed: CONFIG.captureSpeed,
   pullRadiusFactor: CONFIG.holePullRadiusFactor,
@@ -54,6 +59,10 @@ export class Simulation {
   private readonly hills: HillObject[];
   private readonly movers: MoverObject[];
   private readonly spinners: SpinnerObject[];
+  private readonly zones: ZoneObject[];
+  private readonly boosters: BoosterObject[];
+  /** Zone each ball currently stands in ('none' = plain floor). */
+  private readonly ballZone = new Map<string, ZoneMaterial | 'none'>();
   /** Ball/bumper pair → object-clock time of the last kick. */
   private readonly lastKick = new Map<string, number>();
   /** Object clock (ms): runs from load/restart regardless of the first move. */
@@ -71,6 +80,8 @@ export class Simulation {
     this.bumpers = level.objects.filter((o): o is BumperObject => o.type === 'bumper');
     this.movers = level.objects.filter((o): o is MoverObject => o.type === 'mover');
     this.spinners = level.objects.filter((o): o is SpinnerObject => o.type === 'spinner');
+    this.zones = level.objects.filter((o): o is ZoneObject => o.type === 'zone');
+    this.boosters = level.objects.filter((o): o is BoosterObject => o.type === 'booster');
     this.publishKinematics(0);
     this.placeBalls();
   }
@@ -102,6 +113,7 @@ export class Simulation {
     this.tiltVec = stepTilt(this.tiltVec, target, dt, deg2rad(CONFIG.maxTiltSpeedDeg));
     this.world.setGravity(gravityFromTilt(this.tiltVec, this.g));
     this.driveKinematics((this.clock + dt * 1000) / 1000, false);
+    this.applyFloor();
     this.world.step();
     this.clock += dt * 1000;
     this.applyBumpers(events);
@@ -145,6 +157,29 @@ export class Simulation {
       events.push({ type: 'levelWon', timeMs: this.time, moves: this.moves });
     }
     return events;
+  }
+
+  /** Zone surfaces and booster pushes, from each ball's current position. */
+  private applyFloor(): void {
+    if (this.zones.length === 0 && this.boosters.length === 0) return;
+    for (const ball of this.ballState.values()) {
+      if (ball.captured) continue;
+      const phys = this.world.getBall(ball.id);
+      if (!phys) continue;
+      const p: [number, number] = [phys.pos.x, -phys.pos.z];
+      const z = zoneAt(this.zones, p) ?? 'none';
+      if (this.ballZone.get(ball.id) !== z) {
+        this.ballZone.set(ball.id, z);
+        this.world.setBallSurface(ball.id, surfaceFor(z));
+      }
+      for (const b of this.boosters) {
+        if (!pointInRect(p, b)) continue;
+        const a = (b.rotDeg * Math.PI) / 180;
+        const f = this.world.ballMass(ball.id) * CONFIG.boosterAccel;
+        // Local +y rotated counter-clockwise: (−sin a, cos a) in level space → world (x, −y).
+        this.world.applyForce(ball.id, { x: -Math.sin(a) * f, y: 0, z: -Math.cos(a) * f });
+      }
+    }
   }
 
   /** Moves every mover/spinner to its pose at `tSec`; `teleport` for load/restart. */
@@ -201,6 +236,8 @@ export class Simulation {
     this.lastKick.clear();
     this.objState.clear();
     this.driveKinematics(0, true);
+    for (const id of this.ballZone.keys()) this.world.setBallSurface(id, DEFAULT_BALL_SURFACE);
+    this.ballZone.clear();
     this.state = 'ready';
     this.time = 0;
     this.tiltVec = { x: 0, y: 0 };

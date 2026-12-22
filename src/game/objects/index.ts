@@ -3,6 +3,7 @@ import type { LevelObject } from '../level/schema';
 import type { PhysicsWorld } from '../physics/world';
 import type { Vec2, Vec3 } from '../types';
 import * as block from './block';
+import * as booster from './booster';
 import * as bumper from './bumper';
 import * as mover from './mover';
 import * as pillar from './pillar';
@@ -11,6 +12,7 @@ import * as spinner from './spinner';
 import type { Materials } from './materials';
 import type { ObjectView } from './view';
 import * as wall from './wall';
+import * as zone from './zone';
 
 export type { Materials } from './materials';
 export type { ObjectState, ObjectView } from './view';
@@ -58,6 +60,10 @@ export function createObjectView(o: LevelObject, mats: Materials, boardWallHeigh
       return mover.createView(o, mats, boardWallHeight);
     case 'spinner':
       return spinner.createView(o, mats);
+    case 'zone':
+      return zone.createView(o);
+    case 'booster':
+      return booster.createView(o);
     default:
       return { root: new THREE.Group() };
   }

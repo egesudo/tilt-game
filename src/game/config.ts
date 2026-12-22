@@ -36,6 +36,12 @@ export const CONFIG = {
   bumperFlashMs: 180,
   terrainCellsPerUnit: 4,
   spinnerHeight: 0.5,
+  zones: {
+    ice: { friction: 0.02, linearDamping: 0, angularDamping: 0.02 },
+    sand: { linearDamping: 2.5, angularDamping: 2.5 },
+    rubber: { restitution: 0.85 },
+  },
+  boosterAccel: 14,
   spinnerWidth: 0.3,
   /** Board walls reach this far below the floor so a pit next to a wall can never open a gap. */
   wallFootY: -2,

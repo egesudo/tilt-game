@@ -26,6 +26,20 @@ export type StaticShape =
 
 const yRotation = (rotY: number) => ({ x: 0, y: Math.sin(rotY / 2), z: 0, w: Math.cos(rotY / 2) });
 
+export interface BallSurface {
+  friction: number;
+  restitution: number;
+  linearDamping: number;
+  angularDamping: number;
+}
+
+export const DEFAULT_BALL_SURFACE: BallSurface = {
+  friction: CONFIG.ballFriction,
+  restitution: CONFIG.ballRestitution,
+  linearDamping: CONFIG.ballLinearDamping,
+  angularDamping: CONFIG.ballAngularDamping,
+};
+
 export interface BallState {
   pos: Vec3;
   vel: Vec3;
@@ -175,6 +189,34 @@ export class PhysicsWorld {
       body,
     );
     this.balls.set(id, body);
+  }
+
+  /**
+   * Changes how the ball meets the floor (zones). Low friction uses Min and high bounce uses Max,
+   * so the zone value is the one that actually applies against the floor.
+   */
+  setBallSurface(id: string, s: BallSurface): void {
+    const body = this.balls.get(id);
+    if (!body) return;
+    const c = body.collider(0);
+    const Rule = RAPIER.CoefficientCombineRule;
+    c.setFriction(s.friction);
+    c.setFrictionCombineRule(s.friction < CONFIG.ballFriction ? Rule.Min : Rule.Average);
+    c.setRestitution(s.restitution);
+    c.setRestitutionCombineRule(s.restitution > CONFIG.ballRestitution ? Rule.Max : Rule.Average);
+    body.setLinearDamping(s.linearDamping);
+    body.setAngularDamping(s.angularDamping);
+  }
+
+  ballSurface(id: string): BallSurface | undefined {
+    const body = this.balls.get(id);
+    if (!body) return undefined;
+    const c = body.collider(0);
+    return { friction: c.friction(), restitution: c.restitution(), linearDamping: body.linearDamping(), angularDamping: body.angularDamping() };
+  }
+
+  ballMass(id: string): number {
+    return this.balls.get(id)?.mass() ?? 0;
   }
 
   removeBall(id: string): void {

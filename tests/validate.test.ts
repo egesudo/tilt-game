@@ -153,4 +153,11 @@ describe('validateLevel', () => {
       expect(validateLevel(b).ok).toBe(false);
     }
   });
+
+  test('rejects a zone or booster over a hill', () => {
+    const l = base();
+    l.objects.push({ id: 'hl', type: 'hill', pos: [-3, 0], radius: 1.5, height: 0.5 });
+    l.objects.push({ id: 'zn', type: 'zone', material: 'ice', pos: [-2, 0], size: [2, 2], rotDeg: 0 });
+    expect(paths(l)).toContain('objects[2].pos');
+  });
 });

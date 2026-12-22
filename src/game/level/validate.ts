@@ -103,6 +103,8 @@ export function validateLevel(data: unknown): ValidationResult {
   const solids: ((p: [number, number]) => boolean)[] = [];
   const hills: { pos: [number, number]; r: number }[] = [];
   const checkpointIds = new Set<string>();
+  /** Flat pads that must not sit on a hill: [path, footprint as circle-ish bounds]. */
+  const flatPads: { path: string; pos: [number, number]; reach: number }[] = [];
   const range = (o: Obj, key: string, min: number, max: number, path: string, optional = false) => {
     const v = o[key];
     if (v === undefined && optional) return;
@@ -187,6 +189,10 @@ export function validateLevel(data: unknown): ValidationResult {
           break;
         case 'zone':
           if (!ZONE_MATERIALS.includes(o.material as never)) err(`${p}.material`, 'Unknown zone material');
+          flatPads.push({ path: `${p}.pos`, pos, reach: Math.hypot((size as [number, number])[0], (size as [number, number])[1]) / 2 });
+          break;
+        case 'booster':
+          flatPads.push({ path: `${p}.pos`, pos, reach: Math.hypot((size as [number, number])[0], (size as [number, number])[1]) / 2 });
           break;
         case 'checkpoint':
           range(o, 'radius', 0.4, 1.5, p);
@@ -194,6 +200,12 @@ export function validateLevel(data: unknown): ValidationResult {
           break;
       }
     });
+  }
+
+  for (const f of flatPads) {
+    if (hills.some((k) => Math.hypot(k.pos[0] - f.pos[0], k.pos[1] - f.pos[1]) < k.r + f.reach)) {
+      err(f.path, 'Floor zones and boosters must lie on flat floor, away from hills');
+    }
   }
 
   balls.forEach((b, i) => {
