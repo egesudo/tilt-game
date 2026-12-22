@@ -1,0 +1,40 @@
+import * as THREE from 'three';
+import type { CheckpointObject } from '../level/schema';
+import { PALETTE } from './materials';
+import type { ObjectView } from './view';
+
+const SUCCESS = 0x3e9b6e;
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Flat ring on the floor (no collider). Coral until collected, then green and fading back. */
+export function createView(o: CheckpointObject): ObjectView {
+  const mat = new THREE.MeshStandardMaterial({ color: PALETTE.accent, roughness: 0.4, emissive: PALETTE.accent, emissiveIntensity: 0.15, transparent: true });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(o.radius, 0.06, 12, 64), mat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(o.pos[0], 0.07, -o.pos[1]);
+  ring.castShadow = true;
+  const still = reducedMotion();
+  let passedAt: number | null = null;
+  return {
+    root: ring,
+    update(state, now) {
+      if (state?.passed) {
+        if (passedAt === null) {
+          passedAt = now;
+          mat.color.setHex(SUCCESS);
+          mat.emissive.setHex(SUCCESS);
+        }
+        const k = still ? 1 : Math.min(1, (now - passedAt) / 400);
+        mat.opacity = 1 - 0.55 * k;
+        ring.scale.setScalar(still ? 1 : 1 + 0.15 * Math.sin(Math.PI * k));
+      } else if (passedAt !== null) {
+        passedAt = null;
+        mat.color.setHex(PALETTE.accent);
+        mat.emissive.setHex(PALETTE.accent);
+        mat.opacity = 1;
+        ring.scale.setScalar(1);
+      }
+    },
+    dispose: () => mat.dispose(),
+  };
+}

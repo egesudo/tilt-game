@@ -22,5 +22,34 @@ export function createView(h: HoleSpec, mats: Materials): ObjectView {
   ring.position.y = 0.004;
   group.add(ring);
   group.userData = { holeId: h.id };
-  return { root: group, dispose: () => own?.dispose() };
+
+  // Cap shown while the goal waits for its checkpoints; it slides aside when they are collected.
+  let lid: THREE.Mesh | null = null;
+  let openedAt: number | null = null;
+  if (h.kind === 'goal') {
+    lid = new THREE.Mesh(new THREE.CylinderGeometry(h.radius + 0.1, h.radius + 0.1, 0.05, 48), mats.wall);
+    lid.position.y = 0.03;
+    lid.castShadow = true;
+    lid.visible = false;
+    group.add(lid);
+  }
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return {
+    root: group,
+    update(state, now) {
+      if (!lid) return;
+      if (state?.locked) {
+        openedAt = null;
+        lid.visible = true;
+        lid.position.x = 0;
+        return;
+      }
+      if (!lid.visible) return;
+      openedAt ??= now;
+      const k = still ? 1 : Math.min(1, (now - openedAt) / 250);
+      lid.position.x = k * (h.radius * 2 + 0.3);
+      lid.visible = k < 1;
+    },
+    dispose: () => own?.dispose(),
+  };
 }

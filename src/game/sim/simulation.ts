@@ -1,12 +1,13 @@
 import { CONFIG } from '../config';
 import { gravityFromTilt, stepTilt, targetTilt } from '../engine/tilt';
-import type { BallColor, BoosterObject, BumperObject, HillObject, LevelData, MoverObject, SpinnerObject, ZoneMaterial, ZoneObject } from '../level/schema';
+import type { BallColor, BoosterObject, BumperObject, CheckpointObject, HillObject, LevelData, MoverObject, SpinnerObject, ZoneMaterial, ZoneObject } from '../level/schema';
 import { addObjectPhysics, boardToWorld, type ObjectState } from '../objects';
 import { buildFloorField, hillsOf, terrainHeight } from '../objects/terrain';
 import { DEFAULT_BALL_SURFACE, PhysicsWorld, type BallSurface } from '../physics/world';
 import { pointInRect, zoneAt } from '../rules/zones';
 import { bumperKick } from '../rules/bumper';
 import { evaluateHole } from '../rules/capture';
+import { CheckpointSet } from '../rules/checkpoints';
 import { evaluateGoal, holeAccepts } from '../rules/goals';
 import { moverPose, spinnerAngleDeg } from './kinematics';
 import { moverHeight } from '../objects/mover';
@@ -20,6 +21,8 @@ export type SimEvent =
   | { type: 'ballSkimmed'; ballId: string; holeId: string }
   | { type: 'bumperHit'; objectId: string; ballId: string }
   | { type: 'ballRejected'; ballId: string; holeId: string }
+  | { type: 'checkpointCollected'; objectId: string; remaining: number }
+  | { type: 'goalsUnlocked' }
   | { type: 'levelWon'; timeMs: number; moves: number }
   | { type: 'levelFailed'; reason: 'trap'; timeMs: number; moves: number };
 
@@ -60,6 +63,10 @@ export class Simulation {
   private readonly bumpers: BumperObject[];
   private readonly hills: HillObject[];
   private readonly holeKind = new Map<string, 'goal' | 'trap'>();
+  private readonly rings: CheckpointObject[];
+  private readonly checkpoints: CheckpointSet | null;
+  /** Ball/ring pairs where the ball centre is currently inside the ring. */
+  private readonly inRing = new Set<string>();
   private readonly movers: MoverObject[];
   private readonly spinners: SpinnerObject[];
   private readonly zones: ZoneObject[];
@@ -86,6 +93,10 @@ export class Simulation {
     this.spinners = level.objects.filter((o): o is SpinnerObject => o.type === 'spinner');
     this.zones = level.objects.filter((o): o is ZoneObject => o.type === 'zone');
     this.boosters = level.objects.filter((o): o is BoosterObject => o.type === 'booster');
+    const wanted = level.goal.checkpoints ?? [];
+    this.rings = level.objects.filter((o): o is CheckpointObject => o.type === 'checkpoint' && wanted.includes(o.id));
+    this.checkpoints = wanted.length ? new CheckpointSet(wanted) : null;
+    this.publishLocks();
     this.publishKinematics(0);
     this.placeBalls();
   }
@@ -134,6 +145,8 @@ export class Simulation {
         const entered = inside && !this.over.has(key);
         if (inside) this.over.add(key);
         else this.over.delete(key);
+        // A capped goal hole is solid floor until every checkpoint is collected.
+        if (hole.kind === 'goal' && this.goalsLocked) continue;
         // A coloured goal hole only opens for its own colour: other balls roll over it.
         if (!holeAccepts(hole, ball)) {
           if (entered) events.push({ type: 'ballRejected', ballId: ball.id, holeId: hole.id });
@@ -154,6 +167,8 @@ export class Simulation {
       }
     }
 
+    this.collectRings(events);
+
     // All captures of this step are judged together; a trap outranks a goal.
     let inGoal = 0;
     let inTrap = 0;
@@ -167,7 +182,7 @@ export class Simulation {
       ballCount: this.level.balls.length,
       inGoal,
       inTrap,
-      checkpointsDone: true,
+      checkpointsDone: !this.goalsLocked,
     });
     if (verdict === 'failed') {
       this.state = 'failed';
@@ -177,6 +192,44 @@ export class Simulation {
       events.push({ type: 'levelWon', timeMs: this.time, moves: this.moves });
     }
     return events;
+  }
+
+  private get goalsLocked(): boolean {
+    return this.checkpoints !== null && !this.checkpoints.done;
+  }
+
+  holeLocked(id: string): boolean {
+    return this.holeKind.get(id) === 'goal' && this.goalsLocked;
+  }
+
+  private publishLocks(): void {
+    for (const [id, kind] of this.holeKind) if (kind === 'goal') this.objState.set(id, { locked: this.goalsLocked });
+  }
+
+  private collectRings(events: SimEvent[]): void {
+    if (!this.checkpoints) return;
+    const wasLocked = this.goalsLocked;
+    for (const ball of this.ballState.values()) {
+      if (ball.captured) continue;
+      for (const r of this.rings) {
+        const key = `${ball.id}:${r.id}`;
+        const inside = Math.hypot(ball.pos.x - r.pos[0], ball.pos.z + r.pos[1]) < r.radius;
+        if (!inside) {
+          this.inRing.delete(key);
+          continue;
+        }
+        if (this.inRing.has(key)) continue;
+        this.inRing.add(key);
+        if (this.checkpoints.collect(r.id)) {
+          this.objState.set(r.id, { ...this.objState.get(r.id), passed: true });
+          events.push({ type: 'checkpointCollected', objectId: r.id, remaining: this.checkpoints.remaining });
+        }
+      }
+    }
+    if (wasLocked && !this.goalsLocked) {
+      this.publishLocks();
+      events.push({ type: 'goalsUnlocked' });
+    }
   }
 
   /** Zone surfaces and booster pushes, from each ball's current position. */
@@ -258,6 +311,9 @@ export class Simulation {
     this.driveKinematics(0, true);
     for (const id of this.ballZone.keys()) this.world.setBallSurface(id, DEFAULT_BALL_SURFACE);
     this.ballZone.clear();
+    this.checkpoints?.reset();
+    this.inRing.clear();
+    this.publishLocks();
     this.state = 'ready';
     this.time = 0;
     this.tiltVec = { x: 0, y: 0 };

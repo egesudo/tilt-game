@@ -7,7 +7,8 @@ export interface ObjectState {
   rotDeg?: number;
   hitAtMs?: number;
   passed?: boolean;
-  isNext?: boolean;
+  /** Goal holes: capped until every checkpoint is collected. */
+  locked?: boolean;
 }
 
 /** A level object's visual: its scene graph plus optional per-frame update and cleanup. */

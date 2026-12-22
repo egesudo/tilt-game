@@ -5,6 +5,7 @@ import type { Vec2, Vec3 } from '../types';
 import * as block from './block';
 import * as booster from './booster';
 import * as bumper from './bumper';
+import * as checkpoint from './checkpoint';
 import * as mover from './mover';
 import * as pillar from './pillar';
 import * as ramp from './ramp';
@@ -64,6 +65,8 @@ export function createObjectView(o: LevelObject, mats: Materials, boardWallHeigh
       return zone.createView(o);
     case 'booster':
       return booster.createView(o);
+    case 'checkpoint':
+      return checkpoint.createView(o);
     default:
       return { root: new THREE.Group() };
   }

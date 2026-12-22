@@ -64,11 +64,12 @@ test('materials dispose per-level ring materials', () => {
     { id: 'b', pos: [2, 0], radius: 0.5, kind: 'goal', color: 'coral' },
   ];
   const views = holes.map((h) => createHoleView(h, mats));
+  const shared = new Set(Object.values(mats).filter((v): v is THREE.Material => v instanceof THREE.Material));
   const own: THREE.Material[] = [];
   for (const v of views) {
     v.root.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-      if (m && m !== mats.holeInside && m !== mats.goalRing && !own.includes(m)) own.push(m);
+      if (m && !shared.has(m) && !own.includes(m)) own.push(m);
     });
   }
   expect(own.length).toBe(2);
