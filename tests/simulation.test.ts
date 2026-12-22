@@ -130,4 +130,30 @@ describe('Simulation', () => {
     expect(a.x).toBeCloseTo(b.x, 6);
     expect(a.z).toBeCloseTo(b.z, 6);
   });
+
+  test('coloured goal hole ignores a ball of another colour', () => {
+    const l = level();
+    l.balls = [{ id: 'b1', pos: [0, -6], color: 'coral' }];
+    l.holes = [
+      { id: 'blue', pos: [0, 0], radius: 0.6, kind: 'goal', color: 'blue' },
+      { id: 'coral', pos: [3, 7.2], radius: 0.6, kind: 'goal', color: 'coral' },
+    ];
+    const sim = new Simulation(l);
+    const rejected: SimEvent[] = [];
+    // Roll slowly up across the blue hole: it must not swallow (or pull) the coral ball.
+    for (let i = 0; i < 4 * 120; i++) for (const e of sim.step({ x: 0, y: 0.25, engaged: true })) if (e.type === 'ballRejected') rejected.push(e);
+    expect(sim.balls()[0].captured).toBe(false);
+    expect(sim.balls()[0].pos.z).toBeLessThan(-1); // went past the hole
+    expect(rejected.length).toBe(1);
+    sim.dispose();
+  });
+
+  test('coloured goal hole takes its own colour', () => {
+    const l = level();
+    l.balls = [{ id: 'b1', pos: [0, -6], color: 'blue' }];
+    l.holes = [{ id: 'blue', pos: [0, 7.2], radius: 0.55, kind: 'goal', color: 'blue' }];
+    const sim = new Simulation(l);
+    expect(runUntil(sim, UP, 20, (e) => e.type === 'levelWon')).not.toBeNull();
+    sim.dispose();
+  });
 });

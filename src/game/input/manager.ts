@@ -131,7 +131,7 @@ export class InputManager {
     y = Math.max(-1, Math.min(1, y * s));
     // A move is judged on the final board tilt the player asked for (spec: > 3°).
     const engaged = this.source === 'touch' ? touching : this.overThreshold(x, y);
-    return { x, y, engaged };
+    return { x, y, engaged, instantRelease: this.source === 'touch' };
   }
 
   private overThreshold(x: number, y: number): boolean {

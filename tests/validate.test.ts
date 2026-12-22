@@ -92,7 +92,7 @@ describe('validateLevel', () => {
       { id: 'o10', type: 'booster', pos: [0, 1], size: [1, 1.5], rotDeg: 0 },
       { id: 'o11', type: 'checkpoint', pos: [3, -2], radius: 0.8 },
     ];
-    l.goal = { type: 'allBallsInGoals', checkpoints: { order: ['o11'], strict: false }, maxMoves: 5, timeLimitSec: 60 };
+    l.goal = { type: 'allBallsInGoals', checkpoints: ['o11'] };
     const r = validateLevel(l);
     expect(r.ok ? [] : r.errors).toEqual([]);
   });
@@ -109,22 +109,32 @@ describe('validateLevel', () => {
     expect(paths(l)).toContain('balls[0].pos');
   });
 
-  test('matchColors needs a coloured goal for every ball colour', () => {
+  test('every ball needs a goal hole that accepts it', () => {
     const l = base();
-    l.goal = { type: 'matchColors' };
     l.balls = [{ id: 'b1', pos: [0, -6], color: 'coral' }];
     l.holes = [{ id: 'h1', pos: [0, 6], radius: 0.55, kind: 'goal', color: 'blue' }];
-    expect(paths(l)).toContain('goal');
+    expect(paths(l)).toContain('balls[0].color');
     l.holes[0].color = 'coral';
     expect(paths(l)).toEqual([]);
-    l.balls[0].color = undefined;
-    expect(paths(l)).toContain('balls[0].color');
+    l.holes[0].color = undefined; // an uncoloured goal takes any ball
+    expect(paths(l)).toEqual([]);
   });
 
-  test('checkpoint order must reference checkpoints', () => {
+  test('checkpoints must reference checkpoint objects once', () => {
     const l = base();
-    l.goal = { type: 'allBallsInGoals', checkpoints: { order: ['w1'], strict: true } };
-    expect(paths(l)).toContain('goal.checkpoints.order');
+    l.goal = { type: 'allBallsInGoals', checkpoints: ['w1'] };
+    expect(paths(l)).toContain('goal.checkpoints');
+  });
+
+  test('removed options are rejected', () => {
+    for (const goal of [
+      { type: 'matchColors' },
+      { type: 'allBallsInGoals', maxMoves: 4 },
+      { type: 'allBallsInGoals', timeLimitSec: 30 },
+      { type: 'allBallsInGoals', checkpoints: { order: [], strict: true } },
+    ]) {
+      expect(validateLevel({ ...base(), goal }).ok).toBe(false);
+    }
   });
 
   test('rejects a hole on a hill', () => {

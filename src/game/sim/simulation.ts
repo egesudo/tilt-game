@@ -7,6 +7,7 @@ import { DEFAULT_BALL_SURFACE, PhysicsWorld, type BallSurface } from '../physics
 import { pointInRect, zoneAt } from '../rules/zones';
 import { bumperKick } from '../rules/bumper';
 import { evaluateHole } from '../rules/capture';
+import { evaluateGoal, holeAccepts } from '../rules/goals';
 import { moverPose, spinnerAngleDeg } from './kinematics';
 import { moverHeight } from '../objects/mover';
 import { MoveCounter } from '../rules/moves';
@@ -18,6 +19,7 @@ export type SimEvent =
   | { type: 'ballCaptured'; ballId: string; holeId: string; kind: 'goal' | 'trap' }
   | { type: 'ballSkimmed'; ballId: string; holeId: string }
   | { type: 'bumperHit'; objectId: string; ballId: string }
+  | { type: 'ballRejected'; ballId: string; holeId: string }
   | { type: 'levelWon'; timeMs: number; moves: number }
   | { type: 'levelFailed'; reason: 'trap'; timeMs: number; moves: number };
 
@@ -57,6 +59,7 @@ export class Simulation {
   private readonly objState = new Map<string, ObjectState>();
   private readonly bumpers: BumperObject[];
   private readonly hills: HillObject[];
+  private readonly holeKind = new Map<string, 'goal' | 'trap'>();
   private readonly movers: MoverObject[];
   private readonly spinners: SpinnerObject[];
   private readonly zones: ZoneObject[];
@@ -70,6 +73,7 @@ export class Simulation {
 
   constructor(readonly level: LevelData) {
     this.hills = hillsOf(level.objects);
+    for (const h of level.holes) this.holeKind.set(h.id, h.kind);
     const floor = this.hills.length
       ? buildFloorField(level.board.width, level.board.depth, this.hills, CONFIG.terrainCellsPerUnit)
       : undefined;
@@ -104,7 +108,7 @@ export class Simulation {
     const dt = CONFIG.physicsDt;
     const events: SimEvent[] = [];
 
-    this.moveCounter.update(input.engaged, dt * 1000);
+    this.moveCounter.update(input.engaged, dt * 1000, input.instantRelease);
     if (this.state === 'ready' && this.moveCounter.count > 0) this.state = 'playing';
     if (this.state === 'playing') this.time += dt * 1000;
 
@@ -118,7 +122,6 @@ export class Simulation {
     this.clock += dt * 1000;
     this.applyBumpers(events);
 
-    let failed = false;
     for (const ball of this.ballState.values()) {
       if (ball.captured) continue;
       const phys = this.world.getBall(ball.id);
@@ -126,6 +129,16 @@ export class Simulation {
       ball.pos = phys.pos;
       ball.rot = phys.rot;
       for (const hole of this.level.holes) {
+        const key = `${ball.id}:${hole.id}`;
+        const inside = Math.hypot(phys.pos.x - hole.pos[0], phys.pos.z + hole.pos[1]) < hole.radius;
+        const entered = inside && !this.over.has(key);
+        if (inside) this.over.add(key);
+        else this.over.delete(key);
+        // A coloured goal hole only opens for its own colour: other balls roll over it.
+        if (!holeAccepts(hole, ball)) {
+          if (entered) events.push({ type: 'ballRejected', ballId: ball.id, holeId: hole.id });
+          continue;
+        }
         const v = evaluateHole(phys, hole, CAPTURE);
         if (v.kind === 'capture') {
           ball.captured = true;
@@ -134,25 +147,32 @@ export class Simulation {
           ball.pos = { x: hole.pos[0], y: phys.pos.y, z: hole.pos[1] === 0 ? 0 : -hole.pos[1] };
           this.world.removeBall(ball.id);
           events.push({ type: 'ballCaptured', ballId: ball.id, holeId: hole.id, kind: hole.kind });
-          if (hole.kind === 'trap') failed = true;
           break;
         }
         if (v.kind === 'pull') this.world.applyForce(ball.id, v.force);
-        const key = `${ball.id}:${hole.id}`;
-        const inside = Math.hypot(phys.pos.x - hole.pos[0], phys.pos.z + hole.pos[1]) < hole.radius;
-        if (inside && !this.over.has(key)) {
-          this.over.add(key);
-          if (hole.kind === 'goal') events.push({ type: 'ballSkimmed', ballId: ball.id, holeId: hole.id });
-        } else if (!inside) {
-          this.over.delete(key);
-        }
+        if (entered && hole.kind === 'goal') events.push({ type: 'ballSkimmed', ballId: ball.id, holeId: hole.id });
       }
     }
 
-    if (failed) {
+    // All captures of this step are judged together; a trap outranks a goal.
+    let inGoal = 0;
+    let inTrap = 0;
+    for (const b of this.ballState.values()) {
+      if (!b.capturedIn) continue;
+      if (this.holeKind.get(b.capturedIn) === 'trap') inTrap++;
+      else inGoal++;
+    }
+    const verdict = evaluateGoal({
+      minBalls: this.level.goal.minBalls ?? this.level.balls.length,
+      ballCount: this.level.balls.length,
+      inGoal,
+      inTrap,
+      checkpointsDone: true,
+    });
+    if (verdict === 'failed') {
       this.state = 'failed';
       events.push({ type: 'levelFailed', reason: 'trap', timeMs: this.time, moves: this.moves });
-    } else if ([...this.ballState.values()].every((b) => b.captured)) {
+    } else if (verdict === 'won') {
       this.state = 'won';
       events.push({ type: 'levelWon', timeMs: this.time, moves: this.moves });
     }

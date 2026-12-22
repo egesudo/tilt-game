@@ -219,39 +219,34 @@ export function validateLevel(data: unknown): ValidationResult {
   });
 
   const goal = data.goal;
-  if (!isObj(goal) || (goal.type !== 'allBallsInGoals' && goal.type !== 'matchColors')) {
+  if (!isObj(goal) || goal.type !== 'allBallsInGoals') {
     err('goal', 'Unknown goal type');
   } else {
+    for (const key of Object.keys(goal)) {
+      if (!['type', 'minBalls', 'checkpoints'].includes(key)) err(`goal.${key}`, `Unknown goal option "${key}"`);
+    }
     if (goal.minBalls !== undefined && (!Number.isInteger(goal.minBalls) || (goal.minBalls as number) < 1 || (goal.minBalls as number) > balls.length)) {
       err('goal.minBalls', 'minBalls must be 1…number of balls');
     }
-    if (goal.maxMoves !== undefined && (!Number.isInteger(goal.maxMoves) || (goal.maxMoves as number) < 1)) {
-      err('goal.maxMoves', 'maxMoves must be a whole number ≥ 1');
-    }
-    if (goal.timeLimitSec !== undefined && (!isNum(goal.timeLimitSec) || goal.timeLimitSec < 3 || goal.timeLimitSec > 600)) {
-      err('goal.timeLimitSec', 'timeLimitSec must be 3–600');
-    }
     if (goal.checkpoints !== undefined) {
       const c = goal.checkpoints;
-      if (!isObj(c) || typeof c.strict !== 'boolean' || !Array.isArray(c.order) || c.order.length === 0) {
-        err('goal.checkpoints', 'checkpoints needs order[] and strict');
-      } else if (
-        !c.order.every((id) => typeof id === 'string' && checkpointIds.has(id)) ||
-        new Set(c.order).size !== c.order.length
+      if (
+        !Array.isArray(c) ||
+        c.length === 0 ||
+        !c.every((id) => typeof id === 'string' && checkpointIds.has(id)) ||
+        new Set(c).size !== c.length
       ) {
-        err('goal.checkpoints.order', 'Order must list each checkpoint object once');
-      }
-    }
-    if (goal.type === 'matchColors') {
-      balls.forEach((b, i) => {
-        if (b.color === undefined) err(`balls[${i}].color`, 'matchColors needs a colour on every ball');
-      });
-      const colours = new Set(balls.map((b) => b.color).filter((c) => c !== undefined));
-      for (const c of colours) {
-        if (!holes.some((h) => h.kind === 'goal' && h.color === c)) err('goal', `No goal hole for colour ${String(c)}`);
+        err('goal.checkpoints', 'checkpoints must list each checkpoint object once');
       }
     }
   }
+  // Every ball needs a goal hole that takes it (a coloured hole only takes its own colour).
+  balls.forEach((b, i) => {
+    const colour = b.color ?? 'silver';
+    if (!holes.some((h) => h.kind === 'goal' && (h.color === undefined || h.color === colour))) {
+      err(`balls[${i}].color`, `No goal hole accepts a ${String(colour)} ball`);
+    }
+  });
 
   return errors.length ? { ok: false, errors } : { ok: true, level: data as unknown as LevelData };
 }

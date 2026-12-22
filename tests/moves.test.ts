@@ -41,3 +41,19 @@ test('reset clears the count', () => {
   m.update(true, 16);
   expect(m.count).toBe(1);
 });
+
+test('two touch taps 100 ms apart are two moves', () => {
+  const m = new MoveCounter(250);
+  for (let i = 0; i < 6; i++) m.update(true, 16, true);
+  for (let i = 0; i < 6; i++) m.update(false, 16, true); // finger up for ~100 ms
+  m.update(true, 16, true);
+  expect(m.count).toBe(2);
+});
+
+test('a 100 ms gyro dip stays one move', () => {
+  const m = new MoveCounter(250);
+  for (let i = 0; i < 6; i++) m.update(true, 16);
+  for (let i = 0; i < 6; i++) m.update(false, 16);
+  m.update(true, 16);
+  expect(m.count).toBe(1);
+});

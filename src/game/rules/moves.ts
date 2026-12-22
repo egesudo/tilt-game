@@ -6,13 +6,18 @@ export class MoveCounter {
 
   constructor(private readonly releaseMs: number) {}
 
-  update(engaged: boolean, dtMs: number): void {
+  /** `instantRelease` (touch): lifting the finger ends the move at once, so every touch is a move. */
+  update(engaged: boolean, dtMs: number, instantRelease = false): void {
     if (engaged) {
       if (this.released) {
         this.n++;
         this.released = false;
       }
       this.idleMs = 0;
+      return;
+    }
+    if (instantRelease) {
+      this.released = true;
       return;
     }
     this.idleMs += dtMs;

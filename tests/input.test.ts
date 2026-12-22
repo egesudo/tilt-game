@@ -197,6 +197,15 @@ describe('InputManager', () => {
     expect(m.read(1 / 60).engaged).toBe(true);
   });
 
+  test('touch input is marked instantRelease', () => {
+    const el = new EventTarget() as unknown as HTMLElement;
+    const m = new InputManager(el, { ...defaultSettings(), controlMode: 'touch' }, { gyro: fakeGyro('granted'), keyboard: noKeys, touchDevice: true });
+    expect(m.read(1 / 60).instantRelease).toBe(true);
+    const keys: KeyboardSource = { read: () => ({ x: 0, y: 1, active: true }), dispose() {} };
+    const k = new InputManager(el, defaultSettings(), { gyro: fakeGyro('granted'), keyboard: keys, touchDevice: false });
+    expect(k.read(1 / 60).instantRelease).toBeFalsy();
+  });
+
   test('keyboard overrides while a key is held', () => {
     const el = new EventTarget() as unknown as HTMLElement;
     const keys: KeyboardSource = { read: () => ({ x: 0, y: 1, active: true }), dispose() {} };

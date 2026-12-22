@@ -157,13 +157,13 @@ export const OBJECT_TYPES: readonly ObjectType[] = [
   'wall', 'block', 'pillar', 'bumper', 'ramp', 'hill', 'mover', 'spinner', 'zone', 'booster', 'checkpoint',
 ];
 
+/** Forgiving by design (spec 2): no time or move limits, no order or colour losses. */
 export interface GoalSpec {
-  type: 'allBallsInGoals' | 'matchColors';
-  /** How many balls must reach a goal; defaults to all of them. */
+  type: 'allBallsInGoals';
+  /** How many balls must reach a goal; defaults to all of them. Extra balls may be lost. */
   minBalls?: number;
-  checkpoints?: { order: string[]; strict: boolean };
-  maxMoves?: number;
-  timeLimitSec?: number;
+  /** Checkpoint ids to collect, in any order, before the goal holes open. */
+  checkpoints?: string[];
 }
 
 export interface LevelData {

@@ -18,6 +18,8 @@ export interface TiltInput {
   x: number;
   y: number;
   engaged: boolean;
+  /** Touch: a move ends when the finger lifts (each touch is its own move). */
+  instantRelease?: boolean;
 }
 
 /**
