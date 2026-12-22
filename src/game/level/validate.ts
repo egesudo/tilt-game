@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { terrainHeight } from '../objects/terrain';
 import { BALL_COLORS, OBJECT_TYPES, SURFACE_MATERIALS, ZONE_MATERIALS, type LevelData } from './schema';
 
 /** Upper bounds so a shared level can never exhaust the device. */
@@ -16,6 +17,8 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+/** Safe in messages: never calls a hostile toString. */
+const show = (v: unknown): string => (typeof v === 'string' ? v : typeof v);
 const isVec2 = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && isNum(v[0]) && isNum(v[1]);
 
 /** Validates untrusted level data and returns readable errors (never throws). */
@@ -70,7 +73,7 @@ export function validateLevel(data: unknown): ValidationResult {
       if (b.color !== undefined && !BALL_COLORS.includes(b.color as never)) err(`${p}.color`, 'Unknown colour');
       if (!isVec2(b.pos)) return err(`${p}.pos`, 'Position must be [x, y]');
       if (!inside(b.pos, CONFIG.ballRadius)) return err(`${p}.pos`, 'Ball is outside the board');
-      balls.push({ id: String(b.id), pos: b.pos, color: b.color });
+      if (isStr(b.id)) balls.push({ id: b.id, pos: b.pos, color: b.color });
     });
   }
 
@@ -102,6 +105,16 @@ export function validateLevel(data: unknown): ValidationResult {
   // Footprints that a ball may not spawn inside (grown by the ball radius).
   const solids: ((p: [number, number]) => boolean)[] = [];
   const hills: { pos: [number, number]; r: number }[] = [];
+  const hillObjs: { id: string; type: 'hill'; pos: [number, number]; radius: number; height: number }[] = [];
+  /** Corners of a rotated rectangle, for containment checks. */
+  const corners = (c: [number, number], size: [number, number], rotDeg: number): [number, number][] => {
+    const a = (rotDeg * Math.PI) / 180;
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
+      const x = (sx * size[0]) / 2;
+      const y = (sy * size[1]) / 2;
+      return [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a)];
+    });
+  };
   const checkpointIds = new Set<string>();
   /** Flat pads that must not sit on a hill: [path, footprint as circle-ish bounds]. */
   const flatPads: { path: string; pos: [number, number]; reach: number }[] = [];
@@ -130,7 +143,7 @@ export function validateLevel(data: unknown): ValidationResult {
       const p = `objects[${i}]`;
       if (!isObj(o)) return err(p, 'Object must be an object');
       checkId(o.id, `${p}.id`);
-      if (!OBJECT_TYPES.includes(o.type as never)) return err(`${p}.type`, `Unknown object type "${String(o.type)}"`);
+      if (!OBJECT_TYPES.includes(o.type as never)) return err(`${p}.type`, `Unknown object type "${show(o.type)}"`);
       const posKey = o.type === 'mover' ? 'from' : 'pos';
       const pos = o[posKey];
       if (!isVec2(pos)) return err(`${p}.${posKey}`, 'Position must be [x, y]');
@@ -173,6 +186,9 @@ export function validateLevel(data: unknown): ValidationResult {
           range(o, 'radius', 1, 4, p);
           if (!isNum(o.height) || o.height === 0 || Math.abs(o.height) > 1.5) err(`${p}.height`, 'height must be non-zero, at most 1.5');
           if (isNum(o.radius)) hills.push({ pos, r: o.radius });
+          if (isNum(o.radius) && o.radius >= 1 && o.radius <= 4 && isNum(o.height) && o.height !== 0 && Math.abs(o.height) <= 1.5) {
+            hillObjs.push({ id: '', type: 'hill', pos, radius: o.radius, height: o.height });
+          }
           break;
         case 'mover':
           if (!isVec2(o.to)) err(`${p}.to`, 'Position must be [x, y]');
@@ -180,11 +196,23 @@ export function validateLevel(data: unknown): ValidationResult {
           range(o, 'periodSec', 1, 20, p);
           range(o, 'phase', 0, 1, p, true);
           range(o, 'height', 0.05, 5, p, true);
+          // The whole box must stay on the board at both ends of its path.
+          if (isVec2(o.to) && isVec2(size)) {
+            for (const end of ['from', 'to'] as const) {
+              if (!corners(o[end] as [number, number], size as [number, number], rotDeg).every((q) => inside(q))) {
+                err(`${p}.${end}`, 'Mover box leaves the board');
+              }
+            }
+          }
           break;
         case 'spinner':
           range(o, 'length', 1, 8, p);
           range(o, 'width', 0.1, 1, p, true);
           range(o, 'height', 0.05, 5, p, true);
+          if (isNum(o.length) && o.length >= 1 && o.length <= 8) {
+            const reach = o.length / 2 + (isNum(o.width) ? o.width : CONFIG.spinnerWidth) / 2;
+            if (!inside(pos, reach)) err(`${p}.length`, 'Spinner sweeps into a wall');
+          }
           if (!isNum(o.speedDeg) || Math.abs(o.speedDeg) < 10 || Math.abs(o.speedDeg) > 360) err(`${p}.speedDeg`, 'speedDeg must be 10–360 (either sign)');
           break;
         case 'zone':
@@ -200,6 +228,22 @@ export function validateLevel(data: unknown): ValidationResult {
           break;
       }
     });
+  }
+
+  // Overlapping hills add up: the combined floor must stay above the wall foot and below the lid.
+  if (hillObjs.length && halfW > 0 && halfD > 0 && isObj(board) && isNum(board.wallHeight)) {
+    let lo = 0;
+    let hi = 0;
+    const step = 1 / CONFIG.terrainCellsPerUnit;
+    for (let x = -halfW; x <= halfW + 1e-9; x += step) {
+      for (let y = -halfD; y <= halfD + 1e-9; y += step) {
+        const h = terrainHeight(hillObjs, x, y);
+        lo = Math.min(lo, h);
+        hi = Math.max(hi, h);
+      }
+    }
+    if (lo < CONFIG.minFloorY) err('objects', `Pits overlap too deep (floor ${lo.toFixed(2)}, lowest allowed ${CONFIG.minFloorY})`);
+    if (hi + 2 * CONFIG.ballRadius + 0.05 > board.wallHeight + CONFIG.lidGap) err('objects', 'Hills rise into the lid');
   }
 
   for (const f of flatPads) {

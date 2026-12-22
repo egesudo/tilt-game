@@ -157,6 +157,8 @@ describe('validateLevel', () => {
       { ...base(), goal: { type: 'allBallsInGoals', maxMoves: 0.5 } },
       { ...base(), goal: { type: 'allBallsInGoals', timeLimitSec: -1 } },
       { ...base(), goal: { type: 'allBallsInGoals', checkpoints: { order: 'abc', strict: 1 } } },
+      { ...base(), balls: [{ id: { toString: 1 }, pos: [0, -6] }] },
+      { ...base(), objects: [{ id: 'x', type: { toString: 1 }, pos: [0, 0] }] },
     ];
     for (const b of bad) {
       expect(() => validateLevel(b)).not.toThrow();
@@ -169,5 +171,39 @@ describe('validateLevel', () => {
     l.objects.push({ id: 'hl', type: 'hill', pos: [-3, 0], radius: 1.5, height: 0.5 });
     l.objects.push({ id: 'zn', type: 'zone', material: 'ice', pos: [-2, 0], size: [2, 2], rotDeg: 0 });
     expect(paths(l)).toContain('objects[2].pos');
+  });
+
+  test('rejects stacked pits deeper than the walls reach', () => {
+    const l = base();
+    const pit = { type: 'hill' as const, pos: [3, 0] as [number, number], radius: 2, height: -1.5 };
+    l.objects.push({ id: 'p1', ...pit }, { id: 'p2', ...pit });
+    expect(paths(l)).toContain('objects');
+  });
+
+  test('rejects terrain that rises into the lid', () => {
+    const l = base();
+    l.objects.push({ id: 'hl1', type: 'hill', pos: [3, 0], radius: 2, height: 1.2 });
+    expect(paths(l)).toContain('objects');
+  });
+
+  test('a single deepest pit and a modest hill are fine', () => {
+    const l = base();
+    l.objects.push({ id: 'p1', type: 'hill', pos: [3, 0], radius: 1.5, height: -1.5 });
+    l.objects.push({ id: 'hl1', type: 'hill', pos: [-3, 2], radius: 1.5, height: 0.5 });
+    expect(paths(l)).toEqual([]);
+  });
+
+  test('a mover must stay inside the board at both ends', () => {
+    const l = base();
+    l.objects.push({ id: 'm', type: 'mover', from: [0, 0], to: [4.99, 7.99], size: [3, 3], rotDeg: 45, periodSec: 1 });
+    expect(paths(l)).toContain('objects[1].to');
+    l.objects[1] = { id: 'm', type: 'mover', from: [0, 0], to: [3, 0], size: [3, 1], rotDeg: 0, periodSec: 2 };
+    expect(paths(l)).toEqual([]);
+  });
+
+  test('a spinner sweep must stay inside the board', () => {
+    const l = base();
+    l.objects.push({ id: 's', type: 'spinner', pos: [3, 0], length: 6, speedDeg: 90 });
+    expect(paths(l)).toContain('objects[1].length');
   });
 });

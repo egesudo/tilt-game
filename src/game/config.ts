@@ -47,6 +47,8 @@ export const CONFIG = {
   spinnerWidth: 0.3,
   /** Board walls reach this far below the floor so a pit next to a wall can never open a gap. */
   wallFootY: -2,
+  /** Deepest the floor may go (one full pit); walls reach well below it. */
+  minFloorY: -1.5,
 
   // Input
   gyroGain: 2.0,

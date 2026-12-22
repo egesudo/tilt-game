@@ -23,6 +23,8 @@ export type SimEvent =
   | { type: 'ballRejected'; ballId: string; holeId: string }
   | { type: 'checkpointCollected'; objectId: string; remaining: number }
   | { type: 'goalsUnlocked' }
+  /** A ball got out of the board (should never happen): the level silently starts over. */
+  | { type: 'autoRestart' }
   | { type: 'levelWon'; timeMs: number; moves: number }
   | { type: 'levelFailed'; reason: 'trap'; timeMs: number; moves: number };
 
@@ -133,6 +135,11 @@ export class Simulation {
     this.clock += dt * 1000;
     this.applyBumpers(events);
 
+    if (this.anyBallOutside()) {
+      this.restart();
+      return [{ type: 'autoRestart' }];
+    }
+
     for (const ball of this.ballState.values()) {
       if (ball.captured) continue;
       const phys = this.world.getBall(ball.id);
@@ -192,6 +199,19 @@ export class Simulation {
       events.push({ type: 'levelWon', timeMs: this.time, moves: this.moves });
     }
     return events;
+  }
+
+  /** Backstop for levels that slip past validation: any ball beyond the walls or under the floor. */
+  private anyBallOutside(): boolean {
+    const { width, depth } = this.level.board;
+    const margin = CONFIG.wallThickness;
+    for (const ball of this.ballState.values()) {
+      if (ball.captured) continue;
+      const p = this.world.getBall(ball.id)?.pos;
+      if (!p) continue;
+      if (Math.abs(p.x) > width / 2 + margin || Math.abs(p.z) > depth / 2 + margin || p.y < CONFIG.wallFootY) return true;
+    }
+    return false;
   }
 
   private get goalsLocked(): boolean {

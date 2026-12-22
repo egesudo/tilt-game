@@ -156,4 +156,17 @@ describe('Simulation', () => {
     expect(runUntil(sim, UP, 20, (e) => e.type === 'levelWon')).not.toBeNull();
     sim.dispose();
   });
+
+  test('a ball that somehow leaves the board restarts the level', () => {
+    const sim = new Simulation(level());
+    sim.step(UP);
+    sim.physics.resetBall('b1', { x: 40, y: -5, z: 0 });
+    const events = sim.step(IDLE);
+    expect(events.some((e) => e.type === 'autoRestart')).toBe(true);
+    const b = sim.balls()[0];
+    expect(b.pos.x).toBeCloseTo(0, 3);
+    expect(b.pos.z).toBeCloseTo(6, 3);
+    expect(sim.status).toBe('ready');
+    sim.dispose();
+  });
 });
