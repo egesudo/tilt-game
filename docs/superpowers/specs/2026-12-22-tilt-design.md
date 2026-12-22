@@ -39,6 +39,7 @@ Başarı ölçütü:
 - Kalabalık arayüz: oyun ekranında aynı anda en fazla 4 bilgi öğesi.
 - Topun duvarın içinden geçmesi, titremesi veya masadan kaçması.
 - Mobilde 50 fps altına düşen akıcılık.
+- **Cezalandırıcı ek kurallar** (2026-12-22, kullanıcı kararı; oyunun ruhu hyper casual): süre sınırı, hamle sınırı, yanlış renk ya da yanlış sıra yüzünden kaybetme yok. Zorluk yalnızca engellerden, zeminlerden, toplardan ve parkur tasarımından gelir. Tek kayıp anı tuzak deliktir ve anında yeniden başlar. Ödüle (yıldız, yeni dünya) ulaşmak hiçbir zaman ekstrem çaba gerektirmez.
 
 ## 3. Kısıtlar
 
@@ -95,25 +96,25 @@ Seviye açılır (masa düz, kısa kamera girişi ve hedef cümlesi) → oyuncu 
 - **Hamle tanımı:** Bir sürekli eğme hareketi bir hamledir. Dokunmatikte parmak iner ve kalkar. Jiroskop ve klavyede eğim 3°'yi aşar, sonra 250 ms boyunca ölü bölgeye döner.
 
 ### 5.5 Seviye öğeleri
-- **Delikler:** `goal` (hedef; renk kısıtı olabilir) ve `trap` (tuzak). Hedef delikler kontrol noktaları tamamlanana kadar kilitli görünür.
+- **Delikler:** `goal` (hedef) ve `trap` (tuzak). Renkli hedef delik yalnızca kendi rengindeki topu yutar; başka renkteki top üstünden yuvarlanıp geçer (ceza yok). Hedef delikler bütün kontrol noktaları toplanana kadar kapaklıdır.
 - **Duvar ve blok** (malzeme: varsayılan / kauçuk / metal), **direk**.
 - **Bumper:** çarpışma normali yönünde itki verir, ışık ve ses geri bildirimi yapar.
 - **Rampa** (eğimli kama), **tepe / çukur** (heightfield yaması).
 - **Hareketli bariyer** (yol üzerinde, ileri-geri) ve **dönen çubuk** (kinematik).
 - **Zemin bölgeleri:** buz (çok düşük sürtünme), kum (yüksek sönüm), kauçuk (yüksek sekme).
 - **Hızlandırıcı ped:** ok yönünde kuvvet uygular.
-- **Kontrol noktası:** sıralı geçilmesi gereken halka.
+- **Kontrol noktası:** toplanması gereken halka; sıra yoktur, hepsi toplanınca hedef deliklerin kapağı açılır.
 
 ### 5.6 Hedef türleri ve puanlama
-- Hedef türleri: `allBallsInGoals`, `matchColors` (her top kendi rengindeki deliğe). Ek koşullar: `minBalls`, `checkpoints {order, strict}`, `maxMoves`, `timeLimitSec`.
-- **Yıldızlar:** ★ bitir. ★★ süre ≤ par süre. ★★★ hem süre ≤ par süre hem hamle ≤ par hamle. Par değerleri çözen bottan alınır ve elle yuvarlanır.
-- **Kilit açma:** bir seviyeyi bitirmek sonrakini açar. Dünya 2 için 15★, Dünya 3 için 40★ gerekir (dünya başına en fazla 30★).
+- Hedef: `allBallsInGoals` (renkli delikler yalnızca kendi rengini aldığı için renk eşleştirme de bununla kurulur). Ek seçenekler, hepsi ceza içermez: `minBalls` (kaç topun yettiği, fazlası kaybedilebilir), `checkpoints` (toplanacak halkalar). Süre sınırı ve hamle sınırı yoktur.
+- **Yıldızlar (yalnızca süs, kilit açmaz):** ★ bitir. ★★ süre ≤ par süre. ★★★ hem süre ≤ par süre hem hamle ≤ par hamle. Par değerleri çözen botun süresinin rahat bir katıdır (yaklaşık 1.5×), elle yuvarlanır.
+- **Kilit açma:** bir seviyeyi bitirmek sonrakini açar. Bir dünyanın bütün seviyelerini bitirmek sonraki dünyayı açar. Yıldız eşiği yoktur.
 
 ### 5.7 Kalıcılık (oyuncuyu geri getiren tasarım)
 1. **Anında yeniden başlama:** can yok, ceza yok, bekleme yok.
 2. **Kişisel rekor + hayalet:** her seviyenin en iyi koşusu saklanır. Sonraki denemede yarı saydam hayalet top olarak yarışılır (ayarlardan kapatılabilir). Bitişte süre farkı gösterilir: "−0.42 s".
 3. **Çözüm hayaleti:** aynı seviyede 5 başarısızlıktan sonra sessiz bir "Nasıl yapılır?" düğmesi çıkar. Tasarımcının çözümü hayalet olarak oynatılır. Bu yıldızları etkilemez.
-4. **Yıldız ve dünya kilitleri:** "bir yıldız daha" motivasyonu sağlar.
+4. **Yıldızlar ve dünya kilitleri:** yıldızlar "bir yıldız daha" isteği uyandıran süslerdir; ilerlemeyi asla engellemez, dünyalar bitirerek açılır.
 5. **Sandbox ve paylaşım linki:** oyuncu kendi seviyesini arkadaşına gönderir. Link açılınca seviye doğrudan oynanır.
 6. **Canlı demo:** ana menünün arkasında gerçek bir koşunun tekrarı oynar; oyunun ne olduğu sözsüz anlatılır.
 - **Hayalet kaydı:** topların konum ve yönü 30 Hz'de örneklenir, int16 olarak nicelenir, delta ile sıkıştırılır. 60 saniyelik koşu yaklaşık 10 KB'tır. Tekrar oynatılırken ara değer hesaplanır. Bu yöntem cihazlar arası fizik determinizmine bağımlı değildir.
@@ -123,7 +124,7 @@ Seviye açılır (masa düz, kısa kamera girişi ve hedef cümlesi) → oyuncu 
 |---|---|---|
 | 1 — Başlangıç | Eğme, yavaş giriş, tuzak, labirent duvarları, dar koridor | 1–3 öğretici (her biri tek fikir), 4–10 artan zorluk |
 | 2 — Hareket | Bumper, rampa ve zıplama, tepe/çukur, hareketli ve dönen engeller | 11–20 |
-| 3 — Usta | Buz, kum, kauçuk, hızlandırıcı, çoklu top, renk eşleştirme, sıralı kontrol noktaları, hamle sınırı | 21–30 |
+| 3 — Usta | Buz, kum, kauçuk, hızlandırıcı, çoklu top, renkli toplar ve delikler, kontrol noktaları | 21–30 |
 
 Kural: her dünyada her yeni mekanik önce **tek başına güvenli** bir seviyede tanıtılır, sonra mevcut mekaniklerle birleştirilir. Her dünyanın 5. ve 10. seviyesi bir "zirve" seviyesidir. Her seviye, çözen botun bulduğu bir çözüme ve elle oynanmış bir doğrulamaya sahip olmak zorundadır.
 
@@ -315,7 +316,7 @@ tests/                    vitest birim testleri, playwright e2e
 ## 9. Benim kararlarım (kontrol etmen için)
 - A yaklaşımı (açıkça seçmedin, önerim olarak işaretli).
 - Görsel eğim katsayısı 0.35, eğim hızı 200°/s, jiroskop kazancı 2.0. Bunlar oyun hissini belirler; telefon testinden sonra birlikte ayarlarız.
-- Yıldız kuralları ve dünya kilit eşikleri (15★ / 40★).
+- Yıldız kuralları (yalnızca süs). Dünya kilidi: önceki dünyayı bitirmek (kullanıcı kararı).
 - 5 başarısızlıkta çözüm hayaleti, yıldızları etkilemiyor.
 - Fontlar: Nunito + DM Sans. İkon tabanı: Lucide.
 - Varsayılan masa 10 × 16. Yatayda masa dönmez, arayüz yanlara geçer.

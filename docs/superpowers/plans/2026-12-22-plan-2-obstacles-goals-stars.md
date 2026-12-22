@@ -10,6 +10,15 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-22-tilt-design.md` (5.5, 5.6, 6.1 zemin renkleri ve renk sembolleri, 6.6 görsel geri bildirim)
 
+## Revizyon (2026-12-22, Task 4'ten sonra, kullanıcı kararı)
+Oyunun ruhu **hyper casual**: zorluk engellerden, zeminlerden, toplardan ve parkurdan gelir; cezalandırıcı ek kural yoktur. Bu yüzden:
+- **Kaldırıldı:** süre sınırı (`timeLimitSec`), hamle sınırı (`maxMoves`), `matchColors` hedef türü ve "yanlış renk" kaybı, sıralı/strict kontrol noktası ve "sıra bozuldu" kaybı, yıldız eşikli dünya kilitleri.
+- **Renkli hedef delik yalnızca kendi rengindeki topu yutar**; başka renkteki top üstünden geçer (çekim de yok). İlk seferde nazik bir ipucu çıkar.
+- **Kontrol noktaları sırasız toplanır**; hepsi toplanınca hedef deliklerin kapağı açılır.
+- **Tek kayıp anı tuzak**; anında yeniden başlama aynen kalır.
+- **Yıldızlar yalnızca süs**, par değerleri rahat (çözüm süresinin ~1.5 katı). **Dünya kilidi:** önceki dünyanın bütün seviyelerini bitirmek.
+- Task 1'de eklenen kaldırılmış şema alanları Task 8'de şemadan ve doğrulayıcıdan çıkarılır.
+
 ## Yol haritasındaki yeri (plan 2/7)
 Plan 1 tamamlandı ve telefonda doğrulandı. Bu plan spec 5.5 + 5.6'yı kapatır. Ses/titreşim (Plan 4), hayalet/çözen bot (Plan 3), 30 gerçek seviye (Plan 5), menü ve seviye ızgarası ekranları (Plan 4) bu planda **yok**. Buradaki laboratuvar seviyeleri Plan 5'teki "tek başına güvenli tanıtım" seviyelerinin taslağıdır.
 
@@ -17,13 +26,14 @@ Plan 1 tamamlandı ve telefonda doğrulandı. Bu plan spec 5.5 + 5.6'yı kapatı
 
 - Plan 1'in bütün Global Constraints maddeleri geçerli (Pages `base`, analitik yok, 1/120 s adım, top değerleri, eğim sınırları, koordinat dönüşümü `[x, y]` → `(x, h, −y)`, ayar değerleri yalnızca `config.ts`'de).
 - Malzemeler (spec 5.3): duvar sekmesi 0.35; **kauçuk sekme 0.85; metal sürtünme 0.15**. Etkin değerin spec'teki değer olması için kauçukta restitution birleştirme kuralı `Max`, metalde friction birleştirme kuralı `Min`.
-- Yıldızlar (spec 5.6): ★ bitir; ★★ süre ≤ par süre; ★★★ süre ≤ par süre **ve** hamle ≤ par hamle.
-- Kilitler (spec 5.6): bir seviyeyi bitirmek sonrakini açar; Dünya 2 için toplam 15★, Dünya 3 için 40★.
+- Yıldızlar (spec 5.6, yalnızca süs): ★ bitir; ★★ süre ≤ par süre; ★★★ süre ≤ par süre **ve** hamle ≤ par hamle. Par = çözüm süresi × ~1.5.
+- Ceza yok (spec 2, anti-hedef): süre/hamle sınırı, yanlış renk ya da sıra yüzünden kayıp yoktur. Tek kayıp tuzaktır.
+- Kilitler (spec 5.6): bir seviyeyi bitirmek sonrakini açar; bir dünyanın bütün seviyelerini bitirmek sonraki dünyayı açar.
 - Hamle (spec 5.4): dokunmatikte **parmak iner = yeni hamle**; jiroskop/klavyede > 3°, 250 ms ölü bölgeyle biter.
 - Renkler (spec 6.1): buz `#DCEFF7`, kum `#EAD9B5`, kauçuk `#E9B8C8`, her biri desenli doku ile. Top renkleri gümüş/mercan/mavi `#4C7BF4`/yeşil `#3E9B6E`/sarı `#F5B83D`; renk körlüğü için sembolleri ● ▲ ■ ◆ ✚ (gümüş ●, mercan ▲, mavi ■, yeşil ◆, sarı ✚).
 - Geri bildirim (spec 6.6): bumper'da parlama; `prefers-reduced-motion` açıksa parlama/nabız animasyonları kapalı.
 - Seviye JSON'u ileride paylaşım linkinden gelecek (Plan 6): `validateLevel` hiçbir girdide hata fırlatmaz, sınır dışı her sayıyı reddeder.
-- Hedef deliği "kilitli" iken ne yakalar ne çeker; üstünde kapak görünür (spec 5.5).
+- Hedef deliği "kapaklı" iken ne yakalar ne çeker; renkli hedef delik başka renkteki topu ne yakalar ne çeker (spec 5.5).
 
 ## Review Focus
 
@@ -52,7 +62,7 @@ src/game/sim/simulation.ts      nesne durumları, hedef değerlendirme, yeni ola
 src/game/sim/kinematics.ts      hareketli/dönen poz hesabı (saf)
 src/game/store/progress.ts      yıldız/rekor kaydı (localStorage, v1)
 src/game/engine/renderer.ts     ObjectView güncellemeleri, kilit kapağı, sembol, malzeme temizliği
-src/ui/hud/*                    yıldızlı sonuç, başarısızlık nedeni, geri sayım, hamle sınırı
+src/ui/hud/*                    yıldızlı sonuç, "Yeni rekor", renkli delik ipucu
 src/levels/index.ts             WORLDS kataloğu + LAB
 src/levels/lab/*.json           10 laboratuvar seviyesi
 tests/                          her task için ayrı dosya (aşağıda)
@@ -234,39 +244,34 @@ const LIMITS = { maxObjects: 200, maxBalls: 5, maxHoles: 12 };   // validate.ts 
 
 ---
 
-### Task 8: Hedef türleri, ek koşullar ve dokunmatik hamle düzeltmesi
+### Task 8: Hedef kuralları, renkli delikler, şema sadeleştirme ve dokunmatik hamle düzeltmesi
 
 **Files:**
 - Create: `src/game/rules/goals.ts`
-- Modify: `src/game/sim/simulation.ts`, `src/game/rules/moves.ts`, `src/game/types.ts`, `src/game/input/manager.ts`
-- Test: `tests/goals.test.ts`, `tests/moves.test.ts`, `tests/input.test.ts`
+- Modify: `src/game/level/schema.ts`, `src/game/level/validate.ts`, `src/game/sim/simulation.ts`, `src/game/rules/moves.ts`, `src/game/types.ts`, `src/game/input/manager.ts`
+- Test: `tests/goals.test.ts`, `tests/validate.test.ts`, `tests/moves.test.ts`, `tests/input.test.ts`, `tests/simulation.test.ts`
 
 **Interfaces:**
 - Produces:
-  - `TiltInput` + `instantRelease?: boolean` (InputManager dokunmatikte `true` verir). `MoveCounter.update(engaged, dtMs, instantRelease = false)`: `instantRelease` ve `engaged=false` → hemen serbest. Böylece her parmak inişi ayrı hamle.
+  - Şema (revizyon): `GoalSpec = { type: 'allBallsInGoals'; minBalls?: number; checkpoints?: string[] }`. `matchColors`, `maxMoves`, `timeLimitSec`, `checkpoints.order/strict` çıkar. Doğrulayıcı: her top için onu kabul eden en az bir goal deliği olmalı (renksiz delik her topu, renkli delik yalnızca kendi rengini kabul eder; renksiz top gümüş sayılır). `checkpoints` listesi var olan `checkpoint` nesnelerini birer kez içerir.
+  - `holeAccepts(hole: HoleSpec, ball: { color?: BallColor }): boolean` — trap her topu alır; renksiz goal her topu; renkli goal yalnızca `hole.color === (ball.color ?? 'silver')`.
+  - Simulation: kabul etmeyen delik için `evaluateHole` çağrılmaz (ne yakalama ne çekim); top deliğin içine ilk girdiğinde `{ type: 'ballRejected'; ballId; holeId }` olayı.
+  - `TiltInput` + `instantRelease?: boolean` (InputManager dokunmatikte `true` verir). `MoveCounter.update(engaged, dtMs, instantRelease = false)`: `instantRelease` ve `engaged=false` → hemen serbest. Böylece her parmak inişi ayrı hamle (yıldız par hamlesi için adil sayım).
   - ```ts
-    type FailReason = 'trap' | 'wrongColor' | 'moves' | 'time' | 'order';
-    interface GoalState { goal: GoalSpec; balls: { color?: BallColor; capturedIn?: { kind: 'goal'|'trap'; color?: BallColor } }[];
-                          moves: number; timeMs: number; checkpointsDone: boolean; orderBroken: boolean }
-    function evaluateGoal(s: GoalState): { status: 'playing' } | { status: 'won' } | { status: 'failed'; reason: FailReason };
+    interface GoalState { minBalls: number; ballCount: number; inGoal: number; inTrap: number; checkpointsDone: boolean }
+    function evaluateGoal(s: GoalState): 'playing' | 'won' | 'failed';
     ```
-  - Kurallar (sırayla, ilk eşleşen kazanır):
-    1. `orderBroken` → failed `order`.
-    2. `matchColors` ve bir top kendi renginde olmayan goal deliğinde → failed `wrongColor`.
-    3. Tuzaktaki top sayısı > `toplar − minBalls` → failed `trap` (`minBalls` yoksa = top sayısı, yani tek tuzak yeter).
-    4. `maxMoves` ve `moves > maxMoves` → failed `moves`.
-    5. `timeLimitSec` ve `timeMs > timeLimitSec·1000` → failed `time`.
-    6. goal deliğindeki (doğru renkteki) top sayısı ≥ `minBalls` ve `checkpointsDone` → won.
-  - `SimEvent.levelFailed.reason: FailReason`.
-- Simulation, adım sonunda bir kez `evaluateGoal` çağırır (aynı adımdaki yakalamalar birlikte değerlendirilir).
+    `inTrap > ballCount − minBalls` → `failed` (önce bakılır); `inGoal ≥ minBalls` ve `checkpointsDone` → `won`. `minBalls` yoksa = top sayısı.
+  - `SimEvent.levelFailed.reason` yalnızca `'trap'` kalır.
+- Simulation adım sonunda bir kez `evaluateGoal` çağırır (aynı adımdaki yakalamalar birlikte değerlendirilir).
 
-- [ ] **Step 1: Failing testler:** goals: her kural için bir test; `trap wins over goal in the same step`; `minBalls lets one ball be lost`; `checkpoints must be done before winning`. moves: `two touch taps 100 ms apart are two moves`; `a 100 ms gyro dip stays one move`. input: `touch input is marked instantRelease`. sim: `exceeding maxMoves fails with reason moves`; `time limit fails with reason time`.
-- [ ] **Step 2:** FAIL. **Step 3:** Uygula. Mevcut 104 test yeşil kalmalı (w1 seviyeleri `allBallsInGoals` + varsayılanlarla aynı davranır). **Step 4:** `npm test` → PASS.
-- [ ] **Step 5:** Commit: `feat(rules): goal types, extra conditions and per-touch moves`.
+- [ ] **Step 1: Failing testler:** goals: `trap wins over goal in the same step`; `minBalls lets one ball be lost`; `checkpoints must be done before winning`; `all balls in goals wins by default`. validate: `removed options are rejected` (`matchColors`, `maxMoves`, `timeLimitSec`, `checkpoints: {order}` → hata); `every ball needs a goal hole that accepts it`. sim: `coloured goal hole ignores a ball of another colour` (ball üstünden geçer, `ballRejected` bir kez); `coloured goal hole takes its own colour`. moves: `two touch taps 100 ms apart are two moves`; `a 100 ms gyro dip stays one move`. input: `touch input is marked instantRelease`.
+- [ ] **Step 2:** FAIL. **Step 3:** Uygula. Mevcut testler yeşil kalmalı (w1 seviyeleri değişmez). **Step 4:** `npm test` → PASS.
+- [ ] **Step 5:** Commit: `feat(rules): forgiving goals, colour-keyed holes and per-touch moves`.
 
 ---
 
-### Task 9: Kontrol noktaları ve kilitli hedefler
+### Task 9: Kontrol noktaları (sırasız) ve kapaklı hedefler
 
 **Files:**
 - Create: `src/game/rules/checkpoints.ts`, `src/game/objects/checkpoint.ts`
@@ -275,14 +280,14 @@ const LIMITS = { maxObjects: 200, maxBalls: 5, maxHoles: 12 };   // validate.ts 
 
 **Interfaces:**
 - Produces:
-  - `class CheckpointTracker { constructor(order: string[], strict: boolean); pass(id: string): 'advanced' | 'ignored' | 'broken'; get done(): boolean; get next(): string | null; reset(): void }` — sıradaki id → `advanced`; başka bir id: strict ise `broken`, değilse `ignored`; zaten geçilmiş id → `ignored`.
-  - Geçiş: top merkezi halkanın yarıçapı içine **girdiği** an (dışarıdan içeri kenar), herhangi bir top.
-  - Simulation: `checkpoints` tanımlıysa goal delikleri `done` olana kadar kilitli: `evaluateHole` çağrılmaz (ne yakalama ne çekim). Olaylar: `{ type: 'checkpointPassed'; objectId; index }`, `{ type: 'goalsUnlocked' }`. `ObjectState` + `{ passed?: boolean; isNext?: boolean }`; delikler için `holeLocked(id): boolean`.
-  - Görsel: halka = zemine yatık ince torus + üstünde sıra numarası (canvas sprite); geçilince `success` rengi, sıradaki hafif nabız. Kilitli delik: üstünde `wall` renginde kapak diski; açılınca 250 ms'de kayarak kaybolur.
+  - `class CheckpointSet { constructor(ids: string[]); collect(id: string): boolean /* yeni toplandıysa true */; get done(): boolean; get remaining(): number; has(id): boolean; reset(): void }`.
+  - Toplama: top merkezi halkanın yarıçapı içine **girdiği** an, herhangi bir top, herhangi bir sırayla.
+  - Simulation: `goal.checkpoints` tanımlıysa goal delikleri `done` olana kadar kapaklı: `evaluateHole` çağrılmaz. Olaylar: `{ type: 'checkpointCollected'; objectId; remaining }`, `{ type: 'goalsUnlocked' }`. `ObjectState` + `{ passed?: boolean }`; `holeLocked(id): boolean`.
+  - Görsel: halka = zemine yatık ince torus (mercan); toplanınca `success` rengine döner ve hafifçe söner. Kapaklı delik: üstünde `wall` renginde kapak diski; açılınca 250 ms'de kayarak kaybolur (azaltılmış harekette anında).
 
-- [ ] **Step 1: Failing testler:** tracker: `advances in order`, `strict breaks on a skipped checkpoint`, `loose ignores out-of-order passes`, `repeat pass is ignored`. sim: `locked goal hole neither captures nor pulls`; `goal unlocks after the last checkpoint and emits goalsUnlocked`; `strict order broken fails with reason order`; `restart resets every object state` (kontrol noktaları, nesne saati, bumper bekleme süresi, top yüzeyi — Task 3/6/7 durumlarıyla birlikte).
+- [ ] **Step 1: Failing testler:** set: `collects in any order`, `repeat collect returns false`, `done after all collected`, `reset clears`. sim: `locked goal hole neither captures nor pulls`; `goal unlocks after the last checkpoint and emits goalsUnlocked`; `restart resets every object state` (kontrol noktaları, nesne saati, bumper bekleme süresi, top yüzeyi — Task 3/6/7 durumlarıyla birlikte).
 - [ ] **Step 2:** FAIL. **Step 3:** Uygula. **Step 4:** PASS.
-- [ ] **Step 5:** Commit: `feat(rules): ordered checkpoints and locked goals`.
+- [ ] **Step 5:** Commit: `feat(rules): collectable checkpoints and capped goals`.
 
 ---
 
@@ -295,38 +300,35 @@ const LIMITS = { maxObjects: 200, maxBalls: 5, maxHoles: 12 };   // validate.ts 
 
 **Interfaces:**
 - Produces:
-  - `config.ts`: `worldStarGates: [0, 15, 40]`.
   - `starsFor(r: { timeMs: number; moves: number }, par?: { moves?: number; timeSec?: number }): 1 | 2 | 3` — par'ın eksik bileşeni "sağlanmış" sayılır.
   - `interface LevelRecord { stars: 1|2|3; bestTimeMs: number; bestMoves: number }`; `interface Progress { v: 1; levels: Record<string, LevelRecord> }`.
   - `recordResult(p: Progress, levelId: string, r: { timeMs; moves; stars }): { progress: Progress; improved: { stars: boolean; time: boolean; moves: boolean } }` — her alan bağımsız olarak en iyisini tutar; girdiyi değiştirmez.
   - `loadProgress(storage: Storage): Progress`, `saveProgress(storage, p)`; anahtar `tilt.progress.v1`; bozuk veri → boş ilerleme.
   - `interface World { id: 'w1'|'w2'|'w3'; levels: LevelData[] }`; `WORLDS: World[]` (`w1` = 3 öğretici, `w2`/`w3` şimdilik boş, Plan 5 doldurur); `LAB: LevelData[]`.
-  - `totalStars(p)`, `isWorldUnlocked(worldIndex, p)`, `isLevelUnlocked(worlds, worldIndex, levelIndex, p)` — dünyanın ilk seviyesi dünya açıksa açık; diğerleri önceki seviye bitmişse açık.
+  - `totalStars(p)` (gösterim için), `isWorldUnlocked(worlds, worldIndex, p)` — Dünya 1 hep açık; diğerleri önceki dünyanın bütün seviyeleri bitmişse açık. `isLevelUnlocked(worlds, worldIndex, levelIndex, p)` — dünyanın ilk seviyesi dünya açıksa açık; diğerleri önceki seviye bitmişse açık.
 
-- [ ] **Step 1: Failing testler:** `one star for finishing over par`, `two stars within par time`, `three stars within par time and moves`, `missing par counts as met`; progress: `keeps the best of each field independently`, `reports what improved`, `corrupt storage returns empty progress`, `round-trips`; unlock: `world 2 opens at 15 stars, world 3 at 40`, `finishing a level opens the next`, `first level of world 1 is always open`.
+- [ ] **Step 1: Failing testler:** `one star for finishing over par`, `two stars within par time`, `three stars within par time and moves`, `missing par counts as met`; progress: `keeps the best of each field independently`, `reports what improved`, `corrupt storage returns empty progress`, `round-trips`; unlock: `world 2 opens when every world 1 level is finished`, `stars never gate progress` (0 yıldızlık kayıtlarla bile değil — kayıt varsa bitmiş sayılır), `finishing a level opens the next`, `first level of world 1 is always open`.
 - [ ] **Step 2:** FAIL. **Step 3:** Uygula. **Step 4:** PASS.
 - [ ] **Step 5:** Commit: `feat(progress): stars, saved progress and world unlocks`.
 
 ---
 
-### Task 11: Oyun içi arayüz — yıldızlı sonuç, neden, sınırlar, renk sembolleri
+### Task 11: Oyun içi arayüz — yıldızlı sonuç, rekor, renkli delik ipucu, renk sembolleri
 
 **Files:**
-- Modify: `src/ui/App.tsx`, `src/ui/hud/{ResultOverlay,TopBar,BottomBar}.tsx`, `src/ui/hud/hud.css`, `src/ui/Icon.tsx`, `src/game/game.ts`, `src/game/engine/renderer.ts`, `src/game/objects/{hole,textures}.ts`
+- Modify: `src/ui/App.tsx`, `src/ui/hud/ResultOverlay.tsx`, `src/ui/hud/hud.css`, `src/ui/Icon.tsx`, `src/game/game.ts`, `src/game/engine/renderer.ts`, `src/game/objects/{hole,textures}.ts`
 - Test: `tests/format.test.ts` (yardımcılar), `e2e/smoke.spec.ts`
 
 **Interfaces:**
 - Produces:
-  - `failReasonText(r: FailReason): string` — `trap` "Tuzağa düştü", `wrongColor` "Yanlış renk deliği", `moves` "Hamle hakkın bitti", `time` "Süre doldu", `order` "Sıra bozuldu" (Türkçe; Plan 4 i18n'e taşır).
-  - `formatCountdown(msLeft: number): string` (`0:09` biçimi, 10 s altında `9.4`).
-  - ResultOverlay: kazanınca 3 yıldız (dolu sayısı = kazanılan, `--star` renkli Lucide `star`), "Yeni rekor" rozeti (`improved` herhangi biri), süre/hamle; kaybedince neden satırı. Sonraki seviye kilitliyse "Sonraki" yerine "Dünya 2 için 15★ gerekiyor" metni.
-  - TopBar: `timeLimitSec` varsa geri sayım (son 5 s'de `--accent`); BottomBar: `maxMoves` varsa "3 / 5 hamle" ve son hamlede vurgulu.
-  - App: `WORLDS` + `progress` ile akış; `?lab` → `LAB` listesi (kilitsiz, ilerleme kaydetmez); `?level=<id>` her ikisinde de çalışır. Kazanınca `recordResult` + `saveProgress`.
+  - `colourHintText(color: BallColor): string` — örn. `coral` → "Bu delik yalnızca ▲ mercan topu alır." (Türkçe; Plan 4 i18n'e taşır).
+  - ResultOverlay: kazanınca 3 yıldız (dolu sayısı = kazanılan, `--star` renkli Lucide `star`, boşlar soluk — asla kırmızı/uyarı dili yok), "Yeni rekor" rozeti (`improved` herhangi biri), süre/hamle. Kaybedince (yalnızca tuzak) "Tuzağa düştü" + büyük "Tekrar" (otomatik odak). Sonraki dünya henüz açılmadıysa "Sonraki" yerine "Dünyanın kalan seviyelerini bitir" metni.
+  - App: `WORLDS` + `progress` ile akış; `?lab` → `LAB` listesi (kilitsiz, ilerleme kaydetmez); `?level=<id>` her ikisinde de çalışır. Kazanınca `recordResult` + `saveProgress`. `ballRejected` olayında seviye başına bir kez `colourHintText` ipucu (3 s).
   - Renderer: renkli top ve renkli delikte sembol (● ▲ ■ ◆ ✚) — delikte halkanın içinde düz sprite, topta küçük çıkartma dokusu.
 
-- [ ] **Step 1: Failing testler:** `failReasonText covers every reason`; `formatCountdown switches to tenths under ten seconds`; e2e: `winning shows stars and saves progress` (w1-01 kazan → 1–3 yıldız görünür; sayfa yenilenince `localStorage['tilt.progress.v1']` w1-01 kaydını içerir); `lab level list loads` (`?lab` → ilk lab seviyesinin adı görünür).
+- [ ] **Step 1: Failing testler:** `colourHintText names the colour and its symbol` (5 renk); e2e: `winning shows stars and saves progress` (w1-01 kazan → 1–3 yıldız görünür; sayfa yenilenince `localStorage['tilt.progress.v1']` w1-01 kaydını içerir); `lab level list loads` (`?lab` → ilk lab seviyesinin adı görünür).
 - [ ] **Step 2:** FAIL. **Step 3:** Uygula. **Step 4:** `npm test`, `npm run build`, `npm run e2e` → PASS.
-- [ ] **Step 5:** Commit: `feat(ui): stars, fail reasons, limits and colour symbols`.
+- [ ] **Step 5:** Commit: `feat(ui): stars, records, colour hints and symbols`.
 
 ---
 
@@ -349,12 +351,12 @@ const LIMITS = { maxObjects: 200, maxBalls: 5, maxHoles: 12 };   // validate.ts 
 | lab-05 | Zamanlama / Timing | hareketli bariyer + dönen çubuk | allBallsInGoals |
 | lab-06 | Zeminler / Floors | buz, kum, kauçuk bölgeler | allBallsInGoals |
 | lab-07 | Hız / Boost | hızlandırıcı ped | allBallsInGoals |
-| lab-08 | Sırayla / In order | 3 kontrol noktası, strict | checkpoints |
-| lab-09 | Renkler / Colours | 2 renkli top, 2 renkli delik | matchColors |
-| lab-10 | Sınırlar / Limits | 3 top, minBalls 2, maxMoves 4, timeLimitSec 40 | allBallsInGoals |
+| lab-08 | Topla / Collect | 3 kontrol noktası (sırasız) + kapaklı hedef | checkpoints |
+| lab-09 | Renkler / Colours | 2 renkli top, 2 renkli delik (yanlış delik topu almaz) | allBallsInGoals |
+| lab-10 | Çoklu top / Many balls | 3 top, minBalls 2, bir tuzak | allBallsInGoals |
 
-- [ ] **Step 1: Failing testler** (`tests/levels.test.ts`): `every lab level validates`; `%s is solvable by its scripted input` (LAB için, `SOLUTIONS[id]` zaman çizelgesi); `lab-09 putting a ball in the wrong colour fails`; `lab-10 losing two balls fails, losing one does not`.
-- [ ] **Step 2:** FAIL (seviyeler yok). **Step 3:** Seviyeleri tasarla; her biri için çözüm zaman çizelgesini bul (Plan 1'deki gibi geçici rastgele arama testiyle; arama dosyası commit edilmez). Par değerleri: bulunan çözümün süresi yukarı yuvarlanır (+%25), hamle = çözümdeki hamle sayısı. **Step 4:** `npm test` → PASS.
+- [ ] **Step 1: Failing testler** (`tests/levels.test.ts`): `every lab level validates`; `%s is solvable by its scripted input` (LAB için, `SOLUTIONS[id]` zaman çizelgesi); `lab-09 a ball over the wrong colour hole is not swallowed`; `lab-10 losing two balls fails, losing one does not`.
+- [ ] **Step 2:** FAIL (seviyeler yok). **Step 3:** Seviyeleri tasarla; her biri için çözüm zaman çizelgesini bul (Plan 1'deki gibi geçici rastgele arama testiyle; arama dosyası commit edilmez). Par değerleri (rahat): bulunan çözümün süresi × 1.5, yukarı yuvarlanır; hamle = çözümdeki hamle sayısı + 1. **Step 4:** `npm test` → PASS.
 - [ ] **Step 5: e2e:** her lab seviyesinin dikey 390×844 ekran görüntüsü (`e2e/__shots__/lab-XX.png`); görüntüler incelenir: nesneler okunur mu, renk sembolleri görünür mü, HUD taşmıyor mu.
 - [ ] **Step 6:** `npm test && npm run build && npm run e2e` → PASS. Commit + push: `feat(levels): lab levels for every mechanic`. Doğrula: `gh run list -R egesudo/tilt-game -L 1` → success.
 
@@ -362,7 +364,7 @@ const LIMITS = { maxObjects: 200, maxBalls: 5, maxHoles: 12 };   // validate.ts 
 
 ### Task 13: Telefon testi (kullanıcıyla)
 
-- [ ] **Step 1:** Kullanıcıya `https://egesudo.github.io/tilt-game/?lab` + kontrol listesi: (a) kauçuk duvar belirgin sekiyor, metal kaygan; (b) bumper itişi tatmin edici, aşırı değil; (c) rampadan atlama okunur; (d) tepe/çukur zemin eğimi gözle seçiliyor; (e) hareketli engeller akıcı, takılma yok; (f) buzda kayma, kumda yavaşlama hissediliyor; (g) hızlandırıcı yönü belli; (h) kontrol noktası sırası ve kilitli delik anlaşılır; (i) renk sembolleri seçilebiliyor; (j) yıldızlar ve "Yeni rekor" doğru; (k) `?debug` fps lab-05 ve lab-06'da.
+- [ ] **Step 1:** Kullanıcıya `https://egesudo.github.io/tilt-game/?lab` + kontrol listesi: (a) kauçuk duvar belirgin sekiyor, metal kaygan; (b) bumper itişi tatmin edici, aşırı değil; (c) rampadan atlama okunur; (d) tepe/çukur zemin eğimi gözle seçiliyor; (e) hareketli engeller akıcı, takılma yok; (f) buzda kayma, kumda yavaşlama hissediliyor; (g) hızlandırıcı yönü belli; (h) kontrol noktaları ve kapaklı delik anlaşılır; (i) renk sembolleri seçilebiliyor, yanlış renkli deliğin topu almadığı anlaşılıyor; (i2) hiçbir yerde cezalandırılmış hissi yok; (j) yıldızlar ve "Yeni rekor" doğru; (k) `?debug` fps lab-05 ve lab-06'da.
 - [ ] **Step 2:** Geri bildirime göre yalnızca `config.ts` değerleri ve lab seviyeleri değişir; her değişiklikte `npm test` PASS. Commit: `tune: obstacle feel from device test`.
 
 ---
@@ -371,10 +373,10 @@ const LIMITS = { maxObjects: 200, maxBalls: 5, maxHoles: 12 };   // validate.ts 
 
 Spec bunları açıkça söylemiyor; ben şöyle karar verdim:
 
-1. **Yanlış renkli deliğe düşen top (matchColors) seviyeyi kaybettirir.** Delikler fiziksel olarak her topu yutar; "bu delik bu topu almaz" davranışı gerçekçi görünmez. `allBallsInGoals` seviyelerinde delik rengi önemsizdir.
+1. ~~Yanlış renkli deliğe düşen top seviyeyi kaybettirir.~~ **Revizyonla değişti (kullanıcı kararı):** renkli delik yalnızca kendi rengini yutar, diğer toplar üstünden geçer.
 2. **`minBalls`** = kaç topun hedefe girmesi yettiği. Fazla toplar tuzağa düşebilir; kayıp ancak kalan toplar `minBalls`'a yetmeyecek hale gelince olur.
 3. **Kilitli hedef deliği** kapaklıdır: top üstünden yuvarlanıp geçer, çekim de yoktur.
-4. **Kontrol noktasını herhangi bir top geçebilir** (çok toplu seviyelerde ortak ilerleme).
+4. **Kontrol noktasını herhangi bir top toplayabilir** (çok toplu seviyelerde ortak ilerleme); sıra yoktur (kullanıcı kararı).
 5. **Zemin bölgeleri ayrı collider değil**, topun o anki yüzey değerlerini değiştirir. Böylece bölge kenarında tümsek oluşmaz.
 6. **Tepe/çukur için bütün zemin heightfield olur**, ama yalnızca seviyede tepe varsa. Diğer seviyeler Plan 1'deki kutu zeminle birebir aynı kalır.
 7. **İlerleme `localStorage`'da** (ayarlar gibi). `idb-keyval`, hayalet kayıtları büyük olacağı için Plan 3'te gelir.
@@ -385,4 +387,4 @@ Spec bunları açıkça söylemiyor; ben şöyle karar verdim:
 ## Self-review notları
 - Spec kapsamı: 5.5'in bütün öğeleri Task 2–7 ve 9'da; 5.6'nın hedef türleri, ek koşulları, yıldızları ve kilitleri Task 8–10'da; 6.1 zemin renkleri ve semboller Task 7 ve 11'de; 6.6 bumper parlaması Task 3'te. Ses/titreşim Plan 4'te.
 - Ertelenen küçük sorunlardan bu plana alınanlar: dokunmatik hamle sayımı (Task 8), seviyeye özel malzeme temizliği (Task 2), başlangıçta delik/duvar içindeki top (Task 1).
-- Tip tutarlılığı: `ObjectState` Task 2'de tanımlanır, Task 3/6/9 alan ekler; `FailReason` Task 8'de, Task 11'de kullanılır; `GoalSpec` Task 1'de, Task 8'de kullanılır; `WORLDS`/`LAB` Task 10'da, Task 11–12'de kullanılır.
+- Tip tutarlılığı: `ObjectState` Task 2'de tanımlanır, Task 3/6/9 alan ekler; `GoalSpec` Task 1'de tanımlanır, Task 8'de sadeleşir; `ballRejected` Task 8'de, Task 11'de kullanılır; `WORLDS`/`LAB` Task 10'da, Task 11–12'de kullanılır.
