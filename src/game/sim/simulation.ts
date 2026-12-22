@@ -1,7 +1,8 @@
 import { CONFIG } from '../config';
 import { gravityFromTilt, stepTilt, targetTilt } from '../engine/tilt';
-import type { BallColor, BumperObject, LevelData } from '../level/schema';
+import type { BallColor, BumperObject, HillObject, LevelData } from '../level/schema';
 import { addObjectPhysics, boardToWorld, type ObjectState } from '../objects';
+import { buildFloorField, hillsOf, terrainHeight } from '../objects/terrain';
 import { PhysicsWorld } from '../physics/world';
 import { bumperKick } from '../rules/bumper';
 import { evaluateHole } from '../rules/capture';
@@ -48,13 +49,18 @@ export class Simulation {
   private readonly over = new Set<string>();
   private readonly objState = new Map<string, ObjectState>();
   private readonly bumpers: BumperObject[];
+  private readonly hills: HillObject[];
   /** Ball/bumper pair → object-clock time of the last kick. */
   private readonly lastKick = new Map<string, number>();
   /** Object clock (ms): runs from load/restart regardless of the first move. */
   private clock = 0;
 
   constructor(readonly level: LevelData) {
-    this.world = new PhysicsWorld(level.board);
+    this.hills = hillsOf(level.objects);
+    const floor = this.hills.length
+      ? buildFloorField(level.board.width, level.board.depth, this.hills, CONFIG.terrainCellsPerUnit)
+      : undefined;
+    this.world = new PhysicsWorld(level.board, floor);
     this.maxTiltRad = deg2rad(level.board.maxTiltDeg);
     this.g = CONFIG.gravity * (level.board.gravityScale ?? 1);
     for (const o of level.objects) addObjectPhysics(this.world, o);
@@ -63,7 +69,7 @@ export class Simulation {
   }
 
   private startPos(pos: [number, number]): Vec3 {
-    return boardToWorld(pos, CONFIG.ballRadius);
+    return boardToWorld(pos, terrainHeight(this.hills, pos[0], pos[1]) + CONFIG.ballRadius);
   }
 
   private placeBalls(): void {

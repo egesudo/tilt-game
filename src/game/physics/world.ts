@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { CONFIG } from '../config';
 import type { SurfaceMaterial } from '../level/schema';
 import { surfaceProps } from '../objects/surface';
+import type { FloorField } from '../objects/terrain';
 import type { Quat, Vec3 } from '../types';
 
 let ready: Promise<void> | null = null;
@@ -36,24 +37,39 @@ export class PhysicsWorld {
   private readonly world: RAPIER.World;
   private readonly balls = new Map<string, RAPIER.RigidBody>();
 
-  constructor(readonly board: BoardSize) {
+  readonly hasTerrain: boolean;
+
+  constructor(readonly board: BoardSize, floor?: FloorField) {
     this.world = new RAPIER.World({ x: 0, y: -CONFIG.gravity, z: 0 });
     this.world.timestep = CONFIG.physicsDt;
-    this.buildBoard();
+    this.hasTerrain = floor !== undefined;
+    this.buildBoard(floor);
   }
 
-  private buildBoard(): void {
+  private buildBoard(floor?: FloorField): void {
     const { width: w, depth: d, wallHeight: h } = this.board;
     const t = CONFIG.wallThickness;
     const lidY = h + CONFIG.lidGap;
-    const wallHalfH = (lidY + t) / 2;
-    // Floor: top surface at y = 0.
-    this.addStaticBox({ x: 0, y: -t / 2, z: 0 }, { x: w / 2 + t, y: t / 2, z: d / 2 + t }, 0, 0.1);
-    // Walls: inner faces exactly on the board edge.
-    this.addStaticBox({ x: w / 2 + t / 2, y: wallHalfH, z: 0 }, { x: t / 2, y: wallHalfH, z: d / 2 + t }, 0);
-    this.addStaticBox({ x: -w / 2 - t / 2, y: wallHalfH, z: 0 }, { x: t / 2, y: wallHalfH, z: d / 2 + t }, 0);
-    this.addStaticBox({ x: 0, y: wallHalfH, z: d / 2 + t / 2 }, { x: w / 2 + t, y: wallHalfH, z: t / 2 }, 0);
-    this.addStaticBox({ x: 0, y: wallHalfH, z: -d / 2 - t / 2 }, { x: w / 2 + t, y: wallHalfH, z: t / 2 }, 0);
+    if (floor) {
+      // Heightfield over the playing area, with a solid safety slab under its deepest point.
+      this.world.createCollider(
+        RAPIER.ColliderDesc.heightfield(floor.nz, floor.nx, floor.heights, { x: w, y: 1, z: d }, RAPIER.HeightFieldFlags.FIX_INTERNAL_EDGES)
+          .setRestitution(0.1),
+      );
+      const slabTop = floor.min - 0.05;
+      this.addStaticBox({ x: 0, y: slabTop - t / 2, z: 0 }, { x: w / 2 + t, y: t / 2, z: d / 2 + t }, 0, 0.1);
+    } else {
+      // Floor: top surface at y = 0.
+      this.addStaticBox({ x: 0, y: -t / 2, z: 0 }, { x: w / 2 + t, y: t / 2, z: d / 2 + t }, 0, 0.1);
+    }
+    // Walls: inner faces exactly on the board edge, reaching below any pit.
+    const foot = CONFIG.wallFootY;
+    const wallHalfH = (lidY + t - foot) / 2;
+    const wallY = foot + wallHalfH;
+    this.addStaticBox({ x: w / 2 + t / 2, y: wallY, z: 0 }, { x: t / 2, y: wallHalfH, z: d / 2 + t }, 0);
+    this.addStaticBox({ x: -w / 2 - t / 2, y: wallY, z: 0 }, { x: t / 2, y: wallHalfH, z: d / 2 + t }, 0);
+    this.addStaticBox({ x: 0, y: wallY, z: d / 2 + t / 2 }, { x: w / 2 + t, y: wallHalfH, z: t / 2 }, 0);
+    this.addStaticBox({ x: 0, y: wallY, z: -d / 2 - t / 2 }, { x: w / 2 + t, y: wallHalfH, z: t / 2 }, 0);
     // Invisible glass lid so balls never fly out at steep tilts.
     this.addStaticBox({ x: 0, y: lidY + t / 2, z: 0 }, { x: w / 2 + t, y: t / 2, z: d / 2 + t }, 0, 0.1);
   }

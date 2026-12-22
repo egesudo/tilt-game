@@ -34,6 +34,9 @@ export const CONFIG = {
   bumperContactSlop: 0.03,
   bumperHeight: 0.5,
   bumperFlashMs: 180,
+  terrainCellsPerUnit: 4,
+  /** Board walls reach this far below the floor so a pit next to a wall can never open a gap. */
+  wallFootY: -2,
 
   // Input
   gyroGain: 2.0,

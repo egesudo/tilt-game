@@ -5,6 +5,7 @@ import type { LevelData } from '../level/schema';
 import { createMaterials, createObjectView, type Materials, type ObjectView } from '../objects';
 import { createView as createHoleView } from '../objects/hole';
 import { PALETTE } from '../objects/materials';
+import { buildFloorField, createTerrainMesh, hillsOf } from '../objects/terrain';
 import type { Simulation } from '../sim/simulation';
 import { fitCamera } from './camera';
 import { visualRotation } from './tilt';
@@ -65,11 +66,16 @@ export class Renderer {
     const { width: w, depth: d, wallHeight: h } = level.board;
     const t = CONFIG.wallThickness;
 
+    const hills = hillsOf(level.objects);
+    // With hills or pits the base sinks below the deepest pit and a displaced surface sits on top.
+    const minH = hills.length ? buildFloorField(w, d, hills, CONFIG.terrainCellsPerUnit).min : 0;
+    const base = minH < 0 ? minH - 0.05 : 0;
     const floor = new THREE.Mesh(new THREE.BoxGeometry(w + 2 * t, 0.5, d + 2 * t), this.mats.board);
-    floor.position.y = -0.25;
+    floor.position.y = base - 0.25;
     floor.receiveShadow = true;
     floor.castShadow = true;
     this.boardGroup.add(floor);
+    if (hills.length) this.boardGroup.add(createTerrainMesh(w, d, hills, CONFIG.terrainCellsPerUnit, this.mats.board));
 
     const rim: [number, number, number, number][] = [
       [w / 2 + t / 2, 0, t, d + 2 * t],
@@ -78,8 +84,8 @@ export class Renderer {
       [0, -d / 2 - t / 2, w, t],
     ];
     for (const [x, z, sx, sz] of rim) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, h, sz), this.mats.wall);
-      m.position.set(x, h / 2, z);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, h - base, sz), this.mats.wall);
+      m.position.set(x, (h + base) / 2, z);
       m.castShadow = true;
       m.receiveShadow = true;
       this.boardGroup.add(m);
