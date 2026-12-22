@@ -1,11 +1,13 @@
 import { CONFIG } from '../config';
 import { gravityFromTilt, stepTilt, targetTilt } from '../engine/tilt';
-import type { BallColor, BumperObject, HillObject, LevelData } from '../level/schema';
+import type { BallColor, BumperObject, HillObject, LevelData, MoverObject, SpinnerObject } from '../level/schema';
 import { addObjectPhysics, boardToWorld, type ObjectState } from '../objects';
 import { buildFloorField, hillsOf, terrainHeight } from '../objects/terrain';
 import { PhysicsWorld } from '../physics/world';
 import { bumperKick } from '../rules/bumper';
 import { evaluateHole } from '../rules/capture';
+import { moverPose, spinnerAngleDeg } from './kinematics';
+import { moverHeight } from '../objects/mover';
 import { MoveCounter } from '../rules/moves';
 import type { Quat, TiltInput, TiltVec, Vec3 } from '../types';
 
@@ -50,6 +52,8 @@ export class Simulation {
   private readonly objState = new Map<string, ObjectState>();
   private readonly bumpers: BumperObject[];
   private readonly hills: HillObject[];
+  private readonly movers: MoverObject[];
+  private readonly spinners: SpinnerObject[];
   /** Ball/bumper pair → object-clock time of the last kick. */
   private readonly lastKick = new Map<string, number>();
   /** Object clock (ms): runs from load/restart regardless of the first move. */
@@ -65,6 +69,9 @@ export class Simulation {
     this.g = CONFIG.gravity * (level.board.gravityScale ?? 1);
     for (const o of level.objects) addObjectPhysics(this.world, o);
     this.bumpers = level.objects.filter((o): o is BumperObject => o.type === 'bumper');
+    this.movers = level.objects.filter((o): o is MoverObject => o.type === 'mover');
+    this.spinners = level.objects.filter((o): o is SpinnerObject => o.type === 'spinner');
+    this.publishKinematics(0);
     this.placeBalls();
   }
 
@@ -94,6 +101,7 @@ export class Simulation {
     const target = this.state === 'ready' ? { x: 0, y: 0 } : targetTilt(input, this.maxTiltRad);
     this.tiltVec = stepTilt(this.tiltVec, target, dt, deg2rad(CONFIG.maxTiltSpeedDeg));
     this.world.setGravity(gravityFromTilt(this.tiltVec, this.g));
+    this.driveKinematics((this.clock + dt * 1000) / 1000, false);
     this.world.step();
     this.clock += dt * 1000;
     this.applyBumpers(events);
@@ -139,6 +147,35 @@ export class Simulation {
     return events;
   }
 
+  /** Moves every mover/spinner to its pose at `tSec`; `teleport` for load/restart. */
+  private driveKinematics(tSec: number, teleport: boolean): void {
+    const wallH = this.level.board.wallHeight;
+    for (const m of this.movers) {
+      const p = moverPose(m, tSec);
+      const c = { x: p.pos[0], y: moverHeight(m, wallH) / 2, z: -p.pos[1] };
+      const r = (p.rotDeg * Math.PI) / 180;
+      if (teleport) this.world.resetKinematicPose(m.id, c, r);
+      else this.world.setKinematicPose(m.id, c, r);
+    }
+    for (const s of this.spinners) {
+      const a = spinnerAngleDeg(s, tSec);
+      const c = { x: s.pos[0], y: (s.height ?? CONFIG.spinnerHeight) / 2, z: -s.pos[1] };
+      if (teleport) this.world.resetKinematicPose(s.id, c, (a * Math.PI) / 180);
+      else this.world.setKinematicPose(s.id, c, (a * Math.PI) / 180);
+    }
+    this.publishKinematics(tSec);
+  }
+
+  private publishKinematics(tSec: number): void {
+    for (const m of this.movers) {
+      const p = moverPose(m, tSec);
+      this.objState.set(m.id, { ...this.objState.get(m.id), pos: p.pos, rotDeg: p.rotDeg });
+    }
+    for (const s of this.spinners) {
+      this.objState.set(s.id, { ...this.objState.get(s.id), rotDeg: spinnerAngleDeg(s, tSec) });
+    }
+  }
+
   private applyBumpers(events: SimEvent[]): void {
     if (this.bumpers.length === 0) return;
     for (const ball of this.ballState.values()) {
@@ -163,6 +200,7 @@ export class Simulation {
     this.clock = 0;
     this.lastKick.clear();
     this.objState.clear();
+    this.driveKinematics(0, true);
     this.state = 'ready';
     this.time = 0;
     this.tiltVec = { x: 0, y: 0 };

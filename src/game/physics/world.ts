@@ -36,6 +36,7 @@ export interface BallState {
 export class PhysicsWorld {
   private readonly world: RAPIER.World;
   private readonly balls = new Map<string, RAPIER.RigidBody>();
+  private readonly kinematic = new Map<string, RAPIER.RigidBody>();
 
   readonly hasTerrain: boolean;
 
@@ -112,6 +113,41 @@ export class PhysicsWorld {
     return this.world.createCollider(desc);
   }
 
+  /** Box driven by the simulation clock (movers, spinners). */
+  addKinematicBox(id: string, center: Vec3, half: Vec3, rotY: number, material: SurfaceMaterial = 'default'): void {
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(center.x, center.y, center.z).setRotation(yRotation(rotY)),
+    );
+    const s = surfaceProps(material);
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z)
+        .setFriction(s.friction)
+        .setRestitution(s.restitution)
+        .setFrictionCombineRule(s.frictionRule)
+        .setRestitutionCombineRule(s.restitutionRule),
+      body,
+    );
+    this.kinematic.set(id, body);
+  }
+
+  /** Pose the body reaches at the end of the next step (moves smoothly, pushes balls). */
+  setKinematicPose(id: string, center: Vec3, rotY: number): void {
+    const body = this.kinematic.get(id);
+    if (!body) return;
+    body.setNextKinematicTranslation(center);
+    body.setNextKinematicRotation(yRotation(rotY));
+  }
+
+  /** Teleports a kinematic body (restart). */
+  resetKinematicPose(id: string, center: Vec3, rotY: number): void {
+    const body = this.kinematic.get(id);
+    if (!body) return;
+    body.setTranslation(center, true);
+    body.setRotation(yRotation(rotY), true);
+    body.setNextKinematicTranslation(center);
+    body.setNextKinematicRotation(yRotation(rotY));
+  }
+
   setGravity(g: Vec3): void {
     this.world.gravity = { x: g.x, y: g.y, z: g.z };
   }
@@ -184,6 +220,7 @@ export class PhysicsWorld {
 
   dispose(): void {
     this.balls.clear();
+    this.kinematic.clear();
     this.world.free();
   }
 }
