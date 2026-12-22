@@ -66,9 +66,13 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!game) return;
+      if (!game || e.repeat) return;
+      // Keys aimed at a focused control (e.g. Enter on "Sonraki") are that control's business.
+      if ((e.target as Element | null)?.closest?.('button, input, select, a')) return;
       if (e.code === 'KeyR') restart();
-      else if (e.code === 'Escape') game.hud.paused.value ? game.resume() : game.pause();
+      else if (e.code === 'Escape' && game.hud.status.value !== 'won' && game.hud.status.value !== 'failed') {
+        game.hud.paused.value ? game.resume() : game.pause();
+      }
       else if (e.code === 'Enter' && game.hud.status.value === 'won' && index < WORLD1.length - 1) next();
     };
     window.addEventListener('keydown', onKey);

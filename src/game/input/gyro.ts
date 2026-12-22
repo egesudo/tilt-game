@@ -30,9 +30,9 @@ export function gyroToTilt(
   let x: number;
   let y: number;
   switch (screenAngle) {
-    case 90: x = -db; y = dg; break;
+    case 90: x = db; y = dg; break;
     case 180: x = -dg; y = db; break;
-    case 270: x = db; y = -dg; break;
+    case 270: x = -db; y = -dg; break;
     default: x = dg; y = -db;
   }
   const k = s.gain / s.maxTiltDeg;
@@ -49,13 +49,29 @@ function currentScreenAngle(): ScreenAngle {
 
 type PermissionApi = { requestPermission?: () => Promise<'granted' | 'denied'> };
 
-/** DeviceOrientation reader with smoothing and calibration. */
+function permissionApi(): PermissionApi | undefined {
+  return (globalThis as unknown as { DeviceOrientationEvent?: PermissionApi }).DeviceOrientationEvent;
+}
+
+export interface GyroOptions {
+  target?: EventTarget;
+  screenAngle?: () => ScreenAngle;
+  /** Override detection of the iOS-style permission prompt (tests). */
+  needsPermission?: boolean;
+}
+
+/** DeviceOrientation reader with smoothing, calibration and screen-rotation handling. */
 export class GyroTilt {
   private beta = 0;
   private gamma = 0;
   private has = false;
   private neutral = { beta: 0, gamma: 0 };
   private calibrated = false;
+  private listening = false;
+  private lastAngle: ScreenAngle | null = null;
+  private readonly target: EventTarget | null;
+  private readonly screenAngle: () => ScreenAngle;
+  private readonly askPermission: boolean;
   mapping: GyroMapping = {
     gain: CONFIG.gyroGain,
     deadzoneDeg: CONFIG.gyroDeadzoneDeg,
@@ -64,7 +80,8 @@ export class GyroTilt {
     invertY: false,
   };
 
-  private readonly onOrientation = (e: DeviceOrientationEvent) => {
+  private readonly onOrientation = (ev: Event) => {
+    const e = ev as DeviceOrientationEvent;
     if (e.beta == null || e.gamma == null) return;
     if (!this.has) {
       this.beta = e.beta;
@@ -77,27 +94,28 @@ export class GyroTilt {
     if (!this.calibrated) this.calibrate();
   };
 
-  constructor() {
-    if (typeof window !== 'undefined' && 'DeviceOrientationEvent' in window && !this.needsPermission()) {
-      window.addEventListener('deviceorientation', this.onOrientation);
-    }
+  constructor(opts: GyroOptions = {}) {
+    this.target = opts.target ?? (typeof window !== 'undefined' && 'DeviceOrientationEvent' in window ? window : null);
+    this.screenAngle = opts.screenAngle ?? currentScreenAngle;
+    this.askPermission = opts.needsPermission ?? typeof permissionApi()?.requestPermission === 'function';
+    if (!this.askPermission) this.listen();
+  }
+
+  private listen(): void {
+    if (this.listening || !this.target) return;
+    this.target.addEventListener('deviceorientation', this.onOrientation);
+    this.listening = true;
   }
 
   needsPermission(): boolean {
-    const api = (globalThis as unknown as { DeviceOrientationEvent?: PermissionApi }).DeviceOrientationEvent;
-    return typeof api?.requestPermission === 'function' && !this.listening;
+    return this.askPermission && !this.listening;
   }
 
-  private listening = false;
-
   async requestPermission(): Promise<'granted' | 'denied'> {
-    const api = (globalThis as unknown as { DeviceOrientationEvent?: PermissionApi }).DeviceOrientationEvent;
     try {
+      const api = permissionApi();
       const r = api?.requestPermission ? await api.requestPermission() : 'granted';
-      if (r === 'granted' && !this.listening) {
-        window.addEventListener('deviceorientation', this.onOrientation);
-        this.listening = true;
-      }
+      if (r === 'granted') this.listen();
       return r;
     } catch {
       return 'denied';
@@ -111,11 +129,19 @@ export class GyroTilt {
   }
 
   read(): { x: number; y: number } | null {
+    const angle = this.screenAngle();
+    if (this.lastAngle !== null && angle !== this.lastAngle) {
+      // The comfortable hold reads completely differently after a rotation: re-seed and recalibrate.
+      this.has = false;
+      this.calibrated = false;
+    }
+    this.lastAngle = angle;
     if (!this.has) return null;
-    return gyroToTilt(this.beta, this.gamma, currentScreenAngle(), this.neutral, this.mapping);
+    return gyroToTilt(this.beta, this.gamma, angle, this.neutral, this.mapping);
   }
 
   dispose(): void {
-    window.removeEventListener('deviceorientation', this.onOrientation);
+    this.target?.removeEventListener('deviceorientation', this.onOrientation);
+    this.listening = false;
   }
 }

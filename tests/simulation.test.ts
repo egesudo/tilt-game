@@ -45,6 +45,14 @@ describe('Simulation', () => {
     sim.dispose();
   });
 
+  test('sub-threshold tilt before the first move keeps the board flat', () => {
+    const sim = new Simulation(level());
+    for (let i = 0; i < 10 * 120; i++) sim.step({ x: 0, y: 0.066, engaged: false });
+    expect(sim.status).toBe('ready');
+    expect(sim.balls()[0].pos.z).toBeCloseTo(6, 2);
+    sim.dispose();
+  });
+
   test('holding up eventually wins', () => {
     const sim = new Simulation(level());
     const e = runUntil(sim, UP, 20, (ev) => ev.type === 'levelWon');

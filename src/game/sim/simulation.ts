@@ -75,7 +75,9 @@ export class Simulation {
     if (this.state === 'ready' && this.moveCounter.count > 0) this.state = 'playing';
     if (this.state === 'playing') this.time += dt * 1000;
 
-    this.tiltVec = stepTilt(this.tiltVec, targetTilt(input, this.maxTiltRad), dt, deg2rad(CONFIG.maxTiltSpeedDeg));
+    // Until the first real move the board stays flat: sensor jitter must not roll the ball off the clock.
+    const target = this.state === 'ready' ? { x: 0, y: 0 } : targetTilt(input, this.maxTiltRad);
+    this.tiltVec = stepTilt(this.tiltVec, target, dt, deg2rad(CONFIG.maxTiltSpeedDeg));
     this.world.setGravity(gravityFromTilt(this.tiltVec, this.g));
     this.world.step();
 

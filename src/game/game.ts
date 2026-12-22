@@ -6,6 +6,7 @@ import { InputManager, type InputSource } from './input/manager';
 import type { LevelData } from './level/schema';
 import { Simulation, type SimEvent, type SimStatus } from './sim/simulation';
 import type { Settings } from './store/settings';
+import { ScreenAwake } from './wakeLock';
 
 const rad2deg = (r: number) => (r * 180) / Math.PI;
 
@@ -39,6 +40,7 @@ export class Game {
   private fpsAcc = 0;
   private lastRender = 0;
   private readonly resizeObserver: ResizeObserver;
+  private readonly awake = new ScreenAwake();
 
   constructor(private readonly canvas: HTMLCanvasElement, inputEl: HTMLElement, settings: Settings) {
     this.renderer = new Renderer(canvas);
@@ -66,6 +68,7 @@ export class Game {
     this.hud.paused.value = false;
     this.pushHud();
     this.loop.start();
+    void this.awake.enable();
   }
 
   restart(): void {
@@ -81,12 +84,14 @@ export class Game {
     if (this.hud.paused.value) return;
     this.hud.paused.value = true;
     this.loop.stop();
+    this.awake.disable();
   }
 
   resume(): void {
     if (!this.hud.paused.value) return;
     this.hud.paused.value = false;
     this.loop.start();
+    void this.awake.enable();
   }
 
   calibrate(): void {
@@ -159,6 +164,7 @@ export class Game {
 
   dispose(): void {
     this.loop.stop();
+    this.awake.dispose();
     this.resizeObserver.disconnect();
     this.input.dispose();
     this.sim?.dispose();

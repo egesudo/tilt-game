@@ -37,4 +37,32 @@ test.describe('tutorial slice', () => {
     await page.keyboard.press('KeyR');
     await expect(page.locator('.timer')).toHaveText('0:00.0');
   });
+
+  test('portrait HUD stays on screen below the board', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./');
+    const moves = page.locator('.moves');
+    await expect(moves).toBeVisible();
+    await page.waitForTimeout(500);
+    const pill = (await moves.boundingBox())!;
+    const canvas = (await page.locator('canvas').boundingBox())!;
+    expect(pill.y + pill.height).toBeLessThanOrEqual(844);
+    expect(canvas.y + canvas.height).toBeLessThanOrEqual(pill.y + 1);
+    // Topmost element at the pill's centre is the pill itself, not the canvas.
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.moves') !== null, [
+      pill.x + pill.width / 2,
+      pill.y + pill.height / 2,
+    ]);
+    expect(hit).toBe(true);
+  });
+
+  test('Enter on the win screen advances exactly one level', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.locator('.level-name')).toHaveText('Eğ');
+    await page.keyboard.down('ArrowUp');
+    await expect(page.getByRole('heading', { name: 'Harika!' })).toBeVisible({ timeout: 15_000 });
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.level-name')).toHaveText('Yavaş gir');
+  });
 });

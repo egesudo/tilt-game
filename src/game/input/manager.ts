@@ -77,6 +77,8 @@ export class InputManager {
   }
 
   setSettings(s: Settings): void {
+    // Picking gyro again after choosing touch must offer the permission card again.
+    if (this.mode === 'touch' && s.controlMode !== 'touch' && this.permission === 'unknown') this.permissionAsked = false;
     this.settings = s;
     this.mode = s.controlMode;
     this.applyMapping();
@@ -103,32 +105,32 @@ export class InputManager {
     }
 
     const k = this.keyboard.read(dt);
-    let x = 0;
-    let y = 0;
-    let engaged: boolean;
     const g = wantsGyro && this.permission === 'granted' ? this.gyro.read() : null;
+    let x: number;
+    let y: number;
+    let touching = false;
 
     if (k.active) {
       this.source = 'keyboard';
       x = k.x;
       y = k.y;
-      engaged = this.overThreshold(x, y);
     } else if (g) {
       this.source = 'gyro';
       x = g.x;
       y = g.y;
-      engaged = this.overThreshold(x, y);
     } else {
       this.source = 'touch';
       const j = this.joystick.read();
       x = this.settings.invertX ? -j.x : j.x;
       y = this.settings.invertY ? -j.y : j.y;
-      engaged = j.active;
+      touching = j.active;
     }
 
     const s = this.settings.sensitivity;
     x = Math.max(-1, Math.min(1, x * s));
     y = Math.max(-1, Math.min(1, y * s));
+    // A move is judged on the final board tilt the player asked for (spec: > 3°).
+    const engaged = this.source === 'touch' ? touching : this.overThreshold(x, y);
     return { x, y, engaged };
   }
 

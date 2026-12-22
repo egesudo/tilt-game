@@ -25,9 +25,11 @@ describe('gyroToTilt', () => {
     expect(gyroToTilt(20, 0, 0, N, S).y).toBeGreaterThan(0); // top edge down
   });
 
+  // Landscape (90 = device turned counter-clockwise, top edge pointing left): screen-right is the
+  // device's bottom edge, screen-up is the device's right edge.
   test('maps axes for screen angle 90', () => {
-    expect(gyroToTilt(20, 0, 90, N, S).x).toBeGreaterThan(0); // dβ<0 → x>0
-    expect(gyroToTilt(30, 10, 90, N, S).y).toBeGreaterThan(0); // dγ>0 → y>0
+    expect(gyroToTilt(40, 0, 90, N, S).x).toBeGreaterThan(0); // bottom edge down (β up) → right
+    expect(gyroToTilt(30, 10, 90, N, S).y).toBeGreaterThan(0); // right edge down (γ up) → up
   });
 
   test('maps axes for screen angle 180', () => {
@@ -36,8 +38,17 @@ describe('gyroToTilt', () => {
   });
 
   test('maps axes for screen angle 270', () => {
-    expect(gyroToTilt(40, 0, 270, N, S).x).toBeGreaterThan(0);
+    expect(gyroToTilt(20, 0, 270, N, S).x).toBeGreaterThan(0);
     expect(gyroToTilt(30, 10, 270, N, S).y).toBeLessThan(0);
+  });
+
+  test('every screen angle is a rotation, never a mirror image', () => {
+    for (const a of [0, 90, 180, 270] as const) {
+      const ex = gyroToTilt(40, 0, a, N, S); // response to +dβ
+      const ey = gyroToTilt(30, 10, a, N, S); // response to +dγ
+      const det = ex.x * ey.y - ex.y * ey.x;
+      expect(det, `angle ${a}`).toBeGreaterThan(0);
+    }
   });
 
   test('gain 2 reaches full tilt at half the phone angle', () => {
@@ -133,6 +144,32 @@ describe('InputManager', () => {
     expect(m.activeSource).toBe('touch');
   });
 
+  test('switching back from touch to gyro asks for permission again', () => {
+    const el = new EventTarget() as unknown as HTMLElement;
+    const touchOnly = { ...defaultSettings(), controlMode: 'touch' as const };
+    const m = new InputManager(el, touchOnly, { gyro: fakeGyro('granted'), keyboard: noKeys, touchDevice: true });
+    let asked = 0;
+    m.onPermissionNeeded(() => asked++);
+    m.read(1 / 60);
+    expect(asked).toBe(0);
+    m.setSettings({ ...touchOnly, controlMode: 'gyro' });
+    m.read(1 / 60);
+    expect(asked).toBe(1);
+  });
+
+  test('a player who chose touch on the permission card is asked again when picking gyro', () => {
+    const el = new EventTarget() as unknown as HTMLElement;
+    const m = new InputManager(el, defaultSettings(), { gyro: fakeGyro('granted'), keyboard: noKeys, touchDevice: true });
+    let asked = 0;
+    m.onPermissionNeeded(() => asked++);
+    m.read(1 / 60); // card shown once
+    m.setSettings({ ...defaultSettings(), controlMode: 'touch' }); // "Dokunmatikle oyna"
+    m.read(1 / 60);
+    m.setSettings({ ...defaultSettings(), controlMode: 'gyro' }); // later, from the pause menu
+    m.read(1 / 60);
+    expect(asked).toBe(2);
+  });
+
   test('does not ask for motion permission on non-touch devices', () => {
     const el = new EventTarget() as unknown as HTMLElement;
     const m = new InputManager(el, defaultSettings(), { gyro: fakeGyro('granted'), keyboard: noKeys, touchDevice: false });
@@ -152,6 +189,14 @@ describe('InputManager', () => {
     expect(r.engaged).toBe(true);
   });
 
+  test('engagement is judged on the tilt after sensitivity scaling', async () => {
+    const el = new EventTarget() as unknown as HTMLElement;
+    const gyro = { ...fakeGyro('granted', true), read: () => ({ x: 0.05, y: 0 }) }; // 2.25° raw, 4.5° at ×2
+    const m = new InputManager(el, { ...defaultSettings(), sensitivity: 2 }, { gyro, keyboard: noKeys, touchDevice: true });
+    await m.requestGyro();
+    expect(m.read(1 / 60).engaged).toBe(true);
+  });
+
   test('keyboard overrides while a key is held', () => {
     const el = new EventTarget() as unknown as HTMLElement;
     const keys: KeyboardSource = { read: () => ({ x: 0, y: 1, active: true }), dispose() {} };
@@ -159,5 +204,25 @@ describe('InputManager', () => {
     const r = m.read(1 / 60);
     expect(m.activeSource).toBe('keyboard');
     expect(r.y).toBe(1);
+  });
+});
+
+describe('GyroTilt', () => {
+  function orient(beta: number, gamma: number) {
+    return Object.assign(new Event('deviceorientation'), { beta, gamma });
+  }
+
+  test('recalibrates when the screen orientation changes', async () => {
+    const { GyroTilt } = await import('../src/game/input/gyro');
+    const target = new EventTarget();
+    let angle: 0 | 90 = 0;
+    const g = new GyroTilt({ target, screenAngle: () => angle, needsPermission: false });
+    target.dispatchEvent(orient(40, 0)); // portrait hold, auto-calibrated
+    expect(g.read()).toEqual({ x: 0, y: 0 });
+    angle = 90;
+    g.read(); // the game notices the new screen angle
+    target.dispatchEvent(orient(2, 38)); // same comfortable hold, now in landscape
+    expect(g.read()).toEqual({ x: 0, y: 0 });
+    g.dispose();
   });
 });
