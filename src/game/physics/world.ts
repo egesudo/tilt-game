@@ -22,8 +22,6 @@ export interface BallState {
   rot: Quat;
 }
 
-const WALL_THICKNESS = 0.5;
-
 /** Static board world: the board never moves; tilt is applied through gravity. */
 export class PhysicsWorld {
   private readonly world: RAPIER.World;
@@ -37,7 +35,7 @@ export class PhysicsWorld {
 
   private buildBoard(): void {
     const { width: w, depth: d, wallHeight: h } = this.board;
-    const t = WALL_THICKNESS;
+    const t = CONFIG.wallThickness;
     const lidY = h + CONFIG.lidGap;
     const wallHalfH = (lidY + t) / 2;
     // Floor: top surface at y = 0.

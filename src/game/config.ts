@@ -12,6 +12,7 @@ export const CONFIG = {
   ballLinearDamping: 0.05,
   wallRestitution: 0.35,
   lidGap: 0.3,
+  wallThickness: 0.5,
 
   // Tilt
   maxTiltSpeedDeg: 200,
