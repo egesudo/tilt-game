@@ -221,7 +221,7 @@ Kurallar: Geri tuşu ve tarayıcı geri davranışı her zaman bir üst ekrana d
 ### 6.6 Hareket ve geri bildirim
 - Geçişler 180–240 ms ease-out. Çıkış animasyonu girişten hızlıdır. Düğmeye basınca %96 ölçek ve 120 ms.
 - **Oyun hissi:** deliğe düşüşte küçük parçacık halkası ve "tık" sesi. Sert çarpmada çok hafif kamera sarsıntısı (azaltılmış efektte kapalı). Bumper'da parlama.
-- `prefers-reduced-motion` ve "Azaltılmış efekt" ayarı sarsıntıyı, parçacıkları ve gölgeleri kapatır.
+- `prefers-reduced-motion` ve "Azaltılmış efekt" ayarı sarsıntıyı, parçacıkları, ezilme/nabız/akış animasyonlarını kapatır. Gölgeler açık kalır: hareket değil, derinlik ipucudur (diorama tasarımı §8). "Azaltılmış efekt" ayarı ayrıca düşük kalite kademesini seçer.
 - **Titreşim** (destekleyen cihazlarda): bumper 10 ms, yakalama 20 ms, kazanma ve kaybetme deseni.
 
 ### 6.7 Ses (Web Audio, kodla üretilen)

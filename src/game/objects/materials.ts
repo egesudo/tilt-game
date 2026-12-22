@@ -48,6 +48,8 @@ export interface Materials {
   frame: THREE.Material;
   holeWall: THREE.Material;
   holeBottom: THREE.Material;
+  /** Glossy white bumper dome. */
+  dome: THREE.Material;
   holeInside: THREE.Material;
   goalRing: THREE.Material;
   trapRing: THREE.Material;
@@ -88,6 +90,9 @@ export function createMaterials(tier: Tier = 'low', lib?: TextureLibrary): Mater
   const frame = new THREE.MeshStandardMaterial({ map: woodT.map, color: 0xe2c29a, roughness: 0.6 });
   const holeWall = new THREE.MeshStandardMaterial({ color: 0x3a4640, roughness: 1, side: THREE.BackSide });
   const holeBottom = new THREE.MeshBasicMaterial({ color: 0x14181c });
+  const dome = physical
+    ? new THREE.MeshPhysicalMaterial({ color: 0xfbf8f2, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 })
+    : new THREE.MeshStandardMaterial({ color: 0xfbf8f2, roughness: 0.3 });
   const holeInside = new THREE.MeshBasicMaterial({ color: 0x1c2026 });
   const goalRing = new THREE.MeshStandardMaterial({ color: PALETTE.accent, roughness: 0.5 });
   const trapRing = new THREE.MeshStandardMaterial({ color: PALETTE.trap, roughness: 0.6 });
@@ -97,10 +102,10 @@ export function createMaterials(tier: Tier = 'low', lib?: TextureLibrary): Mater
   const metal = new THREE.MeshStandardMaterial({ color: PALETTE.metal, map: brushed.map, metalness: 1, roughness: 1, roughnessMap: brushed.rough });
   const balls = new Map<BallColor, THREE.Material>();
   const textures: THREE.Texture[] = [];
-  const all: THREE.Material[] = [terrain, board, boardEdge, wall, block, ramp, contact, groove, frame, holeWall, holeBottom, holeInside, goalRing, trapRing, rubber, metal];
+  const all: THREE.Material[] = [terrain, board, boardEdge, wall, block, ramp, contact, groove, frame, holeWall, holeBottom, dome, holeInside, goalRing, trapRing, rubber, metal];
   return {
     tier,
-    felt: board, board, terrain, boardEdge, wood: wall, wall, woodBlock: block, block, ramp, contact, groove, frame, holeWall, holeBottom,
+    felt: board, board, terrain, boardEdge, wood: wall, wall, woodBlock: block, block, ramp, contact, groove, frame, holeWall, holeBottom, dome,
     holeInside, goalRing, trapRing, rubber, metal,
     surface(m, fallback) {
       return m === 'rubber' ? rubber : m === 'metal' ? metal : fallback;

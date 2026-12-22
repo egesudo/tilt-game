@@ -40,6 +40,15 @@ function contactAlphaOutside(v: ObjectView): { inside: number; edge: number } {
 }
 const bodies = (v: ObjectView) => meshes(v).filter((m) => !isContact(m));
 
+function bodyBoxOf(ms: THREE.Mesh[]): THREE.Box3 {
+  const box = new THREE.Box3();
+  ms.forEach((m) => {
+    m.updateMatrixWorld(true);
+    box.expandByObject(m);
+  });
+  return box;
+}
+
 /** World-space AABB of the body vertices, optionally only those with y ≥ minY. */
 function bodyBox(v: ObjectView, minY = -Infinity): THREE.Box3 {
   const box = new THREE.Box3();
@@ -188,4 +197,154 @@ test('ramp sides and back are shaded darker than its slope so the profile reads'
     if (up > 0.5) expect(col.getX(i)).toBeCloseTo(0.86 + 0.14 * (pos.getY(i) / 0.6), 5);
     else expect(col.getX(i)).toBeLessThanOrEqual(0.8); // sides, back, bottom
   }
+});
+
+// ---- Task 6: bumper, mover, spinner ----
+
+const BUMPER: LevelObject = { id: 'bu', type: 'bumper', pos: [1, 1], radius: 0.45 };
+const MOVER: LevelObject = { id: 'mo', type: 'mover', from: [-2, 0], to: [2, 0], size: [1.2, 0.4], rotDeg: 0, periodSec: 3 };
+const SPINNER: LevelObject = { id: 'sp', type: 'spinner', pos: [0, 2], length: 3, speedDeg: 90 };
+
+function withReducedMotion<T>(on: boolean, f: () => T): T {
+  const g = globalThis as { matchMedia?: unknown };
+  const prev = g.matchMedia;
+  g.matchMedia = (q: string) => ({ matches: on && q.includes('reduce') });
+  try {
+    return f();
+  } finally {
+    if (prev === undefined) delete g.matchMedia;
+    else g.matchMedia = prev;
+  }
+}
+
+const top = (v: ObjectView) => bodyBox(v).max.y;
+const emissive = (v: ObjectView) =>
+  bodies(v)
+    .map((m) => m.material as THREE.MeshStandardMaterial)
+    .find((m) => !shared.has(m) && m.emissive !== undefined)!.emissiveIntensity;
+
+test('bumper squashes and recovers after the flash', () => {
+  const v = withReducedMotion(false, () => createObjectView(BUMPER, mats, WALL_H));
+  v.update?.({}, 0);
+  const rest = top(v);
+  v.update?.({ hitAtMs: 5 }, 100);
+  v.update?.({ hitAtMs: 5 }, 130);
+  expect(top(v)).toBeLessThan(rest * 0.95);
+  expect(emissive(v)).toBeGreaterThan(0);
+  v.update?.({ hitAtMs: 5 }, 100 + CONFIG.bumperFlashMs + 1);
+  expect(top(v)).toBeCloseTo(rest, 6);
+  expect(emissive(v)).toBe(0);
+  v.dispose?.();
+});
+
+test('reduced motion keeps scale at 1 but still flashes', () => {
+  const v = withReducedMotion(true, () => createObjectView(BUMPER, mats, WALL_H));
+  v.update?.({}, 0);
+  const rest = top(v);
+  v.update?.({ hitAtMs: 5 }, 100);
+  v.update?.({ hitAtMs: 5 }, 130);
+  expect(top(v)).toBeCloseTo(rest, 6);
+  expect(emissive(v)).toBeGreaterThan(0);
+  v.dispose?.();
+});
+
+test('bumper body matches the physics cylinder and has a round contact shadow', () => {
+  if (BUMPER.type !== 'bumper') throw new Error();
+  const v = createObjectView(BUMPER, mats, WALL_H);
+  const b = bodyBox(v, 0.1);
+  const r = BUMPER.radius;
+  expect(b.max.x - BUMPER.pos[0]).toBeLessThanOrEqual(r + 0.01);
+  expect(BUMPER.pos[0] - b.min.x).toBeLessThanOrEqual(r + 0.01);
+  expect(b.max.x - BUMPER.pos[0]).toBeGreaterThanOrEqual(r - 0.01);
+  expect(meshes(v).filter(isContact).length).toBe(1);
+  v.dispose?.();
+});
+
+test('bumper views dispose their own flash material', () => {
+  const v = createObjectView(BUMPER, mats, WALL_H);
+  const own = new Set<THREE.Material>();
+  for (const m of meshes(v)) for (const mat of [m.material].flat()) if (!shared.has(mat)) own.add(mat);
+  expect(own.size).toBeGreaterThan(0);
+  let freed = 0;
+  own.forEach((m) => m.addEventListener('dispose', () => freed++));
+  v.dispose?.();
+  expect(freed).toBe(own.size);
+});
+
+test('mover groove spans from..to', () => {
+  if (MOVER.type !== 'mover') throw new Error();
+  const v = createObjectView(MOVER, mats, WALL_H);
+  const groove = meshes(v).filter((m) => m.material === mats.groove);
+  expect(groove.length).toBeGreaterThanOrEqual(1);
+  const box = new THREE.Box3();
+  groove.forEach((m) => box.expandByObject(m));
+  // Covers the whole swept length: centre path plus the body's half-length at each end.
+  expect(box.min.x).toBeLessThanOrEqual(-2 - 0.6 + 0.01);
+  expect(box.max.x).toBeGreaterThanOrEqual(2 + 0.6 - 0.01);
+  expect(box.max.y).toBeLessThan(0.02);
+  // Narrower than the body, so it reads as a track.
+  expect(box.max.z - box.min.z).toBeLessThan(0.4);
+  // It stays put while the body moves.
+  const before = box.clone();
+  v.update?.({ pos: [1, 0], rotDeg: 0 }, 0);
+  const after = new THREE.Box3();
+  meshes(v).filter((m) => m.material === mats.groove).forEach((m) => after.expandByObject(m));
+  expect(after.equals(before)).toBe(true);
+});
+
+test('mover body follows state.pos', () => {
+  if (MOVER.type !== 'mover') throw new Error();
+  const v = createObjectView(MOVER, mats, WALL_H);
+  v.update?.({ pos: [1.5, 0.5], rotDeg: 30 }, 0);
+  const b = bodies(v).filter((m) => m.material !== mats.groove);
+  const centre = bodyBoxOf(b).getCenter(new THREE.Vector3());
+  expect(centre.x).toBeCloseTo(1.5, 2);
+  expect(centre.z).toBeCloseTo(-0.5, 2);
+  // Its contact shadow moves with it.
+  const c = meshes(v).find(isContact)!;
+  const cc = new THREE.Box3().setFromObject(c).getCenter(new THREE.Vector3());
+  expect(cc.x).toBeCloseTo(1.5, 2);
+  expect(cc.z).toBeCloseTo(-0.5, 2);
+});
+
+test('mover body keeps the physics size', () => {
+  if (MOVER.type !== 'mover') throw new Error();
+  const v = createObjectView(MOVER, mats, WALL_H);
+  v.update?.({ pos: [0, 0], rotDeg: 0 }, 0);
+  const b = bodyBoxOf(bodies(v).filter((m) => m.material !== mats.groove));
+  expect(b.max.x - b.min.x).toBeCloseTo(1.2, 2);
+  expect(b.max.z - b.min.z).toBeCloseTo(0.4, 2);
+  expect(b.max.y).toBeCloseTo(WALL_H, 2);
+});
+
+test('spinner arm length and thickness match physics', () => {
+  if (SPINNER.type !== 'spinner') throw new Error();
+  const v = createObjectView(SPINNER, mats, WALL_H);
+  v.update?.({ rotDeg: 0 }, 0);
+  const arm = bodies(v).find((m) => m.userData.part === 'arm')!;
+  expect(arm).toBeDefined();
+  const b = new THREE.Box3().setFromObject(arm);
+  expect(b.max.x - b.min.x).toBeCloseTo(SPINNER.length, 2);
+  expect(b.max.z - b.min.z).toBeCloseTo(CONFIG.spinnerWidth, 2);
+  expect(b.min.y).toBeCloseTo(0, 2);
+  expect(b.max.y).toBeCloseTo(CONFIG.spinnerHeight, 2);
+  // Turning the bar turns the arm and its contact shadow together.
+  v.update?.({ rotDeg: 90 }, 0);
+  v.root.updateMatrixWorld(true);
+  const r = new THREE.Box3().setFromObject(arm);
+  expect(r.max.z - r.min.z).toBeCloseTo(SPINNER.length, 2);
+  const c = new THREE.Box3().setFromObject(meshes(v).find(isContact)!);
+  expect(c.max.z - c.min.z).toBeGreaterThan(SPINNER.length);
+  v.dispose?.();
+});
+
+test('spinner shows a faint sweep ring at its reach', () => {
+  if (SPINNER.type !== 'spinner') throw new Error();
+  const v = createObjectView(SPINNER, mats, WALL_H);
+  const ring = meshes(v).find((m) => m.userData.part === 'sweep')!;
+  expect(ring).toBeDefined();
+  const b = new THREE.Box3().setFromObject(ring);
+  expect((b.max.x - b.min.x) / 2).toBeCloseTo(SPINNER.length / 2 + 0.05, 2);
+  expect(b.max.y).toBeLessThan(0.02);
+  v.dispose?.();
 });
