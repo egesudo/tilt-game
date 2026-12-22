@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "id": "lab-02",
+  "name": {
+    "tr": "Bumper",
+    "en": "Bumper"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "g",
+      "pos": [
+        3,
+        7.2
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "pillar",
+      "type": "pillar",
+      "pos": [
+        0,
+        0
+      ],
+      "radius": 0.6
+    },
+    {
+      "id": "bp1",
+      "type": "bumper",
+      "pos": [
+        -2.5,
+        3
+      ],
+      "radius": 0.6
+    },
+    {
+      "id": "bp2",
+      "type": "bumper",
+      "pos": [
+        2.5,
+        -2.5
+      ],
+      "radius": 0.6
+    },
+    {
+      "id": "bp3",
+      "type": "bumper",
+      "pos": [
+        0,
+        4.5
+      ],
+      "radius": 0.5
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 2,
+    "timeSec": 6
+  },
+  "hint": {
+    "tr": "Bumper'lar topu iter.",
+    "en": "Bumpers kick the ball away."
+  }
+}

@@ -81,3 +81,24 @@ test.describe('tutorial slice', () => {
     expect(saved?.levels?.['w1-01']?.stars).toBeGreaterThanOrEqual(1);
   });
 });
+
+test.describe('lab', () => {
+  test('lab level list loads', async ({ page }) => {
+    await page.goto('./?lab');
+    await expect(page.locator('.level-name')).toHaveText('Sekme');
+    await expect(page.locator('.level-code')).toHaveText('L-1');
+  });
+
+  test('portrait screenshot of every lab level', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    const page = await ctx.newPage();
+    for (let i = 1; i <= 10; i++) {
+      const id = `lab-${String(i).padStart(2, '0')}`;
+      await page.goto(`./?lab&level=${id}`);
+      await expect(page.locator('.level-code')).toHaveText(`L-${i}`);
+      await page.waitForTimeout(1200);
+      await page.screenshot({ path: `e2e/__shots__/${id}.png` });
+    }
+    await ctx.close();
+  });
+});

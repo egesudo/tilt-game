@@ -26,6 +26,7 @@ export const BALL_HEX: Record<BallColor, number> = {
 
 export interface Materials {
   board: THREE.Material;
+  terrain: THREE.Material;
   boardEdge: THREE.Material;
   wall: THREE.Material;
   block: THREE.Material;
@@ -41,6 +42,8 @@ export interface Materials {
 
 export function createMaterials(): Materials {
   const board = new THREE.MeshStandardMaterial({ color: PALETTE.board, roughness: 0.9 });
+  // White base: the terrain's vertex colours carry the board green and its height shading.
+  const terrain = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9 });
   const boardEdge = new THREE.MeshStandardMaterial({ color: PALETTE.boardEdge, roughness: 0.9 });
   const wall = new THREE.MeshStandardMaterial({ color: PALETTE.wall, roughness: 0.75 });
   const block = new THREE.MeshStandardMaterial({ color: PALETTE.wall, roughness: 0.6 });
@@ -51,9 +54,9 @@ export function createMaterials(): Materials {
   const metal = new THREE.MeshStandardMaterial({ color: PALETTE.metal, metalness: 0.9, roughness: 0.28 });
   const balls = new Map<BallColor, THREE.Material>();
   const textures: THREE.Texture[] = [];
-  const all: THREE.Material[] = [board, boardEdge, wall, block, holeInside, goalRing, trapRing, rubber, metal];
+  const all: THREE.Material[] = [terrain, board, boardEdge, wall, block, holeInside, goalRing, trapRing, rubber, metal];
   return {
-    board, boardEdge, wall, block, holeInside, goalRing, trapRing, rubber, metal,
+    terrain, board, boardEdge, wall, block, holeInside, goalRing, trapRing, rubber, metal,
     surface(m, fallback) {
       return m === 'rubber' ? rubber : m === 'metal' ? metal : fallback;
     },

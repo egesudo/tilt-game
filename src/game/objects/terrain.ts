@@ -1,3 +1,5 @@
+import { CONFIG } from '../config';
+import { PALETTE } from './materials';
 import * as THREE from 'three';
 import type { HillObject, LevelObject } from '../level/schema';
 
@@ -49,7 +51,19 @@ export function createTerrainMesh(width: number, depth: number, hills: readonly 
   const geo = new THREE.PlaneGeometry(width, depth, Math.round(width * cellsPerUnit), Math.round(depth * cellsPerUnit));
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) pos.setY(i, terrainHeight(hills, pos.getX(i), -pos.getZ(i)));
+  // Colour follows height so hills and pits read from straight above: lighter up, deeper green down.
+  const flat = new THREE.Color(PALETTE.board);
+  const up = new THREE.Color(0xf1f6f2);
+  const down = new THREE.Color(0x8fb59c);
+  const c = new THREE.Color();
+  const colours = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const h = terrainHeight(hills, pos.getX(i), -pos.getZ(i));
+    pos.setY(i, h);
+    c.copy(flat).lerp(h >= 0 ? up : down, Math.min(1, Math.abs(h) / CONFIG.terrainShadeHeight));
+    c.toArray(colours, i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;

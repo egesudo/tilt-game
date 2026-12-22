@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "id": "lab-09",
+  "name": {
+    "tr": "Renkler",
+    "en": "Colours"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "coral",
+      "pos": [
+        -3,
+        -6
+      ],
+      "color": "coral"
+    },
+    {
+      "id": "blue",
+      "pos": [
+        3,
+        -6
+      ],
+      "color": "blue"
+    }
+  ],
+  "holes": [
+    {
+      "id": "gb",
+      "pos": [
+        -3,
+        7.2
+      ],
+      "radius": 0.6,
+      "kind": "goal",
+      "color": "blue"
+    },
+    {
+      "id": "gc",
+      "pos": [
+        3,
+        7.2
+      ],
+      "radius": 0.6,
+      "kind": "goal",
+      "color": "coral"
+    }
+  ],
+  "objects": [],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 2,
+    "timeSec": 11
+  },
+  "hint": {
+    "tr": "Her top kendi rengindeki deliğe girer.",
+    "en": "Each ball goes into the hole of its colour."
+  }
+}

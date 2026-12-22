@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "id": "lab-06",
+  "name": {
+    "tr": "Zeminler",
+    "en": "Floors"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "g",
+      "pos": [
+        3,
+        7.2
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "ice",
+      "type": "zone",
+      "material": "ice",
+      "pos": [
+        -2.5,
+        -2
+      ],
+      "size": [
+        5,
+        4
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "sand",
+      "type": "zone",
+      "material": "sand",
+      "pos": [
+        2.5,
+        2
+      ],
+      "size": [
+        5,
+        4
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "bouncy",
+      "type": "zone",
+      "material": "rubber",
+      "pos": [
+        -2.5,
+        5
+      ],
+      "size": [
+        5,
+        3
+      ],
+      "rotDeg": 0
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 2,
+    "timeSec": 6
+  },
+  "hint": {
+    "tr": "Buz kaydırır, kum yavaşlatır.",
+    "en": "Ice slides, sand slows."
+  }
+}

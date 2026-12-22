@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "id": "lab-01",
+  "name": {
+    "tr": "Sekme",
+    "en": "Bounce"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "g",
+      "pos": [
+        3,
+        7.2
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "rubber",
+      "type": "wall",
+      "pos": [
+        -1,
+        1
+      ],
+      "size": [
+        5,
+        0.4
+      ],
+      "rotDeg": 0,
+      "material": "rubber"
+    },
+    {
+      "id": "metal",
+      "type": "wall",
+      "pos": [
+        2,
+        -2.5
+      ],
+      "size": [
+        0.4,
+        5
+      ],
+      "rotDeg": 0,
+      "material": "metal"
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 2,
+    "timeSec": 8
+  },
+  "hint": {
+    "tr": "Pembe duvar sektirir, gri duvar kaygandır.",
+    "en": "Pink walls bounce, grey walls are slippery."
+  }
+}

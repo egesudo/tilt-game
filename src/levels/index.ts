@@ -4,6 +4,17 @@ import type { World } from '../game/rules/unlock';
 import l01 from './w1-01.json';
 import l02 from './w1-02.json';
 import l03 from './w1-03.json';
+import lab01 from './lab/lab-01.json';
+import lab02 from './lab/lab-02.json';
+import lab03 from './lab/lab-03.json';
+import lab04 from './lab/lab-04.json';
+import lab05 from './lab/lab-05.json';
+import lab06 from './lab/lab-06.json';
+import lab07 from './lab/lab-07.json';
+import lab08 from './lab/lab-08.json';
+import lab09 from './lab/lab-09.json';
+import lab10 from './lab/lab-10.json';
+
 
 function checked(data: unknown): LevelData {
   const r = validateLevel(data);
@@ -21,4 +32,4 @@ export const WORLDS: World[] = [
 ];
 
 /** One small level per mechanic, opened with `?lab` (filled in Task 12). */
-export const LAB: LevelData[] = [];
+export const LAB: LevelData[] = [lab01, lab02, lab03, lab04, lab05, lab06, lab07, lab08, lab09, lab10].map(checked);

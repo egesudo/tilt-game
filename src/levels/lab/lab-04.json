@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "id": "lab-04",
+  "name": {
+    "tr": "Tepeler",
+    "en": "Hills"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "g",
+      "pos": [
+        3,
+        7.2
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "hill1",
+      "type": "hill",
+      "pos": [
+        -2,
+        0
+      ],
+      "radius": 1.8,
+      "height": 0.6
+    },
+    {
+      "id": "hill2",
+      "type": "hill",
+      "pos": [
+        2.5,
+        3
+      ],
+      "radius": 1.5,
+      "height": 0.5
+    },
+    {
+      "id": "pit",
+      "type": "hill",
+      "pos": [
+        2,
+        -3.5
+      ],
+      "radius": 1.6,
+      "height": -0.5
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 2,
+    "timeSec": 6
+  },
+  "hint": {
+    "tr": "Top tepeden kayar, çukurda toplanır.",
+    "en": "Balls roll off hills and settle in pits."
+  }
+}

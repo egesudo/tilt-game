@@ -35,6 +35,8 @@ export const CONFIG = {
   bumperHeight: 0.5,
   bumperFlashMs: 180,
   terrainCellsPerUnit: 4,
+  /** Height at which terrain shading reaches its lightest/darkest colour. */
+  terrainShadeHeight: 0.6,
   spinnerHeight: 0.5,
   zones: {
     ice: { friction: 0.02, linearDamping: 0, angularDamping: 0.02 },

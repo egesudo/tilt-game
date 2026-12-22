@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "id": "lab-03",
+  "name": {
+    "tr": "Rampa",
+    "en": "Ramp"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "g",
+      "pos": [
+        0,
+        7.2
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "ramp",
+      "type": "ramp",
+      "pos": [
+        0,
+        0.4
+      ],
+      "size": [
+        3,
+        3
+      ],
+      "rotDeg": 0,
+      "height": 0.45
+    },
+    {
+      "id": "low",
+      "type": "wall",
+      "pos": [
+        0,
+        2.05
+      ],
+      "size": [
+        10,
+        0.3
+      ],
+      "rotDeg": 0,
+      "height": 0.25
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 2,
+    "timeSec": 5
+  },
+  "hint": {
+    "tr": "Alçak duvarın üstünden rampayla atla.",
+    "en": "Jump the low wall from the ramp."
+  }
+}

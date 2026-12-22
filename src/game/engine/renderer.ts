@@ -75,7 +75,7 @@ export class Renderer {
     floor.receiveShadow = true;
     floor.castShadow = true;
     this.boardGroup.add(floor);
-    if (hills.length) this.boardGroup.add(createTerrainMesh(w, d, hills, CONFIG.terrainCellsPerUnit, this.mats.board));
+    if (hills.length) this.boardGroup.add(createTerrainMesh(w, d, hills, CONFIG.terrainCellsPerUnit, this.mats.terrain));
 
     const rim: [number, number, number, number][] = [
       [w / 2 + t / 2, 0, t, d + 2 * t],

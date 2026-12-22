@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "id": "lab-08",
+  "name": {
+    "tr": "Topla",
+    "en": "Collect"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "g",
+      "pos": [
+        0,
+        7.2
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "cp1",
+      "type": "checkpoint",
+      "pos": [
+        -4.2,
+        0
+      ],
+      "radius": 0.8
+    },
+    {
+      "id": "cp2",
+      "type": "checkpoint",
+      "pos": [
+        4.2,
+        0
+      ],
+      "radius": 0.8
+    },
+    {
+      "id": "cp3",
+      "type": "checkpoint",
+      "pos": [
+        -2.5,
+        7.2
+      ],
+      "radius": 0.8
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals",
+    "checkpoints": [
+      "cp1",
+      "cp2",
+      "cp3"
+    ]
+  },
+  "par": {
+    "moves": 2,
+    "timeSec": 19
+  },
+  "hint": {
+    "tr": "Halkaları istediğin sırayla topla, delik açılsın.",
+    "en": "Collect the rings in any order to open the hole."
+  }
+}

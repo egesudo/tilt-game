@@ -88,3 +88,27 @@ test('level without hills keeps the box floor', () => {
   expect(sim.physics.hasTerrain).toBe(false);
   sim.dispose();
 });
+
+test('terrain mesh shades hills lighter and pits darker than flat floor', async () => {
+  const THREE = await import('three');
+  const { createTerrainMesh } = await import('../src/game/objects/terrain');
+  const hills = [
+    { id: 'h', type: 'hill' as const, pos: [-2, 0] as [number, number], radius: 1.5, height: 0.6 },
+    { id: 'p', type: 'hill' as const, pos: [2, 0] as [number, number], radius: 1.5, height: -0.6 },
+  ];
+  const mesh = createTerrainMesh(10, 16, hills, 4, new THREE.MeshBasicMaterial());
+  const pos = mesh.geometry.attributes.position;
+  const col = mesh.geometry.attributes.color;
+  expect(col).toBeDefined();
+  const lum = (x: number, y: number) => {
+    let best = 0;
+    let d = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const dd = Math.hypot(pos.getX(i) - x, -pos.getZ(i) - y);
+      if (dd < d) { d = dd; best = i; }
+    }
+    return col.getX(best) + col.getY(best) + col.getZ(best);
+  };
+  expect(lum(-2, 0)).toBeGreaterThan(lum(0, 5) + 0.05);
+  expect(lum(2, 0)).toBeLessThan(lum(0, 5) - 0.05);
+});

@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "id": "lab-07",
+  "name": {
+    "tr": "Hız",
+    "en": "Boost"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "g",
+      "pos": [
+        3,
+        7.2
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "boost",
+      "type": "booster",
+      "pos": [
+        -3,
+        -1
+      ],
+      "size": [
+        2,
+        4
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "guide",
+      "type": "wall",
+      "pos": [
+        0,
+        4
+      ],
+      "size": [
+        0.4,
+        5
+      ],
+      "rotDeg": 0
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 2,
+    "timeSec": 7
+  },
+  "hint": {
+    "tr": "Oklu ped topu hızlandırır.",
+    "en": "Arrow pads speed the ball up."
+  }
+}
