@@ -1,0 +1,27 @@
+import type { LevelData } from '../level/schema';
+import type { Progress } from '../store/progress';
+
+export interface World {
+  id: 'w1' | 'w2' | 'w3';
+  levels: LevelData[];
+}
+
+const finished = (p: Progress, id: string) => p.levels[id] !== undefined;
+
+/** World 1 is always open; any other opens once every level of the world before it is finished. */
+export function isWorldUnlocked(worlds: readonly World[], worldIndex: number, p: Progress): boolean {
+  if (worldIndex <= 0) return true;
+  return worlds[worldIndex - 1].levels.every((l) => finished(p, l.id));
+}
+
+/** A world's first level opens with the world; each later one when the one before it is finished. */
+export function isLevelUnlocked(worlds: readonly World[], worldIndex: number, levelIndex: number, p: Progress): boolean {
+  if (!isWorldUnlocked(worlds, worldIndex, p)) return false;
+  if (levelIndex <= 0) return true;
+  return finished(p, worlds[worldIndex].levels[levelIndex - 1].id);
+}
+
+/** For display only: stars never gate anything. */
+export function totalStars(p: Progress): number {
+  return Object.values(p.levels).reduce((n, r) => n + r.stars, 0);
+}
