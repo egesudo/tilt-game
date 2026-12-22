@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "w1-02",
+  "name": { "tr": "Yavaş gir", "en": "Ease in" },
+  "board": { "width": 10, "depth": 16, "wallHeight": 1, "maxTiltDeg": 45 },
+  "balls": [{ "id": "b1", "pos": [0, -6] }],
+  "holes": [{ "id": "goal", "pos": [0, 2], "radius": 0.55, "kind": "goal" }],
+  "objects": [],
+  "goal": { "type": "allBallsInGoals" },
+  "par": { "moves": 2, "timeSec": 7 },
+  "hint": { "tr": "Hızlı giden top deliğin üstünden kaçar. Yaklaşınca masayı geri eğ.", "en": "A fast ball skims over the hole. Tilt back as you get close." }
+}

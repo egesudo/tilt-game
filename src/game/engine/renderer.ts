@@ -33,7 +33,7 @@ export class Renderer {
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
     this.gl.toneMapping = THREE.NeutralToneMapping;
     this.gl.shadowMap.enabled = true;
-    this.gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.gl.shadowMap.type = THREE.PCFShadowMap;
 
     this.scene.background = new THREE.Color(PALETTE.bg);
     const pmrem = new THREE.PMREMGenerator(this.gl);

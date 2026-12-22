@@ -71,6 +71,8 @@ export class PhysicsWorld {
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(pos.x, pos.y, pos.z)
         .setCcdEnabled(true)
+        // Tilt only changes gravity, which never wakes a sleeping body: balls must stay awake.
+        .setCanSleep(false)
         .setLinearDamping(CONFIG.ballLinearDamping)
         .setAngularDamping(CONFIG.ballAngularDamping),
     );

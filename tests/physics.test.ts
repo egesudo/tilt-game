@@ -27,6 +27,16 @@ describe('PhysicsWorld', () => {
     w.dispose();
   });
 
+  test('a ball resting for a while still responds when the board tilts', () => {
+    const w = new PhysicsWorld(BOARD);
+    w.addBall('b', { x: 0, y: R, z: 0 });
+    run(w, 5); // long enough for the engine to consider the body asleep
+    w.setGravity(gravityFromTilt({ x: deg(20), y: 0 }, CONFIG.gravity));
+    run(w, 0.5);
+    expect(w.getBall('b')!.pos.x).toBeGreaterThan(0.1);
+    w.dispose();
+  });
+
   test('ball rolls downhill with realistic acceleration', () => {
     const w = new PhysicsWorld(BOARD);
     w.addBall('b', { x: -3, y: R, z: 0 });

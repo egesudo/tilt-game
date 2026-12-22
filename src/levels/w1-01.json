@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "w1-01",
+  "name": { "tr": "Eğ", "en": "Tilt" },
+  "board": { "width": 10, "depth": 16, "wallHeight": 1, "maxTiltDeg": 45 },
+  "balls": [{ "id": "b1", "pos": [0, -6] }],
+  "holes": [{ "id": "goal", "pos": [0, 7.2], "radius": 0.6, "kind": "goal" }],
+  "objects": [],
+  "goal": { "type": "allBallsInGoals" },
+  "par": { "moves": 1, "timeSec": 4 },
+  "hint": { "tr": "Masayı ileri eğ, top deliğe yuvarlansın.", "en": "Tilt the board forward to roll the ball home." }
+}

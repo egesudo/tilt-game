@@ -74,6 +74,15 @@ describe('joystick', () => {
     return Object.assign(new Event(type), { pointerId: id, clientX: x, clientY: y, pointerType: 'touch' });
   }
 
+  test('ignores pointers that start on UI controls', () => {
+    const el = new EventTarget() as unknown as HTMLElement;
+    const j = new PointerJoystick(el, 90);
+    const e = ptr('pointerdown', 1, 100, 100);
+    Object.defineProperty(e, 'target', { value: { closest: (sel: string) => (sel.includes('[data-ui]') ? {} : null) } });
+    el.dispatchEvent(e);
+    expect(j.read().active).toBe(false);
+  });
+
   test('ignores second pointer', () => {
     const el = new EventTarget() as unknown as HTMLElement;
     const j = new PointerJoystick(el, 90);
@@ -112,7 +121,7 @@ describe('InputManager', () => {
   test('falls back to touch when permission denied', async () => {
     const el = new EventTarget() as unknown as HTMLElement;
     const gyro = fakeGyro('denied');
-    const m = new InputManager(el, defaultSettings(), { gyro, keyboard: noKeys });
+    const m = new InputManager(el, defaultSettings(), { gyro, keyboard: noKeys, touchDevice: true });
     let asked = 0;
     m.onPermissionNeeded(() => asked++);
     m.read(1 / 60);
@@ -124,9 +133,18 @@ describe('InputManager', () => {
     expect(m.activeSource).toBe('touch');
   });
 
+  test('does not ask for motion permission on non-touch devices', () => {
+    const el = new EventTarget() as unknown as HTMLElement;
+    const m = new InputManager(el, defaultSettings(), { gyro: fakeGyro('granted'), keyboard: noKeys, touchDevice: false });
+    let asked = 0;
+    m.onPermissionNeeded(() => asked++);
+    m.read(1 / 60);
+    expect(asked).toBe(0);
+  });
+
   test('uses gyro once granted and delivering', async () => {
     const el = new EventTarget() as unknown as HTMLElement;
-    const m = new InputManager(el, defaultSettings(), { gyro: fakeGyro('granted', true), keyboard: noKeys });
+    const m = new InputManager(el, defaultSettings(), { gyro: fakeGyro('granted', true), keyboard: noKeys, touchDevice: true });
     await m.requestGyro();
     const r = m.read(1 / 60);
     expect(m.activeSource).toBe('gyro');
@@ -137,7 +155,7 @@ describe('InputManager', () => {
   test('keyboard overrides while a key is held', () => {
     const el = new EventTarget() as unknown as HTMLElement;
     const keys: KeyboardSource = { read: () => ({ x: 0, y: 1, active: true }), dispose() {} };
-    const m = new InputManager(el, defaultSettings(), { gyro: fakeGyro('granted'), keyboard: keys });
+    const m = new InputManager(el, defaultSettings(), { gyro: fakeGyro('granted'), keyboard: keys, touchDevice: true });
     const r = m.read(1 / 60);
     expect(m.activeSource).toBe('keyboard');
     expect(r.y).toBe(1);

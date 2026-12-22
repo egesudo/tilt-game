@@ -99,6 +99,16 @@ describe('Simulation', () => {
     sim.dispose();
   });
 
+  test('fast pass over a goal hole emits one ballSkimmed event', () => {
+    const l = level();
+    l.holes = [{ id: 'mid', pos: [0, 0], radius: 0.55, kind: 'goal' }];
+    const sim = new Simulation(l);
+    const skims: SimEvent[] = [];
+    for (let i = 0; i < 3 * 120; i++) for (const e of sim.step(UP)) if (e.type === 'ballSkimmed') skims.push(e);
+    expect(skims).toEqual([{ type: 'ballSkimmed', ballId: 'b1', holeId: 'mid' }]);
+    sim.dispose();
+  });
+
   test('deterministic within one runtime', () => {
     const run = () => {
       const sim = new Simulation(level());

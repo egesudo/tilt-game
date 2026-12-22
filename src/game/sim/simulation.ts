@@ -11,6 +11,7 @@ export type SimStatus = 'ready' | 'playing' | 'won' | 'failed';
 
 export type SimEvent =
   | { type: 'ballCaptured'; ballId: string; holeId: string; kind: 'goal' | 'trap' }
+  | { type: 'ballSkimmed'; ballId: string; holeId: string }
   | { type: 'levelWon'; timeMs: number; moves: number }
   | { type: 'levelFailed'; reason: 'trap'; timeMs: number; moves: number };
 
@@ -41,6 +42,8 @@ export class Simulation {
   private state: SimStatus = 'ready';
   private time = 0;
   private tiltVec: TiltVec = { x: 0, y: 0 };
+  /** Ball/goal-hole pairs where the ball is currently over the hole without dropping. */
+  private readonly over = new Set<string>();
 
   constructor(readonly level: LevelData) {
     this.world = new PhysicsWorld(level.board);
@@ -96,6 +99,14 @@ export class Simulation {
           break;
         }
         if (v.kind === 'pull') this.world.applyForce(ball.id, v.force);
+        const key = `${ball.id}:${hole.id}`;
+        const inside = Math.hypot(phys.pos.x - hole.pos[0], phys.pos.z + hole.pos[1]) < hole.radius;
+        if (inside && !this.over.has(key)) {
+          this.over.add(key);
+          if (hole.kind === 'goal') events.push({ type: 'ballSkimmed', ballId: ball.id, holeId: hole.id });
+        } else if (!inside) {
+          this.over.delete(key);
+        }
       }
     }
 
@@ -114,6 +125,7 @@ export class Simulation {
     this.time = 0;
     this.tiltVec = { x: 0, y: 0 };
     this.moveCounter.reset();
+    this.over.clear();
     this.world.setGravity(gravityFromTilt(this.tiltVec, this.g));
     this.placeBalls();
   }

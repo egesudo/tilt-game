@@ -20,6 +20,8 @@ export class PointerJoystick {
   private readonly down = (e: Event) => {
     const p = e as PtrEvent;
     if (this.id !== null) return;
+    const target = p.target as Partial<Element> | null;
+    if (target?.closest?.('button, a, input, select, [data-ui]')) return;
     this.id = p.pointerId;
     this.origin = { x: p.clientX, y: p.clientY };
     this.pos = { ...this.origin };

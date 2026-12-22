@@ -33,12 +33,18 @@ export class InputManager {
   private source: InputSource = 'touch';
   private maxTiltDeg: number = CONFIG.defaultMaxTiltDeg;
 
-  constructor(el: HTMLElement, private settings: Settings, deps?: { gyro?: GyroSource; keyboard?: KeyboardSource }) {
+  constructor(
+    el: HTMLElement,
+    private settings: Settings,
+    deps?: { gyro?: GyroSource; keyboard?: KeyboardSource; touchDevice?: boolean },
+  ) {
     this.gyro = deps?.gyro ?? new GyroTilt();
     this.keyboard = deps?.keyboard ?? new KeyboardTilt(window);
     this.joystick = new PointerJoystick(el, CONFIG.joystickRadiusPx);
     this.mode = settings.controlMode;
-    this.permission = this.gyro.needsPermission() ? 'unknown' : 'granted';
+    const touchDevice = deps?.touchDevice ?? (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+    // Desktop browsers may expose requestPermission too; there is no motion sensor worth asking for.
+    this.permission = !this.gyro.needsPermission() ? 'granted' : touchDevice ? 'unknown' : 'denied';
     this.applyMapping();
   }
 

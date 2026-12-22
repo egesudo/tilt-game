@@ -1,0 +1,29 @@
+import pause from 'lucide-static/icons/pause.svg?raw';
+import play from 'lucide-static/icons/play.svg?raw';
+import rotateCcw from 'lucide-static/icons/rotate-ccw.svg?raw';
+import settings from 'lucide-static/icons/settings.svg?raw';
+import crosshair from 'lucide-static/icons/crosshair.svg?raw';
+import smartphone from 'lucide-static/icons/smartphone.svg?raw';
+import hand from 'lucide-static/icons/hand.svg?raw';
+import arrowRight from 'lucide-static/icons/arrow-right.svg?raw';
+import x from 'lucide-static/icons/x.svg?raw';
+
+const ICONS = { pause, play, rotateCcw, settings, crosshair, smartphone, hand, arrowRight, x } as const;
+export type IconName = keyof typeof ICONS;
+
+const sized = (svg: string, size: number) =>
+  svg
+    .replace(/<!--[\s\S]*?-->/, '')
+    .replace(/\swidth="24"/, ` width="${size}"`)
+    .replace(/\sheight="24"/, ` height="${size}"`);
+
+export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
+  return (
+    <span
+      class="icon"
+      aria-hidden="true"
+      style={{ width: size, height: size }}
+      dangerouslySetInnerHTML={{ __html: sized(ICONS[name], size) }}
+    />
+  );
+}

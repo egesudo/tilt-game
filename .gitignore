@@ -1,6 +1,7 @@
-node_modules
-dist
-.superpowers
-test-results
-playwright-report
 *.log
+.superpowers
+dist
+e2e/__shots__
+node_modules
+playwright-report
+test-results

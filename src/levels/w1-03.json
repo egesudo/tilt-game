@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "w1-03",
+  "name": { "tr": "Kaçın", "en": "Dodge" },
+  "board": { "width": 10, "depth": 16, "wallHeight": 1, "maxTiltDeg": 45 },
+  "balls": [{ "id": "b1", "pos": [-3, -6] }],
+  "holes": [
+    { "id": "goal", "pos": [3, 7.2], "radius": 0.6, "kind": "goal" },
+    { "id": "trap", "pos": [-3, 7.2], "radius": 0.6, "kind": "trap" }
+  ],
+  "objects": [{ "id": "guide", "type": "wall", "pos": [0, 3], "size": [0.4, 4], "rotDeg": 0 }],
+  "goal": { "type": "allBallsInGoals" },
+  "par": { "moves": 2, "timeSec": 5 },
+  "hint": { "tr": "Koyu delikler tuzaktır. Etrafından dolaş.", "en": "Dark holes are traps. Go around them." }
+}
