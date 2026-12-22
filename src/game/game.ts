@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import { CONFIG } from './config';
 import { Loop } from './engine/loop';
+import { QualityGovernor, tierFromUrl, type Tier } from './engine/quality';
 import { Renderer } from './engine/renderer';
 import { InputManager, type InputSource } from './input/manager';
 import type { LevelData } from './level/schema';
@@ -27,6 +28,7 @@ export class Game {
     paused: signal(false),
     fps: signal(0),
     speed: signal(0),
+    quality: signal<{ tier: Tier; dprCap: number }>({ tier: 'high', dprCap: 2 }),
   };
   readonly joystick = signal<JoystickView>({ active: false });
 
@@ -41,9 +43,14 @@ export class Game {
   private lastRender = 0;
   private readonly resizeObserver: ResizeObserver;
   private readonly awake = new ScreenAwake();
+  /** Null when `?quality=` forces a tier. */
+  private readonly governor: QualityGovernor | null;
 
   constructor(private readonly canvas: HTMLCanvasElement, inputEl: HTMLElement, settings: Settings) {
-    this.renderer = new Renderer(canvas);
+    const forced = typeof location === 'undefined' ? null : tierFromUrl(location.search);
+    this.renderer = new Renderer(canvas, { tier: forced ?? 'high' });
+    this.governor = forced ? null : new QualityGovernor('high', window.devicePixelRatio || 1);
+    this.hud.quality.value = this.renderer.quality;
     this.input = new InputManager(inputEl, settings);
     this.loop = new Loop((dt) => this.step(dt), () => this.draw());
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -143,6 +150,11 @@ export class Game {
       this.frames++;
       if (this.fpsAcc >= 500) {
         this.hud.fps.value = Math.round((this.frames * 1000) / this.fpsAcc);
+        const change = this.governor?.sample(this.hud.fps.value, this.fpsAcc);
+        if (change) {
+          this.renderer.setQuality(change.tier, change.dprCap);
+          this.hud.quality.value = this.renderer.quality;
+        }
         this.fpsAcc = 0;
         this.frames = 0;
       }

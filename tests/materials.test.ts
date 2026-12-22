@@ -6,6 +6,7 @@ import type { HoleSpec, LevelObject } from '../src/game/level/schema';
 import { addObjectPhysics, boardToWorld, createMaterials } from '../src/game/objects';
 import { createView as createHoleView } from '../src/game/objects/hole';
 import { initPhysics, PhysicsWorld } from '../src/game/physics/world';
+import { TextureLibrary } from '../src/game/look/library';
 
 beforeAll(() => initPhysics());
 
@@ -78,4 +79,32 @@ test('materials dispose per-level ring materials', () => {
   views.forEach((v) => v.dispose?.());
   expect(disposed.size).toBe(2);
   mats.dispose();
+});
+
+test('materials follow the tier and use the library textures', async () => {
+  const lib = new TextureLibrary({ size: 16, useWorker: false, useCache: false });
+  const high = createMaterials('high', lib);
+  const low = createMaterials('low', lib);
+  expect(high.rubber).toBeInstanceOf(THREE.MeshPhysicalMaterial);
+  expect(low.rubber).not.toBeInstanceOf(THREE.MeshPhysicalMaterial);
+  expect(low.rubber).toBeInstanceOf(THREE.MeshStandardMaterial);
+  const felt = lib.get('felt');
+  const wood = lib.get('wood');
+  for (const m of [high, low]) {
+    expect((m.felt as THREE.MeshStandardMaterial).map).toBe(felt.map);
+    expect((m.felt as THREE.MeshStandardMaterial).normalMap).toBe(felt.normal);
+    expect((m.wood as THREE.MeshStandardMaterial).map).toBe(wood.map);
+    expect((m.metal as THREE.MeshStandardMaterial).roughnessMap).toBe(lib.get('brushed').rough);
+    expect((m.contact as THREE.MeshBasicMaterial).transparent).toBe(true);
+    expect((m.contact as THREE.MeshBasicMaterial).depthWrite).toBe(false);
+    for (const k of ['ramp', 'groove', 'frame', 'holeWall', 'holeBottom', 'woodBlock'] as const) expect(m[k]).toBeInstanceOf(THREE.Material);
+  }
+  // Materials share the library's textures; disposing them must leave the textures alone.
+  let freed = 0;
+  felt.map.addEventListener('dispose', () => freed++);
+  high.dispose();
+  low.dispose();
+  expect(freed).toBe(0);
+  await lib.ready();
+  lib.dispose();
 });

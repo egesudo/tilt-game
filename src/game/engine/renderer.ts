@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CONFIG } from '../config';
 import type { LevelData } from '../level/schema';
+import { TextureLibrary } from '../look/library';
+import { roundedBox, worldUV } from '../look/shapes';
 import { createMaterials, createObjectView, type Materials, type ObjectView } from '../objects';
 import { createView as createHoleView } from '../objects/hole';
 import { PALETTE } from '../objects/materials';
 import { buildFloorField, createTerrainMesh, hillsOf } from '../objects/terrain';
 import type { Simulation } from '../sim/simulation';
 import { fitCamera } from './camera';
+import type { Tier } from './quality';
 import { visualRotation } from './tilt';
 
 interface BallView {
@@ -21,7 +24,11 @@ export class Renderer {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
   private readonly boardGroup = new THREE.Group();
-  private readonly mats: Materials = createMaterials();
+  private tier: Tier;
+  private dprCap: number;
+  private deviceDpr = 1;
+  private lib: TextureLibrary;
+  private mats: Materials;
   private readonly ballGeo = new THREE.SphereGeometry(CONFIG.ballRadius, 40, 28);
   private readonly balls = new Map<string, BallView>();
   private readonly views = new Map<string, ObjectView>();
@@ -30,27 +37,33 @@ export class Renderer {
   private size = { w: 1, h: 1 };
   private readonly axis = new THREE.Vector3();
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, opts: { tier?: Tier } = {}) {
+    this.tier = opts.tier ?? 'high';
+    this.dprCap = CONFIG.look.tiers[this.tier].maxDpr;
+    this.lib = new TextureLibrary({ size: CONFIG.look.tiers[this.tier].textureSize });
+    this.mats = createMaterials(this.tier, this.lib);
+    const L = CONFIG.look.light;
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
     this.gl.toneMapping = THREE.NeutralToneMapping;
+    this.gl.toneMappingExposure = L.exposure;
     this.gl.shadowMap.enabled = true;
-    this.gl.shadowMap.type = THREE.PCFShadowMap;
 
     this.scene.background = new THREE.Color(PALETTE.bg);
     const pmrem = new THREE.PMREMGenerator(this.gl);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = L.envIntensity;
     pmrem.dispose();
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, PALETTE.board, 0.9));
-    this.sun = new THREE.DirectionalLight(0xffffff, 1.5);
-    this.sun.position.set(-6, 16, 9);
+    // Warm, slightly low sun for long soft shadows; sky/ground fill keeps shadowed sides pastel.
+    this.scene.add(new THREE.HemisphereLight(L.hemiSky, L.hemiGround, L.hemiIntensity));
+    this.sun = new THREE.DirectionalLight(L.sunColor, L.sunIntensity);
+    this.sun.position.set(L.sunPos[0], L.sunPos[1], L.sunPos[2]);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
-    this.sun.shadow.bias = -0.0005;
-    this.sun.shadow.radius = 4;
+    this.sun.shadow.bias = L.shadowBias;
+    this.sun.shadow.normalBias = L.shadowNormalBias;
     this.scene.add(this.sun);
+    this.applyShadowTier();
 
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: 0.1 }));
     ground.rotation.x = -Math.PI / 2;
@@ -58,6 +71,37 @@ export class Renderer {
     ground.receiveShadow = true;
     this.scene.add(ground);
     this.scene.add(this.boardGroup);
+  }
+
+  get quality(): { tier: Tier; dprCap: number } {
+    return { tier: this.tier, dprCap: this.dprCap };
+  }
+
+  /** Switches tier and/or pixel-ratio cap; a tier change rebuilds materials and the board. */
+  setQuality(tier: Tier, dprCap: number): void {
+    this.dprCap = dprCap;
+    if (tier !== this.tier) {
+      this.tier = tier;
+      const oldMats = this.mats;
+      const oldLib = this.lib;
+      this.lib = new TextureLibrary({ size: CONFIG.look.tiers[tier].textureSize });
+      this.mats = createMaterials(tier, this.lib);
+      if (this.level) this.setLevel(this.level);
+      oldMats.dispose();
+      oldLib.dispose();
+      this.applyShadowTier();
+    }
+    this.resize(this.size.w, this.size.h, this.deviceDpr);
+  }
+
+  private applyShadowTier(): void {
+    const t = CONFIG.look.tiers[this.tier];
+    // three r18x removed PCFSoftShadowMap: PCF softens with a disk of `radius` texels instead.
+    this.gl.shadowMap.type = THREE.PCFShadowMap;
+    this.sun.shadow.radius = t.shadowRadius;
+    this.sun.shadow.mapSize.set(t.shadowMapSize, t.shadowMapSize);
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
   }
 
   setLevel(level: LevelData): void {
@@ -70,7 +114,9 @@ export class Renderer {
     // With hills or pits the base sinks below the deepest pit and a displaced surface sits on top.
     const minH = hills.length ? buildFloorField(w, d, hills, CONFIG.terrainCellsPerUnit).min : 0;
     const base = minH < 0 ? minH - 0.05 : 0;
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(w + 2 * t, 0.5, d + 2 * t), this.mats.board);
+    const floorGeo = new THREE.BoxGeometry(w + 2 * t, 0.5, d + 2 * t);
+    worldUV(floorGeo, CONFIG.look.tileUnits);
+    const floor = new THREE.Mesh(floorGeo, this.mats.felt);
     floor.position.y = base - 0.25;
     floor.receiveShadow = true;
     floor.castShadow = true;
@@ -84,7 +130,10 @@ export class Renderer {
       [0, -d / 2 - t / 2, w, t],
     ];
     for (const [x, z, sx, sz] of rim) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, h - base, sz), this.mats.wall);
+      // Wooden tray rim: rounded, grain in world units so every side reads the same.
+      const geo = roundedBox(sx, h - base, sz);
+      worldUV(geo, CONFIG.look.tileUnits);
+      const m = new THREE.Mesh(geo, this.mats.wood);
       m.position.set(x, (h + base) / 2, z);
       m.castShadow = true;
       m.receiveShadow = true;
@@ -156,7 +205,8 @@ export class Renderer {
 
   resize(w: number, h: number, dpr: number): void {
     this.size = { w: Math.max(1, w), h: Math.max(1, h) };
-    this.gl.setPixelRatio(Math.min(dpr, 2));
+    this.deviceDpr = dpr;
+    this.gl.setPixelRatio(Math.min(dpr, this.dprCap));
     this.gl.setSize(this.size.w, this.size.h, false);
     this.refit();
   }
@@ -164,7 +214,7 @@ export class Renderer {
   private refit(): void {
     if (!this.level) return;
     fitCamera(this.camera, this.level.board, this.size.w / this.size.h, {
-      pitchDeg: 30,
+      pitchDeg: CONFIG.look.pitchDeg,
       margin: 0.04,
       tiltDeg: this.level.board.maxTiltDeg * CONFIG.visualTiltFactor,
     });
@@ -174,6 +224,7 @@ export class Renderer {
     this.clearBoard();
     this.ballGeo.dispose();
     this.mats.dispose();
+    this.lib.dispose();
     this.scene.environment?.dispose();
     this.gl.dispose();
   }

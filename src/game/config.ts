@@ -20,7 +20,7 @@ export const CONFIG = {
   maxTiltSpeedDeg: 200,
   defaultMaxTiltDeg: 45,
   hardMaxTiltDeg: 90,
-  visualTiltFactor: 0.35,
+  visualTiltFactor: 0.5,
 
   // Holes
   captureSpeed: 2.4,
@@ -63,4 +63,32 @@ export const CONFIG = {
 
   // HUD
   hudHz: 10,
+
+  // Diorama look (spec 2026-12-22-diorama-look)
+  look: {
+    /** Camera angle from vertical. */
+    pitchDeg: 46,
+    /** World units covered by one texture tile. */
+    tileUnits: 2,
+    /** Largest corner radius of rounded boxes. */
+    bevel: 0.12,
+    tiers: {
+      high: { shadowMapSize: 2048, shadowRadius: 6, physical: true, textureSize: 512, maxDpr: 2 },
+      low: { shadowMapSize: 1024, shadowRadius: 2, physical: false, textureSize: 256, maxDpr: 1.5 },
+    },
+    /** Auto-downgrade: below minFps for windowMs in a row → one step down; gaps longer than maxGapMs reset. */
+    governor: { minFps: 50, windowMs: 2000, maxGapMs: 1000 },
+    light: {
+      exposure: 0.9,
+      envIntensity: 0.45,
+      hemiSky: 0xfff8ee,
+      hemiGround: 0x9fb9a7,
+      hemiIntensity: 0.55,
+      sunColor: 0xffeed6,
+      sunIntensity: 2.6,
+      sunPos: [-9, 10, 5],
+      shadowBias: -0.0004,
+      shadowNormalBias: 0.02,
+    },
+  },
 } as const;

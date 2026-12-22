@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import type { Tier } from '../engine/quality';
 import { BALL_SYMBOL } from '../level/colors';
 import type { BallColor, SurfaceMaterial } from '../level/schema';
+import { TextureLibrary } from '../look/library';
 import { ballSymbolTexture } from './textures';
 
 /** Palette from spec 6.1, mirrored from tokens.css for WebGL materials. */
@@ -25,11 +27,27 @@ export const BALL_HEX: Record<BallColor, number> = {
 };
 
 export interface Materials {
+  readonly tier: Tier;
+  /** Felt board top (alias: board). */
+  felt: THREE.Material;
   board: THREE.Material;
   terrain: THREE.Material;
   boardEdge: THREE.Material;
+  /** Painted wood: tray rim and walls (alias: wall). */
+  wood: THREE.Material;
   wall: THREE.Material;
+  /** Wood for blocks and movers (alias: block). */
+  woodBlock: THREE.Material;
   block: THREE.Material;
+  ramp: THREE.Material;
+  /** Soft contact-shadow decal under objects. */
+  contact: THREE.Material;
+  /** Mover track in the felt. */
+  groove: THREE.Material;
+  /** Thin wooden frame round the sand bed. */
+  frame: THREE.Material;
+  holeWall: THREE.Material;
+  holeBottom: THREE.Material;
   holeInside: THREE.Material;
   goalRing: THREE.Material;
   trapRing: THREE.Material;
@@ -40,23 +58,50 @@ export interface Materials {
   dispose(): void;
 }
 
-export function createMaterials(): Materials {
-  const board = new THREE.MeshStandardMaterial({ color: PALETTE.board, roughness: 0.9 });
-  // White base: the terrain's vertex colours carry the board green and its height shading.
-  const terrain = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9 });
+let fallbackLibrary: TextureLibrary | null = null;
+
+/**
+ * Shared materials for one quality tier. Textures belong to `lib` (the caller disposes it);
+ * `dispose()` frees only the materials and the ball symbol textures made here.
+ */
+export function createMaterials(tier: Tier = 'low', lib?: TextureLibrary): Materials {
+  const tex = lib ?? (fallbackLibrary ??= new TextureLibrary({ size: 64, useWorker: false, useCache: false }));
+  const physical = tier === 'high';
+  const felt = tex.get('felt');
+  const feltN = tex.get('feltNeutral');
+  const woodT = tex.get('wood');
+  const brushed = tex.get('brushed');
+  const rampT = tex.get('ramp');
+  const contactT = tex.get('contact');
+
+  const board = new THREE.MeshStandardMaterial({ map: felt.map, normalMap: felt.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.95 });
+  // White-based felt: the terrain's vertex colours carry the board green and its height shading.
+  const terrain = new THREE.MeshStandardMaterial({ map: feltN.map, normalMap: feltN.normal, normalScale: new THREE.Vector2(0.6, 0.6), vertexColors: true, roughness: 0.95 });
   const boardEdge = new THREE.MeshStandardMaterial({ color: PALETTE.boardEdge, roughness: 0.9 });
-  const wall = new THREE.MeshStandardMaterial({ color: PALETTE.wall, roughness: 0.75 });
-  const block = new THREE.MeshStandardMaterial({ color: PALETTE.wall, roughness: 0.6 });
+  const wall = new THREE.MeshStandardMaterial({ map: woodT.map, normalMap: woodT.normal, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.62 });
+  const block = new THREE.MeshStandardMaterial({ map: woodT.map, normalMap: woodT.normal, normalScale: new THREE.Vector2(0.4, 0.4), color: 0xfff6ea, roughness: 0.5 });
+  const ramp = new THREE.MeshStandardMaterial({ map: rampT.map, normalMap: rampT.normal, roughness: 0.7 });
+  const contact = new THREE.MeshBasicMaterial({
+    map: contactT.map, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  });
+  const groove = new THREE.MeshStandardMaterial({ color: 0x9dbba6, roughness: 1 });
+  const frame = new THREE.MeshStandardMaterial({ map: woodT.map, color: 0xe2c29a, roughness: 0.6 });
+  const holeWall = new THREE.MeshStandardMaterial({ color: 0x3a4640, roughness: 1, side: THREE.BackSide });
+  const holeBottom = new THREE.MeshBasicMaterial({ color: 0x14181c });
   const holeInside = new THREE.MeshBasicMaterial({ color: 0x1c2026 });
   const goalRing = new THREE.MeshStandardMaterial({ color: PALETTE.accent, roughness: 0.5 });
   const trapRing = new THREE.MeshStandardMaterial({ color: PALETTE.trap, roughness: 0.6 });
-  const rubber = new THREE.MeshStandardMaterial({ color: PALETTE.rubber, roughness: 0.85 });
-  const metal = new THREE.MeshStandardMaterial({ color: PALETTE.metal, metalness: 0.9, roughness: 0.28 });
+  const rubber = physical
+    ? new THREE.MeshPhysicalMaterial({ color: PALETTE.rubber, roughness: 0.55, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xffd6e4), clearcoat: 0.3, clearcoatRoughness: 0.4 })
+    : new THREE.MeshStandardMaterial({ color: PALETTE.rubber, roughness: 0.6 });
+  const metal = new THREE.MeshStandardMaterial({ color: PALETTE.metal, map: brushed.map, metalness: 1, roughness: 1, roughnessMap: brushed.rough });
   const balls = new Map<BallColor, THREE.Material>();
   const textures: THREE.Texture[] = [];
-  const all: THREE.Material[] = [terrain, board, boardEdge, wall, block, holeInside, goalRing, trapRing, rubber, metal];
+  const all: THREE.Material[] = [terrain, board, boardEdge, wall, block, ramp, contact, groove, frame, holeWall, holeBottom, holeInside, goalRing, trapRing, rubber, metal];
   return {
-    terrain, board, boardEdge, wall, block, holeInside, goalRing, trapRing, rubber, metal,
+    tier,
+    felt: board, board, terrain, boardEdge, wood: wall, wall, woodBlock: block, block, ramp, contact, groove, frame, holeWall, holeBottom,
+    holeInside, goalRing, trapRing, rubber, metal,
     surface(m, fallback) {
       return m === 'rubber' ? rubber : m === 'metal' ? metal : fallback;
     },

@@ -178,7 +178,7 @@ export function App() {
       )}
       {DEBUG && hud && (
         <div class="debug">
-          {hud.fps.value} fps · {hud.source.value}
+          {hud.fps.value} fps · {hud.quality.value.tier} ×{hud.quality.value.dprCap} · {hud.source.value}
           <br />
           eğim {hud.tiltDeg.value.total.toFixed(1)}° · hız {hud.speed.value.toFixed(2)}
         </div>
