@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CONFIG } from '../config';
 import type { HoleSpec } from '../level/schema';
 import type { Materials } from './materials';
 import type { ObjectView } from './view';
@@ -13,7 +14,9 @@ export function createView(h: HoleSpec, mats: Materials): ObjectView {
 
   const inside = new THREE.Mesh(new THREE.CircleGeometry(h.radius, 48), mats.holeInside);
   inside.rotation.x = -Math.PI / 2;
-  inside.position.y = 0.002;
+  inside.position.y = 0.0092;
+  inside.renderOrder = CONFIG.look.layer.hole;
+  inside.userData.layer = 'hole';
   group.add(inside);
 
   // A coloured ring is unique to this level: the view owns it and frees it on dispose.
@@ -21,7 +24,9 @@ export function createView(h: HoleSpec, mats: Materials): ObjectView {
   const ringMat = own ?? (h.kind === 'goal' ? mats.goalRing : mats.trapRing);
   const ring = new THREE.Mesh(new THREE.RingGeometry(h.radius, h.radius + 0.12, 48), ringMat);
   ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.004;
+  ring.position.y = 0.0094;
+  ring.renderOrder = CONFIG.look.layer.hole;
+  ring.userData.layer = 'hole';
   group.add(ring);
   group.userData = { holeId: h.id };
 
@@ -34,7 +39,9 @@ export function createView(h: HoleSpec, mats: Materials): ObjectView {
     const s = h.radius * 1.3;
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(s, s), symbolMat);
     plate.rotation.x = -Math.PI / 2;
-    plate.position.y = 0.006;
+    plate.position.y = 0.0096;
+    plate.renderOrder = CONFIG.look.layer.hole + 0.5;
+    plate.userData.layer = 'hole';
     group.add(plate);
   }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CONFIG } from '../config';
 import type { CheckpointObject } from '../level/schema';
 import { PALETTE } from './materials';
 import type { ObjectView } from './view';
@@ -13,6 +14,8 @@ export function createView(o: CheckpointObject): ObjectView {
   ring.rotation.x = -Math.PI / 2;
   ring.position.set(o.pos[0], 0.07, -o.pos[1]);
   ring.castShadow = true;
+  ring.renderOrder = CONFIG.look.layer.ring;
+  ring.userData.layer = 'ring';
   const still = reducedMotion();
   let passedAt: number | null = null;
   return {

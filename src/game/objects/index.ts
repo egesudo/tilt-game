@@ -45,7 +45,8 @@ export function addObjectPhysics(world: PhysicsWorld, o: LevelObject): void {
   }
 }
 
-export function createObjectView(o: LevelObject, mats: Materials, boardWallHeight: number): ObjectView {
+/** `index` is the object's place in the level's list: floor patches later in the list draw on top. */
+export function createObjectView(o: LevelObject, mats: Materials, boardWallHeight: number, index = 0): ObjectView {
   switch (o.type) {
     case 'wall':
       return wall.createView(o, mats, boardWallHeight);
@@ -62,9 +63,9 @@ export function createObjectView(o: LevelObject, mats: Materials, boardWallHeigh
     case 'spinner':
       return spinner.createView(o, mats);
     case 'zone':
-      return zone.createView(o);
+      return zone.createView(o, mats, index);
     case 'booster':
-      return booster.createView(o);
+      return booster.createView(o, mats);
     case 'checkpoint':
       return checkpoint.createView(o);
     default:

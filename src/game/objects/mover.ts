@@ -15,7 +15,7 @@ export const moverHeight = (o: MoverObject, boardWallHeight: number) => o.height
 
 /** Track width as a share of the body's width across the path, capped so it reads as a groove. */
 const GROOVE_WIDTH = 0.14;
-const GROOVE_Y = 0.004;
+const GROOVE_Y = 0.0072;
 
 export function addPhysics(world: PhysicsWorld, o: MoverObject): void {
   const h = moverHeight(o, world.board.wallHeight);
@@ -45,11 +45,13 @@ export function createView(o: MoverObject, mats: Materials, boardWallHeight: num
   const grooveLen = len + 2 * along;
   const groove = new THREE.Mesh(new THREE.PlaneGeometry(grooveLen, GROOVE_WIDTH).rotateX(-Math.PI / 2), mats.groove);
   groove.renderOrder = CONFIG.look.layer.groove;
+  groove.userData.layer = 'groove';
   track.add(groove);
   for (const s of [-1, 1]) {
     const stop = new THREE.Mesh(new THREE.PlaneGeometry(0.06, GROOVE_WIDTH * 2.2).rotateX(-Math.PI / 2), mats.groove);
-    stop.position.set((s * grooveLen) / 2, 0.001, 0);
-    stop.renderOrder = CONFIG.look.layer.groove;
+    stop.position.set((s * grooveLen) / 2, 0.0002, 0);
+    stop.renderOrder = CONFIG.look.layer.groove + 0.1;
+    stop.userData.layer = 'groove';
     track.add(stop);
   }
   for (const m of track.children as THREE.Mesh[]) m.receiveShadow = true;

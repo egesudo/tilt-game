@@ -141,7 +141,7 @@ export class Renderer {
     }
 
     for (const hole of level.holes) this.addView(hole.id, createHoleView(hole, this.mats));
-    for (const o of level.objects) this.addView(o.id, createObjectView(o, this.mats, h));
+    level.objects.forEach((o, i) => this.addView(o.id, createObjectView(o, this.mats, h, i)));
 
     for (const b of level.balls) {
       const mesh = new THREE.Mesh(this.ballGeo, this.mats.ball(b.color ?? 'silver'));

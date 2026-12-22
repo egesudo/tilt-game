@@ -4,6 +4,7 @@ import { CONFIG } from '../src/game/config';
 import type { LevelObject } from '../src/game/level/schema';
 import { TextureLibrary } from '../src/game/look/library';
 import { createMaterials, createObjectView, type Materials, type ObjectView } from '../src/game/objects';
+import { createView as createHoleView } from '../src/game/objects/hole';
 import { rampCorners } from '../src/game/objects/ramp';
 
 const lib = new TextureLibrary({ size: 16, useWorker: false, useCache: false });
@@ -347,4 +348,129 @@ test('spinner shows a faint sweep ring at its reach', () => {
   expect((b.max.x - b.min.x) / 2).toBeCloseTo(SPINNER.length / 2 + 0.05, 2);
   expect(b.max.y).toBeLessThan(0.02);
   v.dispose?.();
+});
+
+// ---- Task 7: floors, booster, layering ----
+
+const ZONE = (material: 'ice' | 'sand' | 'rubber', size: [number, number], pos: [number, number] = [0, 0]): LevelObject => ({
+  id: `z-${material}-${size.join('x')}`, type: 'zone', material, pos, size, rotDeg: 0,
+});
+const zoneMeshes = (v: ObjectView) => meshes(v).filter((m) => m.userData.layer === 'zone');
+const maxY = (ms: THREE.Mesh[]) => ms.reduce((y, m) => Math.max(y, new THREE.Box3().setFromObject(m).max.y), -Infinity);
+
+test.each([
+  ['ice', [2, 2]],
+  ['ice', [6, 3]],
+  ['sand', [2, 2]],
+  ['sand', [6, 3]],
+  ['rubber', [2, 2]],
+  ['rubber', [6, 3]],
+] as const)('zone tops stay flush with the floor (%s %s)', (m, size) => {
+  const v = createObjectView(ZONE(m, [...size]), mats, WALL_H, 3);
+  const zs = zoneMeshes(v);
+  expect(zs.length).toBeGreaterThan(0);
+  expect(maxY(zs)).toBeLessThanOrEqual(0.01);
+  // Sand's wooden frame may rise a little more, never above 2 cm.
+  const frame = meshes(v).filter((x) => x.material === mats.frame);
+  if (m === 'sand') expect(frame.length).toBe(4);
+  if (frame.length) expect(maxY(frame)).toBeLessThanOrEqual(0.02);
+  // The whole patch keeps the physics footprint.
+  const b = new THREE.Box3();
+  meshes(v).filter((x) => !isContact(x)).forEach((x) => b.expandByObject(x));
+  expect(b.max.x - b.min.x).toBeCloseTo(size[0], 2);
+  expect(b.max.z - b.min.z).toBeCloseTo(size[1], 2);
+  v.dispose?.();
+});
+
+test('holes, pads and grooves draw above every zone', () => {
+  const zones = [ZONE('ice', [4, 4]), ZONE('sand', [4, 4], [1, 1]), ZONE('rubber', [3, 3], [-1, 0])];
+  const zoneViews = zones.map((z, i) => createObjectView(z, mats, WALL_H, i + 20));
+  const others = [
+    createHoleView({ id: 'h', pos: [0, 0], radius: 0.45, kind: 'goal', color: 'blue' }, mats),
+    createHoleView({ id: 't', pos: [1, 1], radius: 0.45, kind: 'trap' }, mats),
+    createObjectView({ id: 'bo', type: 'booster', pos: [1, 1], size: [1, 2], rotDeg: 0 }, mats, WALL_H, 0),
+    createObjectView({ id: 'mv', type: 'mover', from: [-1, 0], to: [1, 0], size: [1, 0.4], rotDeg: 0, periodSec: 2 }, mats, WALL_H, 1),
+    createObjectView({ id: 'sp', type: 'spinner', pos: [0, 0], length: 2, speedDeg: 30 }, mats, WALL_H, 2),
+  ];
+  const zm = zoneViews.flatMap(zoneMeshes);
+  const zTop = maxY(zm);
+  const zOrder = Math.max(...zm.map((m) => m.renderOrder));
+  const floorMarks = others.flatMap((v) =>
+    meshes(v).filter((m) => ['hole', 'pad', 'groove'].includes(m.userData.layer as string)),
+  );
+  expect(floorMarks.length).toBeGreaterThanOrEqual(6);
+  for (const m of floorMarks) {
+    expect(m.renderOrder).toBeGreaterThan(zOrder);
+    expect(new THREE.Box3().setFromObject(m).max.y).toBeGreaterThan(zTop);
+  }
+  [...zoneViews, ...others].forEach((v) => v.dispose?.());
+});
+
+test('later zone draws above earlier', () => {
+  const a = createObjectView(ZONE('ice', [2, 2]), mats, WALL_H, 1);
+  const b = createObjectView(ZONE('rubber', [2, 2]), mats, WALL_H, 4);
+  const ta = zoneMeshes(a);
+  const tb = zoneMeshes(b);
+  expect(Math.min(...tb.map((m) => m.renderOrder))).toBeGreaterThan(Math.max(...ta.map((m) => m.renderOrder)));
+  expect(maxY(tb)).toBeGreaterThan(maxY(ta));
+});
+
+test('zone detail scale follows world units', () => {
+  for (const size of [[2, 2], [6, 6]] as [number, number][]) {
+    const v = createObjectView(ZONE('ice', size), mats, WALL_H, 0);
+    const top = zoneMeshes(v)[0];
+    const pos = top.geometry.attributes.position;
+    const nor = top.geometry.attributes.normal;
+    const uv = top.geometry.attributes.uv;
+    let checked = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (nor.getY(i) < 0.9) continue;
+      expect(uv.getX(i)).toBeCloseTo(pos.getX(i) / CONFIG.look.tileUnits, 5);
+      expect(uv.getY(i)).toBeCloseTo(-pos.getZ(i) / CONFIG.look.tileUnits, 5);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(3);
+  }
+});
+
+test('low tier uses standard materials, high tier physical', async () => {
+  const hi = createMaterials('high', lib);
+  for (const m of ['ice', 'rubber'] as const) {
+    const top = (x: Materials) => [zoneMeshes(createObjectView(ZONE(m, [2, 2]), x, WALL_H, 0))[0].material].flat()[0];
+    expect(top(hi)).toBeInstanceOf(THREE.MeshPhysicalMaterial);
+    expect(top(mats)).not.toBeInstanceOf(THREE.MeshPhysicalMaterial);
+    expect(top(mats)).toBeInstanceOf(THREE.MeshStandardMaterial);
+  }
+  const ice = [zoneMeshes(createObjectView(ZONE('ice', [2, 2]), hi, WALL_H, 0))[0].material].flat()[0] as THREE.MeshPhysicalMaterial;
+  const set = lib.get('ice');
+  expect(ice.map).toBe(set.map);
+  expect(ice.normalMap).toBe(set.normal);
+  expect(ice.roughnessMap).toBe(set.rough);
+  hi.dispose();
+});
+
+test('booster chevrons flow, but not under reduced motion', () => {
+  const o: LevelObject = { id: 'bo', type: 'booster', pos: [0, 0], size: [1, 2], rotDeg: 0 };
+  const pad = (v: ObjectView) => meshes(v).find((m) => m.userData.layer === 'pad')!;
+  const map = (v: ObjectView) => (pad(v).material as THREE.MeshStandardMaterial).map!;
+  const moving = withReducedMotion(false, () => createObjectView(o, mats, WALL_H, 0));
+  moving.update?.({}, 0);
+  const y0 = map(moving).offset.y;
+  moving.update?.({}, 300);
+  expect(map(moving).offset.y).not.toBeCloseTo(y0, 5);
+  const still = withReducedMotion(true, () => createObjectView(o, mats, WALL_H, 0));
+  still.update?.({}, 0);
+  const s0 = map(still).offset.y;
+  still.update?.({}, 300);
+  expect(map(still).offset.y).toBe(s0);
+  // Two boosters flow independently (own texture copy, shared pixels).
+  expect(map(moving)).not.toBe(map(still));
+  expect(map(moving).source).toBe(map(still).source);
+  // Flush with the floor.
+  expect(maxY([pad(moving)])).toBeLessThanOrEqual(0.01);
+  let freed = 0;
+  map(moving).addEventListener('dispose', () => freed++);
+  moving.dispose?.();
+  still.dispose?.();
+  expect(freed).toBe(1);
 });

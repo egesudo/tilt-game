@@ -49,8 +49,9 @@ export function createView(o: SpinnerObject, mats: Materials): ObjectView {
 
   const sweepMat = new THREE.MeshBasicMaterial({ color: 0x5c8a6c, transparent: true, opacity: 0.14, depthWrite: false });
   const sweep = new THREE.Mesh(new THREE.RingGeometry(o.length / 2 - 0.05, o.length / 2 + 0.05, 64).rotateX(-Math.PI / 2), sweepMat);
-  sweep.position.y = 0.006;
+  sweep.position.y = 0.0072;
   sweep.userData.part = 'sweep';
+  sweep.userData.layer = 'groove';
   sweep.renderOrder = CONFIG.look.layer.groove;
   group.add(sweep, bar, hub, cap);
   return {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Tier } from '../engine/quality';
 import { BALL_SYMBOL } from '../level/colors';
-import type { BallColor, SurfaceMaterial } from '../level/schema';
+import type { BallColor, SurfaceMaterial, ZoneMaterial } from '../level/schema';
 import { TextureLibrary } from '../look/library';
 import { ballSymbolTexture } from './textures';
 
@@ -50,6 +50,12 @@ export interface Materials {
   holeBottom: THREE.Material;
   /** Glossy white bumper dome. */
   dome: THREE.Material;
+  /** Shared chevron pixels; boosters clone it to flow independently. */
+  chevronMap: THREE.Texture;
+  /** Top of an ice/sand/rubber floor patch. */
+  zone(m: ZoneMaterial): THREE.Material;
+  /** Bevelled edge of a floor patch. */
+  zoneEdge(m: ZoneMaterial): THREE.Material;
   holeInside: THREE.Material;
   goalRing: THREE.Material;
   trapRing: THREE.Material;
@@ -83,8 +89,8 @@ export function createMaterials(tier: Tier = 'low', lib?: TextureLibrary): Mater
   const block = new THREE.MeshStandardMaterial({ map: woodT.map, normalMap: woodT.normal, normalScale: new THREE.Vector2(0.4, 0.4), color: 0xfff6ea, roughness: 0.5 });
   const ramp = new THREE.MeshStandardMaterial({ map: rampT.map, normalMap: rampT.normal, roughness: 0.7, vertexColors: true });
   const contact = new THREE.MeshBasicMaterial({
+    // No polygonOffset: at the camera's slant it would lift decals over the zone slabs above them.
     color: 0x1f2d25, vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
   const groove = new THREE.MeshStandardMaterial({ color: 0x9dbba6, roughness: 1 });
   const frame = new THREE.MeshStandardMaterial({ map: woodT.map, color: 0xe2c29a, roughness: 0.6 });
@@ -100,6 +106,26 @@ export function createMaterials(tier: Tier = 'low', lib?: TextureLibrary): Mater
     ? new THREE.MeshPhysicalMaterial({ color: PALETTE.rubber, roughness: 0.55, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xffd6e4), clearcoat: 0.3, clearcoatRoughness: 0.4 })
     : new THREE.MeshStandardMaterial({ color: PALETTE.rubber, roughness: 0.6 });
   const metal = new THREE.MeshStandardMaterial({ color: PALETTE.metal, map: brushed.map, metalness: 1, roughness: 1, roughnessMap: brushed.rough });
+  const zoneTops = new Map<ZoneMaterial, THREE.Material>();
+  const zoneEdges = new Map<ZoneMaterial, THREE.Material>();
+  const makeZone = (m: ZoneMaterial): THREE.Material => {
+    const t = tex.get(m);
+    if (m === 'ice') {
+      return physical
+        ? new THREE.MeshPhysicalMaterial({
+            map: t.map, normalMap: t.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 1, roughnessMap: t.rough, metalness: 0,
+            clearcoat: 1, clearcoatRoughness: 0.02, ior: 1.31, specularIntensity: 1, envMapIntensity: 4, sheen: 0.3, sheenColor: new THREE.Color(0xdff4ff),
+          })
+        : new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 1, roughnessMap: t.rough, envMapIntensity: 2.5 });
+    }
+    if (m === 'sand') return new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normal, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 1 });
+    return physical
+      ? new THREE.MeshPhysicalMaterial({
+          map: t.map, normalMap: t.normal, roughness: 0.55, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xffd6e4), clearcoat: 0.15, clearcoatRoughness: 0.5,
+        })
+      : new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normal, roughness: 0.6 });
+  };
+  const EDGE: Record<ZoneMaterial, [number, number]> = { ice: [0xe6f3fa, 0.3], sand: [0xd9c49a, 1], rubber: [0xb9768e, 0.7] };
   const balls = new Map<BallColor, THREE.Material>();
   const textures: THREE.Texture[] = [];
   const all: THREE.Material[] = [terrain, board, boardEdge, wall, block, ramp, contact, groove, frame, holeWall, holeBottom, dome, holeInside, goalRing, trapRing, rubber, metal];
@@ -107,6 +133,25 @@ export function createMaterials(tier: Tier = 'low', lib?: TextureLibrary): Mater
     tier,
     felt: board, board, terrain, boardEdge, wood: wall, wall, woodBlock: block, block, ramp, contact, groove, frame, holeWall, holeBottom, dome,
     holeInside, goalRing, trapRing, rubber, metal,
+    chevronMap: tex.get('chevron').map,
+    zone(m) {
+      let x = zoneTops.get(m);
+      if (!x) {
+        x = makeZone(m);
+        zoneTops.set(m, x);
+        all.push(x);
+      }
+      return x;
+    },
+    zoneEdge(m) {
+      let x = zoneEdges.get(m);
+      if (!x) {
+        x = new THREE.MeshStandardMaterial({ color: EDGE[m][0], roughness: EDGE[m][1] });
+        zoneEdges.set(m, x);
+        all.push(x);
+      }
+      return x;
+    },
     surface(m, fallback) {
       return m === 'rubber' ? rubber : m === 'metal' ? metal : fallback;
     },
