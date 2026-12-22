@@ -76,4 +76,81 @@ describe('validateLevel', () => {
     const r = validateLevel(input);
     expect(r.ok).toBe(false);
   });
+
+  test('accepts one valid example of every object type', () => {
+    const l = base();
+    l.objects = [
+      { id: 'o1', type: 'wall', pos: [-3, 0], size: [2, 0.4], rotDeg: 0, material: 'rubber' },
+      { id: 'o2', type: 'block', pos: [3, 0], size: [1, 1], rotDeg: 15, height: 0.6, material: 'metal' },
+      { id: 'o3', type: 'pillar', pos: [-3, 3], radius: 0.4 },
+      { id: 'o4', type: 'bumper', pos: [3, 3], radius: 0.6 },
+      { id: 'o5', type: 'ramp', pos: [0, -2], size: [2, 3], rotDeg: 0, height: 0.6 },
+      { id: 'o6', type: 'hill', pos: [-3, -4], radius: 1.5, height: 0.6 },
+      { id: 'o7', type: 'mover', from: [-2, 2], to: [2, 2], size: [1.5, 0.4], rotDeg: 0, periodSec: 4 },
+      { id: 'o8', type: 'spinner', pos: [0, 4], length: 3, speedDeg: 90 },
+      { id: 'o9', type: 'zone', material: 'ice', pos: [3, -4], size: [2, 2], rotDeg: 0 },
+      { id: 'o10', type: 'booster', pos: [0, 1], size: [1, 1.5], rotDeg: 0 },
+      { id: 'o11', type: 'checkpoint', pos: [3, -2], radius: 0.8 },
+    ];
+    l.goal = { type: 'allBallsInGoals', checkpoints: { order: ['o11'], strict: false }, maxMoves: 5, timeLimitSec: 60 };
+    const r = validateLevel(l);
+    expect(r.ok ? [] : r.errors).toEqual([]);
+  });
+
+  test('rejects a ball spawning inside a hole', () => {
+    const l = base();
+    l.holes.push({ id: 'h2', pos: [0, -6], radius: 0.5, kind: 'trap' });
+    expect(paths(l)).toContain('balls[0].pos');
+  });
+
+  test('rejects a ball spawning inside a block', () => {
+    const l = base();
+    l.objects.push({ id: 'k', type: 'block', pos: [0.5, -6], size: [1, 1], rotDeg: 0, height: 1 });
+    expect(paths(l)).toContain('balls[0].pos');
+  });
+
+  test('matchColors needs a coloured goal for every ball colour', () => {
+    const l = base();
+    l.goal = { type: 'matchColors' };
+    l.balls = [{ id: 'b1', pos: [0, -6], color: 'coral' }];
+    l.holes = [{ id: 'h1', pos: [0, 6], radius: 0.55, kind: 'goal', color: 'blue' }];
+    expect(paths(l)).toContain('goal');
+    l.holes[0].color = 'coral';
+    expect(paths(l)).toEqual([]);
+    l.balls[0].color = undefined;
+    expect(paths(l)).toContain('balls[0].color');
+  });
+
+  test('checkpoint order must reference checkpoints', () => {
+    const l = base();
+    l.goal = { type: 'allBallsInGoals', checkpoints: { order: ['w1'], strict: true } };
+    expect(paths(l)).toContain('goal.checkpoints.order');
+  });
+
+  test('rejects a hole on a hill', () => {
+    const l = base();
+    l.objects.push({ id: 'hl', type: 'hill', pos: [0, 5.5], radius: 2, height: 1 });
+    expect(paths(l)).toContain('holes[0].pos');
+  });
+
+  test('hostile values are rejected without throwing', () => {
+    const bad: unknown[] = [
+      { ...base(), objects: [{ id: 'm', type: 'mover', from: [0, 0], to: [1, 1], size: [1, 1], rotDeg: 0, periodSec: 0 }] },
+      { ...base(), objects: [{ id: 's', type: 'spinner', pos: [0, 0], length: 2, speedDeg: 1e9 }] },
+      { ...base(), objects: [{ id: 'p', type: 'pillar', pos: [NaN, 0], radius: 0.5 }] },
+      { ...base(), objects: [{ id: 'z', type: 'zone', material: 'lava', pos: [0, 0], size: [1, 1], rotDeg: 0 }] },
+      { ...base(), objects: [{ id: 'h', type: 'hill', pos: [0, 0], radius: Infinity, height: 1 }] },
+      { ...base(), objects: Array.from({ length: 10000 }, (_, i) => ({ id: `w${i}`, type: 'wall', pos: [0, 0], size: [1, 1], rotDeg: 0 })) },
+      { ...base(), objects: 'x' },
+      { ...base(), goal: null },
+      { ...base(), goal: { type: 'allBallsInGoals', minBalls: 7 } },
+      { ...base(), goal: { type: 'allBallsInGoals', maxMoves: 0.5 } },
+      { ...base(), goal: { type: 'allBallsInGoals', timeLimitSec: -1 } },
+      { ...base(), goal: { type: 'allBallsInGoals', checkpoints: { order: 'abc', strict: 1 } } },
+    ];
+    for (const b of bad) {
+      expect(() => validateLevel(b)).not.toThrow();
+      expect(validateLevel(b).ok).toBe(false);
+    }
+  });
 });

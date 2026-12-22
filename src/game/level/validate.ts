@@ -1,5 +1,8 @@
 import { CONFIG } from '../config';
-import { BALL_COLORS, OBJECT_TYPES, type LevelData } from './schema';
+import { BALL_COLORS, OBJECT_TYPES, SURFACE_MATERIALS, ZONE_MATERIALS, type LevelData } from './schema';
+
+/** Upper bounds so a shared level can never exhaust the device. */
+export const LIMITS = { maxObjects: 200, maxBalls: 5, maxHoles: 12 } as const;
 
 export interface ValidationError {
   path: string;
@@ -54,24 +57,30 @@ export function validateLevel(data: unknown): ValidationResult {
     else ids.add(v);
   };
 
+  const balls: { id: string; pos: [number, number]; color?: unknown }[] = [];
   if (!Array.isArray(data.balls) || data.balls.length === 0) {
     err('balls', 'Level needs at least one ball');
+  } else if (data.balls.length > LIMITS.maxBalls) {
+    err('balls', `At most ${LIMITS.maxBalls} balls`);
   } else {
     data.balls.forEach((b: unknown, i: number) => {
       const p = `balls[${i}]`;
       if (!isObj(b)) return err(p, 'Ball must be an object');
       checkId(b.id, `${p}.id`);
-      if (!isVec2(b.pos)) err(`${p}.pos`, 'Position must be [x, y]');
-      else if (!inside(b.pos, CONFIG.ballRadius)) err(`${p}.pos`, 'Ball is outside the board');
       if (b.color !== undefined && !BALL_COLORS.includes(b.color as never)) err(`${p}.color`, 'Unknown colour');
+      if (!isVec2(b.pos)) return err(`${p}.pos`, 'Position must be [x, y]');
+      if (!inside(b.pos, CONFIG.ballRadius)) return err(`${p}.pos`, 'Ball is outside the board');
+      balls.push({ id: String(b.id), pos: b.pos, color: b.color });
     });
   }
 
+  const holes: { pos: [number, number]; r: number; kind: unknown; color: unknown }[] = [];
   if (!Array.isArray(data.holes) || !data.holes.some((h: unknown) => isObj(h) && h.kind === 'goal')) {
     err('holes', 'Level needs at least one goal hole');
   }
-  if (Array.isArray(data.holes)) {
-    const placed: { pos: [number, number]; r: number }[] = [];
+  if (Array.isArray(data.holes) && data.holes.length > LIMITS.maxHoles) {
+    err('holes', `At most ${LIMITS.maxHoles} holes`);
+  } else if (Array.isArray(data.holes)) {
     data.holes.forEach((h: unknown, i: number) => {
       const p = `holes[${i}]`;
       if (!isObj(h)) return err(p, 'Hole must be an object');
@@ -83,31 +92,154 @@ export function validateLevel(data: unknown): ValidationResult {
       const r = isNum(h.radius) ? h.radius : 0;
       if (!inside(h.pos, r)) return err(`${p}.pos`, 'Hole is outside the board');
       const pos = h.pos;
-      if (placed.some((o) => Math.hypot(o.pos[0] - pos[0], o.pos[1] - pos[1]) < o.r + r)) {
+      if (holes.some((o) => Math.hypot(o.pos[0] - pos[0], o.pos[1] - pos[1]) < o.r + r)) {
         err(`${p}.pos`, 'Hole overlaps another hole');
       }
-      placed.push({ pos, r });
+      holes.push({ pos, r, kind: h.kind, color: h.color });
     });
   }
 
+  // Footprints that a ball may not spawn inside (grown by the ball radius).
+  const solids: ((p: [number, number]) => boolean)[] = [];
+  const hills: { pos: [number, number]; r: number }[] = [];
+  const checkpointIds = new Set<string>();
+  const range = (o: Obj, key: string, min: number, max: number, path: string, optional = false) => {
+    const v = o[key];
+    if (v === undefined && optional) return;
+    if (!isNum(v) || v < min || v > max) err(`${path}.${key}`, `${key} must be ${min}–${max}`);
+  };
+  const rectFootprint = (pos: [number, number], size: [number, number], rotDeg: number) => (q: [number, number]) => {
+    const a = (-rotDeg * Math.PI) / 180;
+    const dx = q[0] - pos[0];
+    const dy = q[1] - pos[1];
+    const lx = dx * Math.cos(a) - dy * Math.sin(a);
+    const ly = dx * Math.sin(a) + dy * Math.cos(a);
+    return Math.abs(lx) < size[0] / 2 + CONFIG.ballRadius && Math.abs(ly) < size[1] / 2 + CONFIG.ballRadius;
+  };
+  const circleFootprint = (pos: [number, number], r: number) => (q: [number, number]) =>
+    Math.hypot(q[0] - pos[0], q[1] - pos[1]) < r + CONFIG.ballRadius;
+
   if (!Array.isArray(data.objects)) {
     err('objects', 'Objects must be a list');
+  } else if (data.objects.length > LIMITS.maxObjects) {
+    err('objects', `At most ${LIMITS.maxObjects} objects`);
   } else {
     data.objects.forEach((o: unknown, i: number) => {
       const p = `objects[${i}]`;
       if (!isObj(o)) return err(p, 'Object must be an object');
       checkId(o.id, `${p}.id`);
       if (!OBJECT_TYPES.includes(o.type as never)) return err(`${p}.type`, `Unknown object type "${String(o.type)}"`);
-      if (!isVec2(o.pos)) err(`${p}.pos`, 'Position must be [x, y]');
-      else if (!inside(o.pos)) err(`${p}.pos`, 'Object is outside the board');
-      if (!isVec2(o.size) || o.size[0] <= 0 || o.size[1] <= 0) err(`${p}.size`, 'Size must be positive [w, d]');
-      if (!isNum(o.rotDeg)) err(`${p}.rotDeg`, 'Rotation must be a number');
-      if (o.type === 'block' && (!isNum(o.height) || o.height <= 0)) err(`${p}.height`, 'Block needs a height');
-      if (o.type === 'wall' && o.height !== undefined && (!isNum(o.height) || o.height <= 0)) err(`${p}.height`, 'Bad height');
+      const posKey = o.type === 'mover' ? 'from' : 'pos';
+      const pos = o[posKey];
+      if (!isVec2(pos)) return err(`${p}.${posKey}`, 'Position must be [x, y]');
+      if (!inside(pos)) return err(`${p}.${posKey}`, 'Object is outside the board');
+      const hasSize = ['wall', 'block', 'ramp', 'mover', 'zone', 'booster'].includes(o.type as string);
+      const size = o.size;
+      if (hasSize) {
+        if (!isVec2(size) || size[0] <= 0 || size[1] <= 0 || size[0] > 40 || size[1] > 40) {
+          return err(`${p}.size`, 'Size must be positive [w, d]');
+        }
+        if (!isNum(o.rotDeg)) return err(`${p}.rotDeg`, 'Rotation must be a number');
+      }
+      if ('material' in o && o.type !== 'zone' && o.material !== undefined && !SURFACE_MATERIALS.includes(o.material as never)) {
+        err(`${p}.material`, 'Unknown material');
+      }
+      const rotDeg = isNum(o.rotDeg) ? o.rotDeg : 0;
+      switch (o.type) {
+        case 'wall':
+          range(o, 'height', 0.05, 5, p, true);
+          solids.push(rectFootprint(pos, size as [number, number], rotDeg));
+          break;
+        case 'block':
+          range(o, 'height', 0.05, 5, p);
+          solids.push(rectFootprint(pos, size as [number, number], rotDeg));
+          break;
+        case 'pillar':
+          range(o, 'radius', 0.2, 2, p);
+          range(o, 'height', 0.05, 5, p, true);
+          if (isNum(o.radius)) solids.push(circleFootprint(pos, o.radius));
+          break;
+        case 'bumper':
+          range(o, 'radius', 0.3, 1.5, p);
+          if (isNum(o.radius)) solids.push(circleFootprint(pos, o.radius));
+          break;
+        case 'ramp':
+          range(o, 'height', 0.1, 2, p);
+          solids.push(rectFootprint(pos, size as [number, number], rotDeg));
+          break;
+        case 'hill':
+          range(o, 'radius', 1, 4, p);
+          if (!isNum(o.height) || o.height === 0 || Math.abs(o.height) > 1.5) err(`${p}.height`, 'height must be non-zero, at most 1.5');
+          if (isNum(o.radius)) hills.push({ pos, r: o.radius });
+          break;
+        case 'mover':
+          if (!isVec2(o.to)) err(`${p}.to`, 'Position must be [x, y]');
+          else if (!inside(o.to)) err(`${p}.to`, 'Object is outside the board');
+          range(o, 'periodSec', 1, 20, p);
+          range(o, 'phase', 0, 1, p, true);
+          range(o, 'height', 0.05, 5, p, true);
+          break;
+        case 'spinner':
+          range(o, 'length', 1, 8, p);
+          range(o, 'width', 0.1, 1, p, true);
+          range(o, 'height', 0.05, 5, p, true);
+          if (!isNum(o.speedDeg) || Math.abs(o.speedDeg) < 10 || Math.abs(o.speedDeg) > 360) err(`${p}.speedDeg`, 'speedDeg must be 10–360 (either sign)');
+          break;
+        case 'zone':
+          if (!ZONE_MATERIALS.includes(o.material as never)) err(`${p}.material`, 'Unknown zone material');
+          break;
+        case 'checkpoint':
+          range(o, 'radius', 0.4, 1.5, p);
+          if (isStr(o.id)) checkpointIds.add(o.id);
+          break;
+      }
     });
   }
 
-  if (!isObj(data.goal) || data.goal.type !== 'allBallsInGoals') err('goal', 'Unknown goal type');
+  balls.forEach((b, i) => {
+    const inHole = holes.some((h) => Math.hypot(h.pos[0] - b.pos[0], h.pos[1] - b.pos[1]) < h.r + 0.05);
+    if (inHole || solids.some((f) => f(b.pos))) err(`balls[${i}].pos`, 'Ball starts inside a hole or an obstacle');
+  });
+  holes.forEach((h, i) => {
+    if (hills.some((k) => Math.hypot(k.pos[0] - h.pos[0], k.pos[1] - h.pos[1]) < k.r + h.r)) {
+      err(`holes[${i}].pos`, 'Hole sits on a hill or pit');
+    }
+  });
+
+  const goal = data.goal;
+  if (!isObj(goal) || (goal.type !== 'allBallsInGoals' && goal.type !== 'matchColors')) {
+    err('goal', 'Unknown goal type');
+  } else {
+    if (goal.minBalls !== undefined && (!Number.isInteger(goal.minBalls) || (goal.minBalls as number) < 1 || (goal.minBalls as number) > balls.length)) {
+      err('goal.minBalls', 'minBalls must be 1…number of balls');
+    }
+    if (goal.maxMoves !== undefined && (!Number.isInteger(goal.maxMoves) || (goal.maxMoves as number) < 1)) {
+      err('goal.maxMoves', 'maxMoves must be a whole number ≥ 1');
+    }
+    if (goal.timeLimitSec !== undefined && (!isNum(goal.timeLimitSec) || goal.timeLimitSec < 3 || goal.timeLimitSec > 600)) {
+      err('goal.timeLimitSec', 'timeLimitSec must be 3–600');
+    }
+    if (goal.checkpoints !== undefined) {
+      const c = goal.checkpoints;
+      if (!isObj(c) || typeof c.strict !== 'boolean' || !Array.isArray(c.order) || c.order.length === 0) {
+        err('goal.checkpoints', 'checkpoints needs order[] and strict');
+      } else if (
+        !c.order.every((id) => typeof id === 'string' && checkpointIds.has(id)) ||
+        new Set(c.order).size !== c.order.length
+      ) {
+        err('goal.checkpoints.order', 'Order must list each checkpoint object once');
+      }
+    }
+    if (goal.type === 'matchColors') {
+      balls.forEach((b, i) => {
+        if (b.color === undefined) err(`balls[${i}].color`, 'matchColors needs a colour on every ball');
+      });
+      const colours = new Set(balls.map((b) => b.color).filter((c) => c !== undefined));
+      for (const c of colours) {
+        if (!holes.some((h) => h.kind === 'goal' && h.color === c)) err('goal', `No goal hole for colour ${String(c)}`);
+      }
+    }
+  }
 
   return errors.length ? { ok: false, errors } : { ok: true, level: data as unknown as LevelData };
 }

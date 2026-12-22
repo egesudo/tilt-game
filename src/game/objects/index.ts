@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { LevelObject } from '../level/schema';
 import type { PhysicsWorld } from '../physics/world';
 import type { Vec2, Vec3 } from '../types';
@@ -20,6 +20,8 @@ export function addObjectPhysics(world: PhysicsWorld, o: LevelObject): void {
       return wall.addPhysics(world, o);
     case 'block':
       return block.addPhysics(world, o);
+    default:
+      return; // other types get physics in later tasks of Plan 2
   }
 }
 
@@ -29,5 +31,7 @@ export function createObjectMesh(o: LevelObject, mats: Materials, boardWallHeigh
       return wall.createMesh(o, mats, boardWallHeight);
     case 'block':
       return block.createMesh(o, mats);
+    default:
+      return new THREE.Group();
   }
 }

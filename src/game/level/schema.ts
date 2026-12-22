@@ -30,6 +30,11 @@ export interface HoleSpec {
   color?: BallColor;
 }
 
+export type SurfaceMaterial = 'default' | 'rubber' | 'metal';
+export const SURFACE_MATERIALS: readonly SurfaceMaterial[] = ['default', 'rubber', 'metal'];
+export type ZoneMaterial = 'ice' | 'sand' | 'rubber';
+export const ZONE_MATERIALS: readonly ZoneMaterial[] = ['ice', 'sand', 'rubber'];
+
 export interface WallObject {
   id: string;
   type: 'wall';
@@ -37,6 +42,7 @@ export interface WallObject {
   size: Vec2;
   rotDeg: number;
   height?: number;
+  material?: SurfaceMaterial;
 }
 
 export interface BlockObject {
@@ -46,12 +52,119 @@ export interface BlockObject {
   size: Vec2;
   rotDeg: number;
   height: number;
+  material?: SurfaceMaterial;
 }
 
-/** Discriminated union — new object types are added as new members (Plan 2). */
-export type LevelObject = WallObject | BlockObject;
+export interface PillarObject {
+  id: string;
+  type: 'pillar';
+  pos: Vec2;
+  radius: number;
+  height?: number;
+  material?: SurfaceMaterial;
+}
+
+export interface BumperObject {
+  id: string;
+  type: 'bumper';
+  pos: Vec2;
+  radius: number;
+}
+
+/** Wedge: height 0 on its local −y edge, `height` on its local +y edge. */
+export interface RampObject {
+  id: string;
+  type: 'ramp';
+  pos: Vec2;
+  size: Vec2;
+  rotDeg: number;
+  height: number;
+}
+
+/** Smooth bump in the floor; a negative height makes a pit. */
+export interface HillObject {
+  id: string;
+  type: 'hill';
+  pos: Vec2;
+  radius: number;
+  height: number;
+}
+
+/** Box that eases back and forth between `from` and `to`. */
+export interface MoverObject {
+  id: string;
+  type: 'mover';
+  from: Vec2;
+  to: Vec2;
+  size: Vec2;
+  rotDeg: number;
+  periodSec: number;
+  phase?: number;
+  height?: number;
+  material?: SurfaceMaterial;
+}
+
+/** Bar rotating about its centre. */
+export interface SpinnerObject {
+  id: string;
+  type: 'spinner';
+  pos: Vec2;
+  length: number;
+  width?: number;
+  speedDeg: number;
+  height?: number;
+}
+
+export interface ZoneObject {
+  id: string;
+  type: 'zone';
+  material: ZoneMaterial;
+  pos: Vec2;
+  size: Vec2;
+  rotDeg: number;
+}
+
+/** Pad that pushes balls toward its local +y. */
+export interface BoosterObject {
+  id: string;
+  type: 'booster';
+  pos: Vec2;
+  size: Vec2;
+  rotDeg: number;
+}
+
+export interface CheckpointObject {
+  id: string;
+  type: 'checkpoint';
+  pos: Vec2;
+  radius: number;
+}
+
+export type LevelObject =
+  | WallObject
+  | BlockObject
+  | PillarObject
+  | BumperObject
+  | RampObject
+  | HillObject
+  | MoverObject
+  | SpinnerObject
+  | ZoneObject
+  | BoosterObject
+  | CheckpointObject;
 export type ObjectType = LevelObject['type'];
-export const OBJECT_TYPES: readonly ObjectType[] = ['wall', 'block'];
+export const OBJECT_TYPES: readonly ObjectType[] = [
+  'wall', 'block', 'pillar', 'bumper', 'ramp', 'hill', 'mover', 'spinner', 'zone', 'booster', 'checkpoint',
+];
+
+export interface GoalSpec {
+  type: 'allBallsInGoals' | 'matchColors';
+  /** How many balls must reach a goal; defaults to all of them. */
+  minBalls?: number;
+  checkpoints?: { order: string[]; strict: boolean };
+  maxMoves?: number;
+  timeLimitSec?: number;
+}
 
 export interface LevelData {
   schemaVersion: 1;
@@ -62,7 +175,7 @@ export interface LevelData {
   balls: BallSpec[];
   holes: HoleSpec[];
   objects: LevelObject[];
-  goal: { type: 'allBallsInGoals' };
+  goal: GoalSpec;
   par?: { moves?: number; timeSec?: number };
   hint?: LocalizedText;
 }
