@@ -1,5 +1,6 @@
 import { CONFIG } from '../config';
 import { PALETTE } from './materials';
+import { worldUV } from '../look/shapes';
 import * as THREE from 'three';
 import type { HillObject, LevelObject } from '../level/schema';
 
@@ -80,25 +81,39 @@ export function buildFloorField(width: number, depth: number, hills: readonly Hi
   return { nx, nz, heights, min };
 }
 
+const FLAT = new THREE.Color(PALETTE.board);
+const UP = new THREE.Color(0xf1f6f2);
+const DOWN = new THREE.Color(0x8fb59c);
+
+/** Felt colour at height h: lighter up a hill, deeper green down a pit, so they read from straight above. */
+export function terrainColour(h: number, out: THREE.Color): THREE.Color {
+  return out.copy(FLAT).lerp(h >= 0 ? UP : DOWN, Math.min(1, Math.abs(h) / CONFIG.terrainShadeHeight));
+}
+
+/** Surface normal of the terrain at level point (x, y), in world axes (level y is world −z). */
+export function terrainNormal(hills: readonly HillObject[], x: number, y: number, out: THREE.Vector3): THREE.Vector3 {
+  const e = 1e-3;
+  const dx = (terrainHeight(hills, x + e, y) - terrainHeight(hills, x - e, y)) / (2 * e);
+  const dy = (terrainHeight(hills, x, y + e) - terrainHeight(hills, x, y - e)) / (2 * e);
+  // World height Y(x, z) = H(x, −z): dY/dx = dx, dY/dz = −dy.
+  return out.set(-dx, 1, dy).normalize();
+}
+
 /** Visible floor surface: a plane displaced by the same height function the physics uses. */
 export function createTerrainMesh(width: number, depth: number, hills: readonly HillObject[], cellsPerUnit: number, material: THREE.Material): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(width, depth, Math.round(width * cellsPerUnit), Math.round(depth * cellsPerUnit));
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
-  // Colour follows height so hills and pits read from straight above: lighter up, deeper green down.
-  const flat = new THREE.Color(PALETTE.board);
-  const up = new THREE.Color(0xf1f6f2);
-  const down = new THREE.Color(0x8fb59c);
   const c = new THREE.Color();
   const colours = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
     const h = terrainHeight(hills, pos.getX(i), -pos.getZ(i));
     pos.setY(i, h);
-    c.copy(flat).lerp(h >= 0 ? up : down, Math.min(1, Math.abs(h) / CONFIG.terrainShadeHeight));
-    c.toArray(colours, i * 3);
+    terrainColour(h, c).toArray(colours, i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
   geo.computeVertexNormals();
+  worldUV(geo, CONFIG.look.tileUnits);
   const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;
   return mesh;

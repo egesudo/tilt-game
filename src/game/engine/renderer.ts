@@ -132,7 +132,7 @@ export class Renderer {
       ? createTerrainMesh(w, d, hills, CONFIG.terrainCellsPerUnit, this.mats.terrain)
       : new THREE.Mesh(boardTopGeometry(w, d, level.holes), this.mats.felt);
     if (hills.length) {
-      const cut = cutHoles(top.geometry, level.holes, w, d, CONFIG.terrainCellsPerUnit);
+      const cut = cutHoles(top.geometry, level.holes, w, d, CONFIG.terrainCellsPerUnit, hills);
       top.geometry.dispose();
       top.geometry = cut;
     }
