@@ -174,6 +174,11 @@ export class Game {
     if (this.sim && !this.loop.running) this.renderer.render(this.sim);
   }
 
+  /** Live GPU resource counts (debug: the memory e2e test checks they stay flat across level loads). */
+  debugMemory(): { geometries: number; textures: number } {
+    return this.renderer.memory;
+  }
+
   dispose(): void {
     this.loop.stop();
     this.awake.dispose();

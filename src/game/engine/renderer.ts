@@ -105,6 +105,11 @@ export class Renderer {
     this.sun.shadow.map = null;
   }
 
+  get memory(): { geometries: number; textures: number } {
+    const { geometries, textures } = this.gl.info.memory;
+    return { geometries, textures };
+  }
+
   setLevel(level: LevelData): void {
     this.clearBoard();
     this.level = level;

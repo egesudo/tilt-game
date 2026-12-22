@@ -63,7 +63,11 @@ export function App() {
   useEffect(() => {
     const g = new Game(canvasRef.current!, rootRef.current!, settings);
     g.inputManager.onPermissionNeeded(() => (askMotion.value = true));
-    if (DEBUG) (window as unknown as { __tilt: Game }).__tilt = g;
+    if (DEBUG) {
+      const w = window as unknown as { __tilt: Game; __tiltLevels: LevelData[] };
+      w.__tilt = g;
+      w.__tiltLevels = ENTRIES.map((e) => e.level);
+    }
     setGame(g);
     return () => g.dispose();
   }, []);
