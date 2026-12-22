@@ -1,0 +1,158 @@
+import { CONFIG } from '../config';
+import { gravityFromTilt, stepTilt, targetTilt } from '../engine/tilt';
+import type { BallColor, LevelData } from '../level/schema';
+import { addObjectPhysics, boardToWorld } from '../objects';
+import { PhysicsWorld } from '../physics/world';
+import { evaluateHole } from '../rules/capture';
+import { MoveCounter } from '../rules/moves';
+import type { Quat, TiltInput, TiltVec, Vec3 } from '../types';
+
+export type SimStatus = 'ready' | 'playing' | 'won' | 'failed';
+
+export type SimEvent =
+  | { type: 'ballCaptured'; ballId: string; holeId: string; kind: 'goal' | 'trap' }
+  | { type: 'levelWon'; timeMs: number; moves: number }
+  | { type: 'levelFailed'; reason: 'trap'; timeMs: number; moves: number };
+
+export interface SimBall {
+  id: string;
+  pos: Vec3;
+  rot: Quat;
+  captured: boolean;
+  capturedIn?: string;
+  capturedAtMs?: number;
+  color?: BallColor;
+}
+
+const deg2rad = (d: number) => (d * Math.PI) / 180;
+const CAPTURE = {
+  captureSpeed: CONFIG.captureSpeed,
+  pullRadiusFactor: CONFIG.holePullRadiusFactor,
+  pullForce: CONFIG.holePullForce,
+};
+
+/** Headless game state: physics + tilt + rules. No DOM, no rendering. */
+export class Simulation {
+  private readonly world: PhysicsWorld;
+  private readonly moveCounter = new MoveCounter(CONFIG.moveReleaseMs);
+  private readonly ballState = new Map<string, SimBall>();
+  private readonly maxTiltRad: number;
+  private readonly g: number;
+  private state: SimStatus = 'ready';
+  private time = 0;
+  private tiltVec: TiltVec = { x: 0, y: 0 };
+
+  constructor(readonly level: LevelData) {
+    this.world = new PhysicsWorld(level.board);
+    this.maxTiltRad = deg2rad(level.board.maxTiltDeg);
+    this.g = CONFIG.gravity * (level.board.gravityScale ?? 1);
+    for (const o of level.objects) addObjectPhysics(this.world, o);
+    this.placeBalls();
+  }
+
+  private startPos(pos: [number, number]): Vec3 {
+    return boardToWorld(pos, CONFIG.ballRadius);
+  }
+
+  private placeBalls(): void {
+    for (const b of this.level.balls) {
+      const pos = this.startPos(b.pos);
+      if (this.world.getBall(b.id)) this.world.resetBall(b.id, pos);
+      else this.world.addBall(b.id, pos);
+      this.ballState.set(b.id, { id: b.id, pos, rot: { x: 0, y: 0, z: 0, w: 1 }, captured: false, color: b.color });
+    }
+  }
+
+  step(input: TiltInput): SimEvent[] {
+    if (this.state === 'won' || this.state === 'failed') return [];
+    const dt = CONFIG.physicsDt;
+    const events: SimEvent[] = [];
+
+    this.moveCounter.update(input.engaged, dt * 1000);
+    if (this.state === 'ready' && this.moveCounter.count > 0) this.state = 'playing';
+    if (this.state === 'playing') this.time += dt * 1000;
+
+    this.tiltVec = stepTilt(this.tiltVec, targetTilt(input, this.maxTiltRad), dt, deg2rad(CONFIG.maxTiltSpeedDeg));
+    this.world.setGravity(gravityFromTilt(this.tiltVec, this.g));
+    this.world.step();
+
+    let failed = false;
+    for (const ball of this.ballState.values()) {
+      if (ball.captured) continue;
+      const phys = this.world.getBall(ball.id);
+      if (!phys) continue;
+      ball.pos = phys.pos;
+      ball.rot = phys.rot;
+      for (const hole of this.level.holes) {
+        const v = evaluateHole(phys, hole, CAPTURE);
+        if (v.kind === 'capture') {
+          ball.captured = true;
+          ball.capturedIn = hole.id;
+          ball.capturedAtMs = this.time;
+          ball.pos = { x: hole.pos[0], y: phys.pos.y, z: hole.pos[1] === 0 ? 0 : -hole.pos[1] };
+          this.world.removeBall(ball.id);
+          events.push({ type: 'ballCaptured', ballId: ball.id, holeId: hole.id, kind: hole.kind });
+          if (hole.kind === 'trap') failed = true;
+          break;
+        }
+        if (v.kind === 'pull') this.world.applyForce(ball.id, v.force);
+      }
+    }
+
+    if (failed) {
+      this.state = 'failed';
+      events.push({ type: 'levelFailed', reason: 'trap', timeMs: this.time, moves: this.moves });
+    } else if ([...this.ballState.values()].every((b) => b.captured)) {
+      this.state = 'won';
+      events.push({ type: 'levelWon', timeMs: this.time, moves: this.moves });
+    }
+    return events;
+  }
+
+  restart(): void {
+    this.state = 'ready';
+    this.time = 0;
+    this.tiltVec = { x: 0, y: 0 };
+    this.moveCounter.reset();
+    this.world.setGravity(gravityFromTilt(this.tiltVec, this.g));
+    this.placeBalls();
+  }
+
+  get status(): SimStatus {
+    return this.state;
+  }
+
+  get timeMs(): number {
+    return this.time;
+  }
+
+  get moves(): number {
+    return this.moveCounter.count;
+  }
+
+  get tilt(): TiltVec {
+    return this.tiltVec;
+  }
+
+  balls(): SimBall[] {
+    return [...this.ballState.values()];
+  }
+
+  /** Speed of the fastest free ball (for HUD/debug and tutorial hints). */
+  maxBallSpeed(): number {
+    let m = 0;
+    for (const b of this.ballState.values()) {
+      const p = b.captured ? undefined : this.world.getBall(b.id);
+      if (p) m = Math.max(m, Math.hypot(p.vel.x, p.vel.z));
+    }
+    return m;
+  }
+
+  get physics(): PhysicsWorld {
+    return this.world;
+  }
+
+  dispose(): void {
+    this.world.dispose();
+  }
+}

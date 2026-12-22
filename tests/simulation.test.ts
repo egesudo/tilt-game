@@ -1,0 +1,115 @@
+import { beforeAll, describe, expect, test } from 'vitest';
+import { initPhysics } from '../src/game/physics/world';
+import { Simulation, type SimEvent } from '../src/game/sim/simulation';
+import type { LevelData } from '../src/game/level/schema';
+import type { TiltInput } from '../src/game/types';
+
+beforeAll(() => initPhysics());
+
+function level(ballPos: [number, number] = [0, -6]): LevelData {
+  return {
+    schemaVersion: 1,
+    id: 'sim',
+    name: { tr: 'Sim', en: 'Sim' },
+    board: { width: 10, depth: 16, wallHeight: 1, maxTiltDeg: 45 },
+    balls: [{ id: 'b1', pos: ballPos }],
+    holes: [
+      // Holes sit against the top wall, where a ball held at full tilt comes to rest.
+      { id: 'goal', pos: [0, 7.2], radius: 0.55, kind: 'goal' },
+      { id: 'trap', pos: [3, 7.2], radius: 0.5, kind: 'trap' },
+    ],
+    objects: [],
+    goal: { type: 'allBallsInGoals' },
+  };
+}
+
+const UP: TiltInput = { x: 0, y: 1, engaged: true };
+const IDLE: TiltInput = { x: 0, y: 0, engaged: false };
+
+function runUntil(sim: Simulation, input: TiltInput, seconds: number, stop: (e: SimEvent) => boolean): SimEvent | null {
+  const steps = Math.round(seconds * 120);
+  for (let i = 0; i < steps; i++) {
+    for (const e of sim.step(input)) if (stop(e)) return e;
+  }
+  return null;
+}
+
+describe('Simulation', () => {
+  test('starts ready and timer waits for first move', () => {
+    const sim = new Simulation(level());
+    for (let i = 0; i < 60; i++) sim.step(IDLE);
+    expect(sim.status).toBe('ready');
+    expect(sim.timeMs).toBe(0);
+    sim.step(UP);
+    expect(sim.status).toBe('playing');
+    sim.dispose();
+  });
+
+  test('holding up eventually wins', () => {
+    const sim = new Simulation(level());
+    const e = runUntil(sim, UP, 20, (ev) => ev.type === 'levelWon');
+    expect(e?.type).toBe('levelWon');
+    expect(sim.moves).toBe(1);
+    expect(sim.status).toBe('won');
+    expect(sim.balls()[0].captured).toBe(true);
+    sim.dispose();
+  });
+
+  test('rolling into a trap fails', () => {
+    const sim = new Simulation(level([3, -3]));
+    const e = runUntil(sim, UP, 10, (ev) => ev.type === 'levelFailed');
+    expect(e).toMatchObject({ type: 'levelFailed', reason: 'trap' });
+    expect(sim.status).toBe('failed');
+    sim.dispose();
+  });
+
+  test('no events after won', () => {
+    const sim = new Simulation(level());
+    runUntil(sim, UP, 20, (ev) => ev.type === 'levelWon');
+    const t = sim.timeMs;
+    for (let i = 0; i < 120; i++) expect(sim.step(UP)).toEqual([]);
+    expect(sim.timeMs).toBe(t);
+    sim.dispose();
+  });
+
+  test('restart resets ball, timer, moves and status', () => {
+    const sim = new Simulation(level());
+    runUntil(sim, UP, 1, () => false);
+    sim.restart();
+    expect(sim.status).toBe('ready');
+    expect(sim.timeMs).toBe(0);
+    expect(sim.moves).toBe(0);
+    expect(sim.tilt).toEqual({ x: 0, y: 0 });
+    const b = sim.balls()[0];
+    expect(b.captured).toBe(false);
+    expect(b.pos.z).toBeCloseTo(6);
+    sim.dispose();
+  });
+
+  test('restart 50 times keeps body count', () => {
+    const sim = new Simulation(level());
+    const before = sim.physics.bodyCount;
+    for (let i = 0; i < 50; i++) {
+      runUntil(sim, UP, 0.1, () => false);
+      sim.restart();
+    }
+    runUntil(sim, UP, 20, (ev) => ev.type === 'levelWon'); // captured ball removed from physics
+    sim.restart();
+    expect(sim.physics.bodyCount).toBe(before);
+    sim.dispose();
+  });
+
+  test('deterministic within one runtime', () => {
+    const run = () => {
+      const sim = new Simulation(level());
+      for (let i = 0; i < 240; i++) sim.step({ x: Math.sin(i / 20), y: 0.6, engaged: true });
+      const p = sim.balls()[0].pos;
+      sim.dispose();
+      return p;
+    };
+    const a = run();
+    const b = run();
+    expect(a.x).toBeCloseTo(b.x, 6);
+    expect(a.z).toBeCloseTo(b.z, 6);
+  });
+});
