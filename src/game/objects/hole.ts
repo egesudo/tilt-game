@@ -3,6 +3,8 @@ import type { HoleSpec } from '../level/schema';
 import type { Materials } from './materials';
 import type { ObjectView } from './view';
 import { BALL_HEX } from './materials';
+import { BALL_SYMBOL } from '../level/colors';
+import { holeSymbolTexture } from './textures';
 
 /** Holes are visual only: the floor stays solid and capture is decided by rules/capture.ts. */
 export function createView(h: HoleSpec, mats: Materials): ObjectView {
@@ -22,6 +24,19 @@ export function createView(h: HoleSpec, mats: Materials): ObjectView {
   ring.position.y = 0.004;
   group.add(ring);
   group.userData = { holeId: h.id };
+
+  // Coloured goal: its symbol on the hole floor, so colour is never the only cue (spec 6.1).
+  let symbolTex: THREE.Texture | null = null;
+  let symbolMat: THREE.Material | null = null;
+  if (h.kind === 'goal' && h.color && typeof document !== 'undefined') {
+    symbolTex = holeSymbolTexture(BALL_HEX[h.color], BALL_SYMBOL[h.color]);
+    symbolMat = new THREE.MeshBasicMaterial({ map: symbolTex, transparent: true, depthWrite: false });
+    const s = h.radius * 1.3;
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(s, s), symbolMat);
+    plate.rotation.x = -Math.PI / 2;
+    plate.position.y = 0.006;
+    group.add(plate);
+  }
 
   // Cap shown while the goal waits for its checkpoints; it slides aside when they are collected.
   let lid: THREE.Mesh | null = null;
@@ -50,6 +65,10 @@ export function createView(h: HoleSpec, mats: Materials): ObjectView {
       lid.position.x = k * (h.radius * 2 + 0.3);
       lid.visible = k < 1;
     },
-    dispose: () => own?.dispose(),
+    dispose: () => {
+      own?.dispose();
+      symbolMat?.dispose();
+      symbolTex?.dispose();
+    },
   };
 }

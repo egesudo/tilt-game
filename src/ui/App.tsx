@@ -1,8 +1,13 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Game } from '../game/game';
+import type { LevelData } from '../game/level/schema';
+import { starsFor } from '../game/rules/scoring';
+import { isWorldUnlocked } from '../game/rules/unlock';
+import { loadProgress, recordResult, saveProgress, type Progress } from '../game/store/progress';
 import { loadSettings, saveSettings, type Settings } from '../game/store/settings';
-import { WORLD1 } from '../levels';
+import { LAB, WORLDS } from '../levels';
+import { colourHintText } from './format';
 import { BottomBar } from './hud/BottomBar';
 import { Joystick } from './hud/Joystick';
 import { MotionPermission } from './hud/MotionPermission';
@@ -11,11 +16,23 @@ import { ResultOverlay } from './hud/ResultOverlay';
 import { TopBar } from './hud/TopBar';
 import './hud/hud.css';
 
-const DEBUG = new URLSearchParams(location.search).has('debug');
+const params = new URLSearchParams(location.search);
+const DEBUG = params.has('debug');
+/** `?lab`: one level per mechanic, all open, nothing saved. */
+const LAB_MODE = params.has('lab') && LAB.length > 0;
+
+interface Entry {
+  level: LevelData;
+  world: number;
+  code: string;
+}
+
+const ENTRIES: Entry[] = LAB_MODE
+  ? LAB.map((level, i) => ({ level, world: -1, code: `L-${i + 1}` }))
+  : WORLDS.flatMap((w, wi) => w.levels.map((level, li) => ({ level, world: wi, code: `${wi + 1}-${li + 1}` })));
 
 function initialLevelIndex(): number {
-  const id = new URLSearchParams(location.search).get('level');
-  const i = WORLD1.findIndex((l) => l.id === id);
+  const i = ENTRIES.findIndex((e) => e.level.id === params.get('level'));
   return i >= 0 ? i : 0;
 }
 
@@ -28,7 +45,14 @@ export function App() {
   const askMotion = useSignal(false);
   const hint = useSignal<string | null>(null);
   const hintTimer = useRef(0);
-  const level = WORLD1[index];
+  const [progress, setProgress] = useState<Progress>(() => loadProgress(localStorage));
+  const progressRef = useRef(progress);
+  const [result, setResult] = useState<{ stars: 1 | 2 | 3; record: boolean } | null>(null);
+  const entry = ENTRIES[index];
+  const level = entry.level;
+  const nextEntry = ENTRIES[index + 1];
+  const nextLocked = !!nextEntry && nextEntry.world !== entry.world && !LAB_MODE && !isWorldUnlocked(WORLDS, nextEntry.world, progress);
+  const canAdvance = !!nextEntry && !nextLocked;
 
   const showHint = (text: string, ms: number) => {
     hint.value = text;
@@ -47,17 +71,39 @@ export function App() {
   useEffect(() => {
     if (!game) return;
     game.loadLevel(level);
+    setResult(null);
     if (level.hint) showHint(level.hint.tr, 4000);
+    let colourHintShown = false;
     return game.on((e) => {
       if (e.type === 'ballSkimmed' && level.id === 'w1-02') showHint('Yavaşla! Deliğe yaklaşınca masayı geri eğ.', 2000);
+      if (e.type === 'ballRejected' && !colourHintShown) {
+        const color = level.holes.find((h) => h.id === e.holeId)?.color;
+        if (color) {
+          colourHintShown = true;
+          showHint(colourHintText(color), 3000);
+        }
+      }
+      if (e.type === 'levelWon') {
+        const stars = starsFor(e, level.par);
+        if (LAB_MODE) {
+          setResult({ stars, record: false });
+          return;
+        }
+        const r = recordResult(progressRef.current, level.id, { timeMs: e.timeMs, moves: e.moves, stars });
+        progressRef.current = r.progress;
+        saveProgress(localStorage, r.progress);
+        setProgress(r.progress);
+        setResult({ stars, record: r.improved.stars || r.improved.time || r.improved.moves });
+      }
     });
   }, [game, index]);
 
   const restart = () => {
     game?.restart();
+    setResult(null);
     hint.value = null;
   };
-  const next = () => setIndex((i) => Math.min(i + 1, WORLD1.length - 1));
+  const next = () => setIndex((i) => Math.min(i + 1, ENTRIES.length - 1));
   const changeSettings = (s: Settings) => {
     setSettings(s);
     saveSettings(localStorage, s);
@@ -73,11 +119,11 @@ export function App() {
       else if (e.code === 'Escape' && game.hud.status.value !== 'won' && game.hud.status.value !== 'failed') {
         game.hud.paused.value ? game.resume() : game.pause();
       }
-      else if (e.code === 'Enter' && game.hud.status.value === 'won' && index < WORLD1.length - 1) next();
+      else if (e.code === 'Enter' && game.hud.status.value === 'won' && canAdvance) next();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [game, index]);
+  }, [game, index, canAdvance]);
 
   const hud = game?.hud;
   const status = hud?.status.value;
@@ -85,7 +131,7 @@ export function App() {
   return (
     <div class="screen play-area" ref={rootRef}>
       {hud && (
-        <TopBar code={`1-${index + 1}`} name={level.name.tr} timeMs={hud.timeMs} onPause={() => game!.pause()} />
+        <TopBar code={entry.code} name={level.name.tr} timeMs={hud.timeMs} onPause={() => game!.pause()} />
       )}
       <div class="stage">
         <canvas ref={canvasRef} aria-label="Oyun masası" />
@@ -99,8 +145,11 @@ export function App() {
           won={status === 'won'}
           timeMs={hud.timeMs.value}
           moves={hud.moves.value}
+          stars={result?.stars}
+          record={result?.record}
           hint={level.hint?.tr}
-          hasNext={index < WORLD1.length - 1}
+          hasNext={!!nextEntry}
+          nextLocked={nextLocked}
           onNext={next}
           onRetry={restart}
         />

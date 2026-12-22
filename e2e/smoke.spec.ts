@@ -65,4 +65,19 @@ test.describe('tutorial slice', () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('.level-name')).toHaveText('Yavaş gir');
   });
+
+  test('winning shows stars and saves progress', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.locator('.level-name')).toHaveText('Eğ');
+    await page.keyboard.down('ArrowUp');
+    await expect(page.getByRole('heading', { name: 'Harika!' })).toBeVisible({ timeout: 15_000 });
+    await page.keyboard.up('ArrowUp');
+    const stars = page.locator('.stars');
+    await expect(stars).toHaveAttribute('aria-label', /^[123] \/ 3 yıldız$/);
+    await expect(page.locator('.stars .star.on')).not.toHaveCount(0);
+    await expect(page.locator('.badge-record')).toBeVisible(); // first finish is always a record
+    await page.reload();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tilt.progress.v1') ?? 'null'));
+    expect(saved?.levels?.['w1-01']?.stars).toBeGreaterThanOrEqual(1);
+  });
 });

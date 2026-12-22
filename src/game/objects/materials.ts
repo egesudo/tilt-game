@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { BALL_SYMBOL } from '../level/colors';
 import type { BallColor, SurfaceMaterial } from '../level/schema';
+import { ballSymbolTexture } from './textures';
 
 /** Palette from spec 6.1, mirrored from tokens.css for WebGL materials. */
 export const PALETTE = {
@@ -48,6 +50,7 @@ export function createMaterials(): Materials {
   const rubber = new THREE.MeshStandardMaterial({ color: PALETTE.rubber, roughness: 0.85 });
   const metal = new THREE.MeshStandardMaterial({ color: PALETTE.metal, metalness: 0.9, roughness: 0.28 });
   const balls = new Map<BallColor, THREE.Material>();
+  const textures: THREE.Texture[] = [];
   const all: THREE.Material[] = [board, boardEdge, wall, block, holeInside, goalRing, trapRing, rubber, metal];
   return {
     board, boardEdge, wall, block, holeInside, goalRing, trapRing, rubber, metal,
@@ -57,11 +60,15 @@ export function createMaterials(): Materials {
     ball(color) {
       let m = balls.get(color);
       if (!m) {
+        // Coloured balls carry their symbol (spec 6.1); the default silver ball stays plain chrome.
+        const map = color !== 'silver' && typeof document !== 'undefined' ? ballSymbolTexture(BALL_HEX[color], BALL_SYMBOL[color]) : null;
         m = new THREE.MeshStandardMaterial({
-          color: BALL_HEX[color],
+          color: map ? 0xffffff : BALL_HEX[color],
+          map,
           metalness: color === 'silver' ? 1 : 0.35,
           roughness: color === 'silver' ? 0.18 : 0.3,
         });
+        if (map) textures.push(map);
         balls.set(color, m);
         all.push(m);
       }
@@ -69,6 +76,7 @@ export function createMaterials(): Materials {
     },
     dispose() {
       all.forEach((m) => m.dispose());
+      textures.forEach((t) => t.dispose());
     },
   };
 }
