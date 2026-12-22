@@ -3,10 +3,13 @@ import type { LevelObject } from '../level/schema';
 import type { PhysicsWorld } from '../physics/world';
 import type { Vec2, Vec3 } from '../types';
 import * as block from './block';
+import * as pillar from './pillar';
 import type { Materials } from './materials';
+import type { ObjectView } from './view';
 import * as wall from './wall';
 
 export type { Materials } from './materials';
+export type { ObjectState, ObjectView } from './view';
 export { createMaterials } from './materials';
 
 /** Level coordinates (x right, y up-screen) → world (x right, y up, z toward the player). */
@@ -20,18 +23,22 @@ export function addObjectPhysics(world: PhysicsWorld, o: LevelObject): void {
       return wall.addPhysics(world, o);
     case 'block':
       return block.addPhysics(world, o);
+    case 'pillar':
+      return pillar.addPhysics(world, o);
     default:
       return; // other types get physics in later tasks of Plan 2
   }
 }
 
-export function createObjectMesh(o: LevelObject, mats: Materials, boardWallHeight: number): THREE.Object3D {
+export function createObjectView(o: LevelObject, mats: Materials, boardWallHeight: number): ObjectView {
   switch (o.type) {
     case 'wall':
-      return wall.createMesh(o, mats, boardWallHeight);
+      return wall.createView(o, mats, boardWallHeight);
     case 'block':
-      return block.createMesh(o, mats);
+      return block.createView(o, mats);
+    case 'pillar':
+      return pillar.createView(o, mats, boardWallHeight);
     default:
-      return new THREE.Group();
+      return { root: new THREE.Group() };
   }
 }

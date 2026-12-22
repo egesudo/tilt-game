@@ -1,13 +1,13 @@
-import type * as THREE from 'three';
 import type { BlockObject } from '../level/schema';
 import type { PhysicsWorld } from '../physics/world';
 import { addBoxPhysics, createBoxMesh } from './box';
 import type { Materials } from './materials';
+import type { ObjectView } from './view';
 
 export function addPhysics(world: PhysicsWorld, o: BlockObject): void {
-  addBoxPhysics(world, o.pos, o.size, o.rotDeg, o.height);
+  addBoxPhysics(world, o.pos, o.size, o.rotDeg, o.height, o.material);
 }
 
-export function createMesh(o: BlockObject, mats: Materials): THREE.Object3D {
-  return createBoxMesh(o.pos, o.size, o.rotDeg, o.height, mats.block);
+export function createView(o: BlockObject, mats: Materials): ObjectView {
+  return { root: createBoxMesh(o.pos, o.size, o.rotDeg, o.height, mats.surface(o.material, mats.block)) };
 }

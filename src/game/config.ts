@@ -11,6 +11,8 @@ export const CONFIG = {
   ballAngularDamping: 0.15,
   ballLinearDamping: 0.05,
   wallRestitution: 0.35,
+  rubberRestitution: 0.85,
+  metalFriction: 0.15,
   lidGap: 0.3,
   wallThickness: 0.5,
 

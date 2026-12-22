@@ -1,7 +1,7 @@
 import { CONFIG } from '../config';
 import { gravityFromTilt, stepTilt, targetTilt } from '../engine/tilt';
 import type { BallColor, LevelData } from '../level/schema';
-import { addObjectPhysics, boardToWorld } from '../objects';
+import { addObjectPhysics, boardToWorld, type ObjectState } from '../objects';
 import { PhysicsWorld } from '../physics/world';
 import { evaluateHole } from '../rules/capture';
 import { MoveCounter } from '../rules/moves';
@@ -44,6 +44,7 @@ export class Simulation {
   private tiltVec: TiltVec = { x: 0, y: 0 };
   /** Ball/goal-hole pairs where the ball is currently over the hole without dropping. */
   private readonly over = new Set<string>();
+  private readonly objState = new Map<string, ObjectState>();
 
   constructor(readonly level: LevelData) {
     this.world = new PhysicsWorld(level.board);
@@ -146,6 +147,11 @@ export class Simulation {
 
   get tilt(): TiltVec {
     return this.tiltVec;
+  }
+
+  /** Per-object state for animated or reactive objects (movers, bumpers, checkpoints). */
+  objectStates(): ReadonlyMap<string, ObjectState> {
+    return this.objState;
   }
 
   balls(): SimBall[] {

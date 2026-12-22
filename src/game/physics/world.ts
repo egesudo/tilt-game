@@ -1,5 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CONFIG } from '../config';
+import type { SurfaceMaterial } from '../level/schema';
+import { surfaceProps } from '../objects/surface';
 import type { Quat, Vec3 } from '../types';
 
 let ready: Promise<void> | null = null;
@@ -15,6 +17,13 @@ export interface BoardSize {
   depth: number;
   wallHeight: number;
 }
+
+export type StaticShape =
+  | { kind: 'box'; center: Vec3; half: Vec3; rotY: number }
+  | { kind: 'cylinder'; center: Vec3; halfHeight: number; radius: number }
+  | { kind: 'hull'; points: Float32Array };
+
+const yRotation = (rotY: number) => ({ x: 0, y: Math.sin(rotY / 2), z: 0, w: Math.cos(rotY / 2) });
 
 export interface BallState {
   pos: Vec3;
@@ -52,9 +61,39 @@ export class PhysicsWorld {
   addStaticBox(center: Vec3, halfExtents: Vec3, rotY: number, restitution: number = CONFIG.wallRestitution): void {
     const desc = RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z)
       .setTranslation(center.x, center.y, center.z)
-      .setRotation({ x: 0, y: Math.sin(rotY / 2), z: 0, w: Math.cos(rotY / 2) })
+      .setRotation(yRotation(rotY))
       .setRestitution(restitution);
     this.world.createCollider(desc);
+  }
+
+  /** Static obstacle with a surface material (walls, blocks, pillars, ramps…). */
+  addStatic(shape: StaticShape, material: SurfaceMaterial = 'default'): RAPIER.Collider {
+    let desc: RAPIER.ColliderDesc | null;
+    switch (shape.kind) {
+      case 'box':
+        desc = RAPIER.ColliderDesc.cuboid(shape.half.x, shape.half.y, shape.half.z)
+          .setTranslation(shape.center.x, shape.center.y, shape.center.z)
+          .setRotation(yRotation(shape.rotY));
+        break;
+      case 'cylinder':
+        desc = RAPIER.ColliderDesc.cylinder(shape.halfHeight, shape.radius).setTranslation(
+          shape.center.x,
+          shape.center.y,
+          shape.center.z,
+        );
+        break;
+      case 'hull':
+        desc = RAPIER.ColliderDesc.convexHull(shape.points);
+        break;
+    }
+    if (!desc) throw new Error('Degenerate collider shape');
+    const s = surfaceProps(material);
+    desc
+      .setFriction(s.friction)
+      .setRestitution(s.restitution)
+      .setFrictionCombineRule(s.frictionRule)
+      .setRestitutionCombineRule(s.restitutionRule);
+    return this.world.createCollider(desc);
   }
 
   setGravity(g: Vec3): void {

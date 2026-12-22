@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CONFIG } from '../config';
 import type { LevelData } from '../level/schema';
-import { createMaterials, createObjectMesh, type Materials } from '../objects';
-import { createMesh as createHoleMesh } from '../objects/hole';
+import { createMaterials, createObjectView, type Materials, type ObjectView } from '../objects';
+import { createView as createHoleView } from '../objects/hole';
 import { PALETTE } from '../objects/materials';
 import type { Simulation } from '../sim/simulation';
 import { fitCamera } from './camera';
@@ -23,6 +23,7 @@ export class Renderer {
   private readonly mats: Materials = createMaterials();
   private readonly ballGeo = new THREE.SphereGeometry(CONFIG.ballRadius, 40, 28);
   private readonly balls = new Map<string, BallView>();
+  private readonly views = new Map<string, ObjectView>();
   private readonly sun: THREE.DirectionalLight;
   private level: LevelData | null = null;
   private size = { w: 1, h: 1 };
@@ -84,8 +85,8 @@ export class Renderer {
       this.boardGroup.add(m);
     }
 
-    for (const hole of level.holes) this.boardGroup.add(createHoleMesh(hole, this.mats));
-    for (const o of level.objects) this.boardGroup.add(createObjectMesh(o, this.mats, h));
+    for (const hole of level.holes) this.addView(hole.id, createHoleView(hole, this.mats));
+    for (const o of level.objects) this.addView(o.id, createObjectView(o, this.mats, h));
 
     for (const b of level.balls) {
       const mesh = new THREE.Mesh(this.ballGeo, this.mats.ball(b.color ?? 'silver'));
@@ -101,7 +102,14 @@ export class Renderer {
     this.refit();
   }
 
+  private addView(id: string, view: ObjectView): void {
+    this.views.set(id, view);
+    this.boardGroup.add(view.root);
+  }
+
   private clearBoard(): void {
+    for (const v of this.views.values()) v.dispose?.();
+    this.views.clear();
     this.boardGroup.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh && mesh.geometry !== this.ballGeo) mesh.geometry.dispose();
@@ -114,6 +122,9 @@ export class Renderer {
     const r = visualRotation(sim.tilt, CONFIG.visualTiltFactor);
     this.axis.set(r.axis.x, r.axis.y, r.axis.z);
     this.boardGroup.quaternion.setFromAxisAngle(this.axis, r.angle);
+
+    const states = sim.objectStates();
+    for (const [id, view] of this.views) view.update?.(states.get(id), now);
 
     for (const b of sim.balls()) {
       const view = this.balls.get(b.id);
