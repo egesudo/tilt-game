@@ -1,7 +1,14 @@
 import * as THREE from 'three';
+import { CONFIG } from '../config';
+import { contactShadow } from '../look/contact';
+import { roundedBox, worldUV } from '../look/shapes';
 import type { SurfaceMaterial } from '../level/schema';
 import type { PhysicsWorld } from '../physics/world';
 import type { Vec2 } from '../types';
+import type { Materials } from './materials';
+
+/** How far contact shadows reach past an object's footprint. */
+export const CONTACT_SPREAD = 0.22;
 
 const deg2rad = (d: number) => (d * Math.PI) / 180;
 
@@ -25,12 +32,17 @@ export function addBoxPhysics(
   );
 }
 
-export function createBoxMesh(pos: Vec2, size: Vec2, rotDeg: number, height: number, material: THREE.Material): THREE.Mesh {
-  const geo = new THREE.BoxGeometry(size[0], height, size[1]);
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.position.set(pos[0], height / 2, -pos[1]);
-  mesh.rotation.y = deg2rad(rotDeg);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
+/** Rounded box on the floor with its contact shadow; the body keeps the physics footprint exactly. */
+export function createBoxMesh(pos: Vec2, size: Vec2, rotDeg: number, height: number, material: THREE.Material, mats: Materials): THREE.Object3D {
+  const group = new THREE.Group();
+  group.position.set(pos[0], 0, -pos[1]);
+  group.rotation.y = deg2rad(rotDeg);
+  const geo = roundedBox(size[0], height, size[1]);
+  worldUV(geo, CONFIG.look.tileUnits);
+  const body = new THREE.Mesh(geo, material);
+  body.position.y = height / 2;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  group.add(contactShadow(size[0], size[1], CONTACT_SPREAD, mats), body);
+  return group;
 }

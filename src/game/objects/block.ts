@@ -9,5 +9,5 @@ export function addPhysics(world: PhysicsWorld, o: BlockObject): void {
 }
 
 export function createView(o: BlockObject, mats: Materials): ObjectView {
-  return { root: createBoxMesh(o.pos, o.size, o.rotDeg, o.height, mats.surface(o.material, mats.block)) };
+  return { root: createBoxMesh(o.pos, o.size, o.rotDeg, o.height, mats.surface(o.material, mats.block), mats) };
 }

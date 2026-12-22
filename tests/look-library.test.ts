@@ -97,7 +97,7 @@ test('cached data is reused without regenerating', async () => {
 
 test('dispose frees every texture', async () => {
   const lib = new TextureLibrary({ size: 16, useWorker: false, useCache: false });
-  const handles = [lib.get('ice'), lib.get('felt'), lib.get('contact')];
+  const handles = [lib.get('ice'), lib.get('felt'), lib.get('chevron')];
   const all = handles.flatMap((h) => [h.map, h.normal, h.rough].filter((t) => t !== undefined));
   let disposed = 0;
   all.forEach((t) => t.addEventListener('dispose', () => disposed++));

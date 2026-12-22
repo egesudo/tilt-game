@@ -29,3 +29,18 @@ export function worldUV(geo: THREE.BufferGeometry, tileUnits: number): void {
   }
   uv.needsUpdate = true;
 }
+
+/**
+ * Lathe profile of a pillar of radius r and height h: a low flared lip (≤ 1.12 r, under 0.1 high),
+ * a straight side at exactly r, and a rounded top.
+ */
+export function pillarProfile(r: number, h: number): THREE.Vector2[] {
+  const c = Math.min(0.14, r * 0.45, h * 0.3);
+  const pts = [new THREE.Vector2(0, 0), new THREE.Vector2(r * 1.12, 0), new THREE.Vector2(r * 1.12, 0.04), new THREE.Vector2(r, 0.09), new THREE.Vector2(r, 0.1)];
+  for (let i = 0; i <= 8; i++) {
+    const a = (i / 8) * (Math.PI / 2);
+    pts.push(new THREE.Vector2(r - c + c * Math.cos(a), h - c + c * Math.sin(a)));
+  }
+  pts.push(new THREE.Vector2(0, h));
+  return pts;
+}

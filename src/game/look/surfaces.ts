@@ -6,7 +6,7 @@ import { fbm, rng } from './noise';
  * Pure functions: no DOM, so they run in a Worker and in Node tests.
  * One tile covers CONFIG.look.tileUnits world units.
  */
-export const SURFACE_KEYS = ['felt', 'feltNeutral', 'wood', 'brushed', 'sand', 'ice', 'rubber', 'ramp', 'chevron', 'contact'] as const;
+export const SURFACE_KEYS = ['felt', 'feltNeutral', 'wood', 'brushed', 'sand', 'ice', 'rubber', 'ramp', 'chevron'] as const;
 export type SurfaceKey = (typeof SURFACE_KEYS)[number];
 
 export interface SurfaceSet {
@@ -16,7 +16,7 @@ export interface SurfaceSet {
 }
 
 export const SEEDS: Record<SurfaceKey, number> = {
-  felt: 101, feltNeutral: 101, wood: 211, brushed: 307, sand: 401, ice: 503, rubber: 601, ramp: 701, chevron: 809, contact: 907,
+  felt: 101, feltNeutral: 101, wood: 211, brushed: 307, sand: 401, ice: 503, rubber: 601, ramp: 701, chevron: 809,
 };
 
 export const RUBBER_STUDS_PER_TILE = 8;
@@ -34,7 +34,6 @@ export const SURFACE_CHANNELS: Record<SurfaceKey, Channel[]> = {
   rubber: ['map', 'normal'],
   ramp: ['map', 'normal'],
   chevron: ['map'],
-  contact: ['map'],
 };
 
 /** Placeholder RGBA (roughly each map's average) shown until a surface is generated. */
@@ -48,7 +47,6 @@ export const SURFACE_TINT: Record<SurfaceKey, [number, number, number, number]> 
   rubber: [226, 160, 184, 255],
   ramp: [246, 186, 156, 255],
   chevron: [255, 150, 136, 255],
-  contact: [0, 0, 0, 0],
 };
 
 type RGB = [number, number, number];
@@ -286,21 +284,6 @@ function chevron(size: number): SurfaceSet {
   };
 }
 
-function contact(size: number): SurfaceSet {
-  // Black with soft radial alpha; exactly 0 on the border so stretched decals have no hard edge.
-  return {
-    map: paint(
-      size,
-      () => [0, 0, 0],
-      (x, y) => {
-        const d = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
-        const t = clamp01((0.95 - d) / 0.75);
-        return t * t * (3 - 2 * t) * 0.85;
-      },
-    ),
-  };
-}
-
 export function generateSurface(key: SurfaceKey, size: number): SurfaceSet {
   switch (key) {
     case 'felt':
@@ -321,7 +304,5 @@ export function generateSurface(key: SurfaceKey, size: number): SurfaceSet {
       return ramp(size);
     case 'chevron':
       return chevron(size);
-    case 'contact':
-      return contact(size);
   }
 }

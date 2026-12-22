@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import type { PillarObject } from '../level/schema';
+import { contactShadow } from '../look/contact';
+import { pillarProfile } from '../look/shapes';
 import type { PhysicsWorld } from '../physics/world';
+import { CONTACT_SPREAD } from './box';
 import type { Materials } from './materials';
 import type { ObjectView } from './view';
 
@@ -11,9 +14,11 @@ export function addPhysics(world: PhysicsWorld, o: PillarObject): void {
 
 export function createView(o: PillarObject, mats: Materials, boardWallHeight: number): ObjectView {
   const h = o.height ?? boardWallHeight;
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(o.radius, o.radius, h, 40), mats.surface(o.material, mats.wall));
-  mesh.position.set(o.pos[0], h / 2, -o.pos[1]);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return { root: mesh };
+  const group = new THREE.Group();
+  group.position.set(o.pos[0], 0, -o.pos[1]);
+  const body = new THREE.Mesh(new THREE.LatheGeometry(pillarProfile(o.radius, h), 48), mats.surface(o.material, mats.wall));
+  body.castShadow = true;
+  body.receiveShadow = true;
+  group.add(contactShadow(o.radius * 2, o.radius * 2, CONTACT_SPREAD, mats, true), body);
+  return { root: group };
 }

@@ -72,7 +72,6 @@ export function createMaterials(tier: Tier = 'low', lib?: TextureLibrary): Mater
   const woodT = tex.get('wood');
   const brushed = tex.get('brushed');
   const rampT = tex.get('ramp');
-  const contactT = tex.get('contact');
 
   const board = new THREE.MeshStandardMaterial({ map: felt.map, normalMap: felt.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.95 });
   // White-based felt: the terrain's vertex colours carry the board green and its height shading.
@@ -80,9 +79,10 @@ export function createMaterials(tier: Tier = 'low', lib?: TextureLibrary): Mater
   const boardEdge = new THREE.MeshStandardMaterial({ color: PALETTE.boardEdge, roughness: 0.9 });
   const wall = new THREE.MeshStandardMaterial({ map: woodT.map, normalMap: woodT.normal, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.62 });
   const block = new THREE.MeshStandardMaterial({ map: woodT.map, normalMap: woodT.normal, normalScale: new THREE.Vector2(0.4, 0.4), color: 0xfff6ea, roughness: 0.5 });
-  const ramp = new THREE.MeshStandardMaterial({ map: rampT.map, normalMap: rampT.normal, roughness: 0.7 });
+  const ramp = new THREE.MeshStandardMaterial({ map: rampT.map, normalMap: rampT.normal, roughness: 0.7, vertexColors: true });
   const contact = new THREE.MeshBasicMaterial({
-    map: contactT.map, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    color: 0x1f2d25, vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
   const groove = new THREE.MeshStandardMaterial({ color: 0x9dbba6, roughness: 1 });
   const frame = new THREE.MeshStandardMaterial({ map: woodT.map, color: 0xe2c29a, roughness: 0.6 });

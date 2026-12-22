@@ -83,17 +83,6 @@ test('rubber normal map has raised studs', () => {
   expect(px(n, cx, cx - off, 1)).toBeLessThan(106);
 });
 
-test('contact alpha is opaque-ish in the centre and 0 at the edge', () => {
-  const s = generateSurface('contact', 64);
-  expect(px(s.map, 32, 32, 3)).toBeGreaterThan(150);
-  for (let a = 0; a < 64; a++) {
-    expect(px(s.map, 0, a, 3)).toBe(0);
-    expect(px(s.map, 63, a, 3)).toBe(0);
-    expect(px(s.map, a, 0, 3)).toBe(0);
-    expect(px(s.map, a, 63, 3)).toBe(0);
-  }
-});
-
 test('works without DOM', () => {
   expect(typeof (globalThis as { document?: unknown }).document).toBe('undefined');
   for (const key of SURFACE_KEYS) expect(() => generateSurface(key, 32)).not.toThrow();

@@ -96,6 +96,7 @@ test('materials follow the tier and use the library textures', async () => {
     expect((m.wood as THREE.MeshStandardMaterial).map).toBe(wood.map);
     expect((m.metal as THREE.MeshStandardMaterial).roughnessMap).toBe(lib.get('brushed').rough);
     expect((m.contact as THREE.MeshBasicMaterial).transparent).toBe(true);
+    expect((m.contact as THREE.MeshBasicMaterial).vertexColors).toBe(true);
     expect((m.contact as THREE.MeshBasicMaterial).depthWrite).toBe(false);
     for (const k of ['ramp', 'groove', 'frame', 'holeWall', 'holeBottom', 'woodBlock'] as const) expect(m[k]).toBeInstanceOf(THREE.Material);
   }
