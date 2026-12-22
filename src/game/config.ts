@@ -72,6 +72,10 @@ export const CONFIG = {
     tileUnits: 2,
     /** How deep holes look (visual only; capture is decided by rules/capture.ts). */
     holeDepth: 0.6,
+    /** Height between the felt's contour lines on hills and pits. */
+    contourStep: 0.15,
+    /** Smallest contour line width, in height units (lines are at least ~1 px on screen). */
+    contourWidth: 0.004,
     /** Largest corner radius of rounded boxes. */
     bevel: 0.12,
     tiers: {

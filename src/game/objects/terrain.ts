@@ -13,6 +13,40 @@ export function terrainHeight(hills: readonly HillObject[], x: number, y: number
   return h;
 }
 
+/**
+ * Contour line shade at height h: 0 on a line (every multiple of `step` but 0), 1 between lines,
+ * linear over `width` (height units) across a line. The terrain shader draws the same lines.
+ */
+export function contourShade(h: number, step: number, width: number): number {
+  const k = Math.round(h / step);
+  if (k === 0) return 1;
+  return Math.min(1, Math.abs(h - k * step) / (width / 2));
+}
+
+/** GLSL twin of contourShade for the terrain material; lines keep a ~1 px minimum on screen. */
+export function addContourLines(material: THREE.Material): void {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.contourStep = { value: CONFIG.look.contourStep };
+    shader.uniforms.contourWidth = { value: CONFIG.look.contourWidth };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vTerrainH;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTerrainH = position.y;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vTerrainH;\nuniform float contourStep;\nuniform float contourWidth;')
+      .replace(
+        '#include <color_fragment>',
+        [
+          '#include <color_fragment>',
+          'float contourFw = fwidth(vTerrainH);',
+          'float contourK = floor(vTerrainH / contourStep + 0.5);',
+          'float contourW = max(contourWidth * 0.5, contourFw * 1.2);',
+          'float contourS = contourK == 0.0 ? 1.0 : clamp(abs(vTerrainH - contourK * contourStep) / contourW, 0.0, 1.0);',
+          'diffuseColor.rgb *= mix(0.74, 1.0, contourS);',
+        ].join('\n'),
+      );
+  };
+}
+
 export const hillsOf = (objects: readonly LevelObject[]): HillObject[] =>
   objects.filter((o): o is HillObject => o.type === 'hill');
 

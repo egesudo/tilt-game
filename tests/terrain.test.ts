@@ -112,3 +112,40 @@ test('terrain mesh shades hills lighter and pits darker than flat floor', async 
   expect(lum(-2, 0)).toBeGreaterThan(lum(0, 5) + 0.05);
   expect(lum(2, 0)).toBeLessThan(lum(0, 5) - 0.05);
 });
+
+test('contourShade draws lines at multiples of step and none on flat floor', async () => {
+  const { contourShade } = await import('../src/game/objects/terrain');
+  const step = CONFIG.look.contourStep;
+  expect(step).toBe(0.15);
+  const w = 0.02;
+  // Flat floor and anything rounding to 0: no line.
+  for (const h of [0, 0.004, -0.004, 0.05, -0.07]) expect(contourShade(h, step, w)).toBe(1);
+  // On a line: 0, hills and pits alike.
+  for (const k of [1, 2, 3, -1, -2]) expect(contourShade(k * step, step, w)).toBe(0);
+  // Between lines: 1; half a line width away: half shade.
+  expect(contourShade(1.5 * step, step, w)).toBe(1);
+  expect(contourShade(step + w / 4, step, w)).toBeCloseTo(0.5, 5);
+  expect(contourShade(-2 * step - w / 4, step, w)).toBeCloseTo(0.5, 5);
+});
+
+test('terrain material draws contour lines from the surface height', async () => {
+  const THREE = await import('three');
+  const { createMaterials } = await import('../src/game/objects/materials');
+  const mats = createMaterials();
+  const m = mats.terrain as InstanceType<typeof THREE.MeshStandardMaterial>;
+  expect(m.vertexColors).toBe(true);
+  expect(m.map).toBeTruthy();
+  const shader = {
+    uniforms: {} as Record<string, { value: unknown }>,
+    vertexShader: THREE.ShaderLib.standard.vertexShader,
+    fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+  };
+  m.onBeforeCompile(shader as never, undefined as never);
+  expect(shader.uniforms.contourStep.value).toBe(CONFIG.look.contourStep);
+  expect(shader.vertexShader).toMatch(/vTerrainH\s*=/);
+  expect(shader.fragmentShader).toMatch(/vTerrainH/);
+  expect(shader.fragmentShader).toMatch(/fwidth/);
+  // Only the terrain gets the lines.
+  expect(mats.felt.onBeforeCompile.toString()).not.toMatch(/contour/);
+  mats.dispose();
+});

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addContourLines } from './terrain';
 import type { Tier } from '../engine/quality';
 import { BALL_SYMBOL } from '../level/colors';
 import type { BallColor, SurfaceMaterial, ZoneMaterial } from '../level/schema';
@@ -83,6 +84,7 @@ export function createMaterials(tier: Tier = 'low', lib?: TextureLibrary): Mater
   const board = new THREE.MeshStandardMaterial({ map: felt.map, normalMap: felt.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.95 });
   // White-based felt: the terrain's vertex colours carry the board green and its height shading.
   const terrain = new THREE.MeshStandardMaterial({ map: feltN.map, normalMap: feltN.normal, normalScale: new THREE.Vector2(0.6, 0.6), vertexColors: true, roughness: 0.95 });
+  addContourLines(terrain);
   const boardEdge = new THREE.MeshStandardMaterial({ color: PALETTE.boardEdge, roughness: 0.9 });
   const wall = new THREE.MeshStandardMaterial({ map: woodT.map, normalMap: woodT.normal, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.62 });
   const block = new THREE.MeshStandardMaterial({ map: woodT.map, normalMap: woodT.normal, normalScale: new THREE.Vector2(0.4, 0.4), color: 0xfff6ea, roughness: 0.5 });
