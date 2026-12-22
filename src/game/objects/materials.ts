@@ -56,7 +56,6 @@ export interface Materials {
   zone(m: ZoneMaterial): THREE.Material;
   /** Bevelled edge of a floor patch. */
   zoneEdge(m: ZoneMaterial): THREE.Material;
-  holeInside: THREE.Material;
   goalRing: THREE.Material;
   trapRing: THREE.Material;
   rubber: THREE.Material;
@@ -99,7 +98,6 @@ export function createMaterials(tier: Tier = 'low', lib?: TextureLibrary): Mater
   const dome = physical
     ? new THREE.MeshPhysicalMaterial({ color: 0xfbf8f2, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 })
     : new THREE.MeshStandardMaterial({ color: 0xfbf8f2, roughness: 0.3 });
-  const holeInside = new THREE.MeshBasicMaterial({ color: 0x1c2026 });
   const goalRing = new THREE.MeshStandardMaterial({ color: PALETTE.accent, roughness: 0.5 });
   const trapRing = new THREE.MeshStandardMaterial({ color: PALETTE.trap, roughness: 0.6 });
   const rubber = physical
@@ -128,11 +126,11 @@ export function createMaterials(tier: Tier = 'low', lib?: TextureLibrary): Mater
   const EDGE: Record<ZoneMaterial, [number, number]> = { ice: [0xe6f3fa, 0.3], sand: [0xd9c49a, 1], rubber: [0xb9768e, 0.7] };
   const balls = new Map<BallColor, THREE.Material>();
   const textures: THREE.Texture[] = [];
-  const all: THREE.Material[] = [terrain, board, boardEdge, wall, block, ramp, contact, groove, frame, holeWall, holeBottom, dome, holeInside, goalRing, trapRing, rubber, metal];
+  const all: THREE.Material[] = [terrain, board, boardEdge, wall, block, ramp, contact, groove, frame, holeWall, holeBottom, dome, goalRing, trapRing, rubber, metal];
   return {
     tier,
     felt: board, board, terrain, boardEdge, wood: wall, wall, woodBlock: block, block, ramp, contact, groove, frame, holeWall, holeBottom, dome,
-    holeInside, goalRing, trapRing, rubber, metal,
+    goalRing, trapRing, rubber, metal,
     chevronMap: tex.get('chevron').map,
     zone(m) {
       let x = zoneTops.get(m);

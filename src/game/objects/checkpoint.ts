@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import type { CheckpointObject } from '../level/schema';
-import { PALETTE } from './materials';
+import { PALETTE, type Materials } from './materials';
 import type { ObjectView } from './view';
 
 const SUCCESS = 0x3e9b6e;
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Flat ring on the floor (no collider). Coral until collected, then green and fading back. */
-export function createView(o: CheckpointObject): ObjectView {
-  const mat = new THREE.MeshStandardMaterial({ color: PALETTE.accent, roughness: 0.4, emissive: PALETTE.accent, emissiveIntensity: 0.15, transparent: true });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(o.radius, 0.06, 12, 64), mat);
+/** Glossy coral ring on the floor (no collider). Turns green when collected, then fades back. */
+export function createView(o: CheckpointObject, mats: Materials): ObjectView {
+  const opts = { color: PALETTE.accent, roughness: 0.3, emissive: PALETTE.accent, emissiveIntensity: 0.12, transparent: true };
+  const mat = mats.tier === 'high' ? new THREE.MeshPhysicalMaterial({ ...opts, clearcoat: 1, clearcoatRoughness: 0.08 }) : new THREE.MeshStandardMaterial(opts);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(o.radius, 0.08, 16, 64), mat);
   ring.rotation.x = -Math.PI / 2;
-  ring.position.set(o.pos[0], 0.07, -o.pos[1]);
+  ring.position.set(o.pos[0], 0.08, -o.pos[1]);
   ring.castShadow = true;
   ring.renderOrder = CONFIG.look.layer.ring;
   ring.userData.layer = 'ring';

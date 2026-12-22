@@ -474,3 +474,76 @@ test('booster chevrons flow, but not under reduced motion', () => {
   still.dispose?.();
   expect(freed).toBe(1);
 });
+
+// ---- Task 8: deep holes, lid, checkpoint ----
+
+test('hole view has inner wall and bottom below the floor', () => {
+  const v = createHoleView({ id: 'h', pos: [1, 2], radius: 0.45, kind: 'goal' }, mats);
+  v.root.updateMatrixWorld(true);
+  const wall = meshes(v).find((m) => m.material === mats.holeWall)!;
+  const bottom = meshes(v).find((m) => m.material === mats.holeBottom)!;
+  expect(wall).toBeDefined();
+  expect(bottom).toBeDefined();
+  const wb = new THREE.Box3().setFromObject(wall);
+  expect(wb.max.y).toBeCloseTo(0, 3);
+  expect(wb.min.y).toBeCloseTo(-CONFIG.look.holeDepth, 3);
+  expect((wb.max.x - wb.min.x) / 2).toBeCloseTo(0.45, 2);
+  const bb = new THREE.Box3().setFromObject(bottom);
+  expect(bb.max.y).toBeLessThan(-CONFIG.look.holeDepth + 0.01);
+  expect(bb.max.y).toBeGreaterThanOrEqual(-CONFIG.look.holeDepth);
+  // Nothing covers the opening any more.
+  for (const m of meshes(v)) {
+    const b = new THREE.Box3().setFromObject(m);
+    const c = b.getCenter(new THREE.Vector3());
+    const coversMouth = b.max.y > -0.001 && b.min.y < 0.02 && Math.hypot(c.x - 1, c.z + 2) < 0.1 && b.max.x - b.min.x < 0.95 && m.material !== mats.holeWall;
+    expect(coversMouth && m.visible).toBe(false);
+  }
+});
+
+test('locked goal shows a wooden lid that slides away when unlocked', () => {
+  const v = withReducedMotion(false, () => createHoleView({ id: 'h', pos: [0, 0], radius: 0.45, kind: 'goal' }, mats));
+  const lid = () => meshes(v).find((m) => m.userData.part === 'lid')!;
+  v.update?.({ locked: true }, 0);
+  expect(lid().visible).toBe(true);
+  expect(lid().material).toBe(mats.wood);
+  v.update?.({ locked: false }, 10);
+  v.update?.({ locked: false }, 1000);
+  expect(lid().visible).toBe(false);
+});
+
+test.each([
+  ['well inside the patch', [4, 4]],
+  ['across the patch edge', [2.2, 2.2]],
+] as const)('zone over a hole leaves the hole open (%s)', (_, size) => {
+  const holes = [{ id: 'h', pos: [0.5, 0.5] as [number, number], radius: 0.45, kind: 'goal' as const }];
+  const ray = new THREE.Raycaster();
+  for (const m of ['ice', 'sand', 'rubber'] as const) {
+    const v = createObjectView(ZONE(m, [...size], [0.4, -0.2]), mats, WALL_H, 0, holes);
+    // Edge case really takes the grid path (single material), the inner case the bevelled slab.
+    expect(Array.isArray(zoneMeshes(v)[0].material)).toBe(size[0] > 3);
+    v.root.updateMatrixWorld(true);
+    const zs = zoneMeshes(v);
+    // Straight down through points inside the hole: nothing of the zone is hit.
+    for (const [dx, dz] of [[0, 0], [0.3, 0], [-0.3, 0.1], [0, -0.38], [0.2, 0.3]]) {
+      ray.set(new THREE.Vector3(0.5 + dx, 1, -0.5 + dz), new THREE.Vector3(0, -1, 0));
+      expect(ray.intersectObjects(zs, false).length).toBe(0);
+    }
+    // …while just outside it the zone is there.
+    ray.set(new THREE.Vector3(0.5 - 0.7, 1, -0.5), new THREE.Vector3(0, -1, 0));
+    expect(ray.intersectObjects(zs, false).length).toBeGreaterThan(0);
+  }
+});
+
+test('checkpoint ring is a thick glossy coral torus on the right layer', () => {
+  const hi = createMaterials('high', lib);
+  const o: LevelObject = { id: 'c', type: 'checkpoint', pos: [0, 0], radius: 0.6 };
+  const vh = createObjectView(o, hi, WALL_H, 0);
+  const vl = createObjectView(o, mats, WALL_H, 0);
+  const ring = (v: ObjectView) => meshes(v).find((m) => m.userData.layer === 'ring')!;
+  expect(ring(vh).material).toBeInstanceOf(THREE.MeshPhysicalMaterial);
+  expect(ring(vl).material).not.toBeInstanceOf(THREE.MeshPhysicalMaterial);
+  expect((ring(vl).geometry as THREE.TorusGeometry).parameters.tube).toBeGreaterThanOrEqual(0.08);
+  vh.dispose?.();
+  vl.dispose?.();
+  hi.dispose();
+});

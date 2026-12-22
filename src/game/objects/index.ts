@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { HoleCut } from './board';
 import type { LevelObject } from '../level/schema';
 import type { PhysicsWorld } from '../physics/world';
 import type { Vec2, Vec3 } from '../types';
@@ -46,7 +47,7 @@ export function addObjectPhysics(world: PhysicsWorld, o: LevelObject): void {
 }
 
 /** `index` is the object's place in the level's list: floor patches later in the list draw on top. */
-export function createObjectView(o: LevelObject, mats: Materials, boardWallHeight: number, index = 0): ObjectView {
+export function createObjectView(o: LevelObject, mats: Materials, boardWallHeight: number, index = 0, holes: readonly HoleCut[] = []): ObjectView {
   switch (o.type) {
     case 'wall':
       return wall.createView(o, mats, boardWallHeight);
@@ -63,11 +64,11 @@ export function createObjectView(o: LevelObject, mats: Materials, boardWallHeigh
     case 'spinner':
       return spinner.createView(o, mats);
     case 'zone':
-      return zone.createView(o, mats, index);
+      return zone.createView(o, mats, index, holes);
     case 'booster':
       return booster.createView(o, mats);
     case 'checkpoint':
-      return checkpoint.createView(o);
+      return checkpoint.createView(o, mats);
     default:
       return { root: new THREE.Group() };
   }

@@ -70,6 +70,8 @@ export const CONFIG = {
     pitchDeg: 46,
     /** World units covered by one texture tile. */
     tileUnits: 2,
+    /** How deep holes look (visual only; capture is decided by rules/capture.ts). */
+    holeDepth: 0.6,
     /** Largest corner radius of rounded boxes. */
     bevel: 0.12,
     tiers: {

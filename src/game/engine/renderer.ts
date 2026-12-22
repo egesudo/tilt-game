@@ -8,6 +8,7 @@ import { createMaterials, createObjectView, type Materials, type ObjectView } fr
 import { createView as createHoleView } from '../objects/hole';
 import { PALETTE } from '../objects/materials';
 import { buildFloorField, createTerrainMesh, hillsOf } from '../objects/terrain';
+import { boardTopGeometry, cutHoles } from '../objects/board';
 import type { Simulation } from '../sim/simulation';
 import { fitCamera } from './camera';
 import type { Tier } from './quality';
@@ -113,15 +114,26 @@ export class Renderer {
     const hills = hillsOf(level.objects);
     // With hills or pits the base sinks below the deepest pit and a displaced surface sits on top.
     const minH = hills.length ? buildFloorField(w, d, hills, CONFIG.terrainCellsPerUnit).min : 0;
-    const base = minH < 0 ? minH - 0.05 : 0;
+    // The tray's base sits below the deepest pit and below the holes, so holes are real openings.
+    const base = Math.min(minH < 0 ? minH - 0.05 : 0, -CONFIG.look.holeDepth - 0.05);
     const floorGeo = new THREE.BoxGeometry(w + 2 * t, 0.5, d + 2 * t);
     worldUV(floorGeo, CONFIG.look.tileUnits);
     const floor = new THREE.Mesh(floorGeo, this.mats.felt);
     floor.position.y = base - 0.25;
     floor.receiveShadow = true;
-    floor.castShadow = true;
     this.boardGroup.add(floor);
-    if (hills.length) this.boardGroup.add(createTerrainMesh(w, d, hills, CONFIG.terrainCellsPerUnit, this.mats.terrain));
+    // The felt itself: flat with openings, or the hill surface with the same openings.
+    const top = hills.length
+      ? createTerrainMesh(w, d, hills, CONFIG.terrainCellsPerUnit, this.mats.terrain)
+      : new THREE.Mesh(boardTopGeometry(w, d, level.holes), this.mats.felt);
+    if (hills.length) {
+      const cut = cutHoles(top.geometry, level.holes, w, d, CONFIG.terrainCellsPerUnit);
+      top.geometry.dispose();
+      top.geometry = cut;
+    }
+    top.receiveShadow = true;
+    top.castShadow = true;
+    this.boardGroup.add(top);
 
     const rim: [number, number, number, number][] = [
       [w / 2 + t / 2, 0, t, d + 2 * t],
@@ -141,7 +153,7 @@ export class Renderer {
     }
 
     for (const hole of level.holes) this.addView(hole.id, createHoleView(hole, this.mats));
-    level.objects.forEach((o, i) => this.addView(o.id, createObjectView(o, this.mats, h, i)));
+    level.objects.forEach((o, i) => this.addView(o.id, createObjectView(o, this.mats, h, i, level.holes)));
 
     for (const b of level.balls) {
       const mesh = new THREE.Mesh(this.ballGeo, this.mats.ball(b.color ?? 'silver'));
