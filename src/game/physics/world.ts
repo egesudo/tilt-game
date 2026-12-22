@@ -1,0 +1,134 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { CONFIG } from '../config';
+import type { Quat, Vec3 } from '../types';
+
+let ready: Promise<void> | null = null;
+
+/** Loads the Rapier WASM module once. */
+export function initPhysics(): Promise<void> {
+  ready ??= RAPIER.init();
+  return ready;
+}
+
+export interface BoardSize {
+  width: number;
+  depth: number;
+  wallHeight: number;
+}
+
+export interface BallState {
+  pos: Vec3;
+  vel: Vec3;
+  rot: Quat;
+}
+
+const WALL_THICKNESS = 0.5;
+
+/** Static board world: the board never moves; tilt is applied through gravity. */
+export class PhysicsWorld {
+  private readonly world: RAPIER.World;
+  private readonly balls = new Map<string, RAPIER.RigidBody>();
+
+  constructor(readonly board: BoardSize) {
+    this.world = new RAPIER.World({ x: 0, y: -CONFIG.gravity, z: 0 });
+    this.world.timestep = CONFIG.physicsDt;
+    this.buildBoard();
+  }
+
+  private buildBoard(): void {
+    const { width: w, depth: d, wallHeight: h } = this.board;
+    const t = WALL_THICKNESS;
+    const lidY = h + CONFIG.lidGap;
+    const wallHalfH = (lidY + t) / 2;
+    // Floor: top surface at y = 0.
+    this.addStaticBox({ x: 0, y: -t / 2, z: 0 }, { x: w / 2 + t, y: t / 2, z: d / 2 + t }, 0, 0.1);
+    // Walls: inner faces exactly on the board edge.
+    this.addStaticBox({ x: w / 2 + t / 2, y: wallHalfH, z: 0 }, { x: t / 2, y: wallHalfH, z: d / 2 + t }, 0);
+    this.addStaticBox({ x: -w / 2 - t / 2, y: wallHalfH, z: 0 }, { x: t / 2, y: wallHalfH, z: d / 2 + t }, 0);
+    this.addStaticBox({ x: 0, y: wallHalfH, z: d / 2 + t / 2 }, { x: w / 2 + t, y: wallHalfH, z: t / 2 }, 0);
+    this.addStaticBox({ x: 0, y: wallHalfH, z: -d / 2 - t / 2 }, { x: w / 2 + t, y: wallHalfH, z: t / 2 }, 0);
+    // Invisible glass lid so balls never fly out at steep tilts.
+    this.addStaticBox({ x: 0, y: lidY + t / 2, z: 0 }, { x: w / 2 + t, y: t / 2, z: d / 2 + t }, 0, 0.1);
+  }
+
+  addStaticBox(center: Vec3, halfExtents: Vec3, rotY: number, restitution: number = CONFIG.wallRestitution): void {
+    const desc = RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z)
+      .setTranslation(center.x, center.y, center.z)
+      .setRotation({ x: 0, y: Math.sin(rotY / 2), z: 0, w: Math.cos(rotY / 2) })
+      .setRestitution(restitution);
+    this.world.createCollider(desc);
+  }
+
+  setGravity(g: Vec3): void {
+    this.world.gravity = { x: g.x, y: g.y, z: g.z };
+  }
+
+  step(): void {
+    this.world.step();
+  }
+
+  addBall(id: string, pos: Vec3): void {
+    if (this.balls.has(id)) this.removeBall(id);
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(pos.x, pos.y, pos.z)
+        .setCcdEnabled(true)
+        .setLinearDamping(CONFIG.ballLinearDamping)
+        .setAngularDamping(CONFIG.ballAngularDamping),
+    );
+    this.world.createCollider(
+      RAPIER.ColliderDesc.ball(CONFIG.ballRadius)
+        .setDensity(CONFIG.ballDensity)
+        .setFriction(CONFIG.ballFriction)
+        .setRestitution(CONFIG.ballRestitution),
+      body,
+    );
+    this.balls.set(id, body);
+  }
+
+  removeBall(id: string): void {
+    const body = this.balls.get(id);
+    if (!body) return;
+    this.world.removeRigidBody(body);
+    this.balls.delete(id);
+  }
+
+  getBall(id: string): BallState | undefined {
+    const body = this.balls.get(id);
+    if (!body) return undefined;
+    const t = body.translation();
+    const v = body.linvel();
+    const r = body.rotation();
+    return { pos: { x: t.x, y: t.y, z: t.z }, vel: { x: v.x, y: v.y, z: v.z }, rot: { x: r.x, y: r.y, z: r.z, w: r.w } };
+  }
+
+  setBallVelocity(id: string, v: Vec3): void {
+    this.balls.get(id)?.setLinvel(v, true);
+  }
+
+  applyForce(id: string, f: Vec3): void {
+    const body = this.balls.get(id);
+    if (!body) return;
+    // Forces are per-step impulses so they stay independent of Rapier's force accumulation.
+    const dt = CONFIG.physicsDt;
+    body.applyImpulse({ x: f.x * dt, y: f.y * dt, z: f.z * dt }, true);
+  }
+
+  resetBall(id: string, pos: Vec3): void {
+    const body = this.balls.get(id);
+    if (!body) return;
+    body.setTranslation(pos, true);
+    body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  }
+
+  get bodyCount(): number {
+    return this.world.bodies.len();
+  }
+
+  dispose(): void {
+    this.balls.clear();
+    this.world.free();
+  }
+}
