@@ -9,6 +9,7 @@ import { createView as createHoleView } from '../objects/hole';
 import { PALETTE } from '../objects/materials';
 import { buildFloorField, createTerrainMesh, hillsOf } from '../objects/terrain';
 import { boardTopGeometry, cutHoles } from '../objects/board';
+import { floorMarks } from '../objects/marks';
 import type { Simulation } from '../sim/simulation';
 import { fitCamera } from './camera';
 import type { Tier } from './quality';
@@ -158,7 +159,8 @@ export class Renderer {
     }
 
     for (const hole of level.holes) this.addView(hole.id, createHoleView(hole, this.mats));
-    level.objects.forEach((o, i) => this.addView(o.id, createObjectView(o, this.mats, h, i, level.holes)));
+    const marked = floorMarks(level.holes, level.objects);
+    level.objects.forEach((o, i) => this.addView(o.id, createObjectView(o, this.mats, h, i, level.holes, marked)));
 
     for (const b of level.balls) {
       const mesh = new THREE.Mesh(this.ballGeo, this.mats.ball(b.color ?? 'silver'));

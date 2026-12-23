@@ -5,6 +5,7 @@ import type { LevelObject } from '../src/game/level/schema';
 import { TextureLibrary } from '../src/game/look/library';
 import { createMaterials, createObjectView, type Materials, type ObjectView } from '../src/game/objects';
 import { createView as createHoleView } from '../src/game/objects/hole';
+import { floorMarks } from '../src/game/objects/marks';
 import { rampCorners } from '../src/game/objects/ramp';
 
 const lib = new TextureLibrary({ size: 16, useWorker: false, useCache: false });
@@ -546,4 +547,65 @@ test('checkpoint ring is a thick glossy coral torus on the right layer', () => {
   vh.dispose?.();
   vl.dispose?.();
   hi.dispose();
+});
+
+// ---- Final review fix: nothing of a zone covers holes, pads or grooves ----
+
+test.each([
+  ['sand', 0],
+  ['sand', 30],
+  ['ice', 0],
+  ['ice', 30],
+] as const)('zone views keep holes, pads and grooves uncovered (%s, %i°)', (material, rotDeg) => {
+  const holes = [
+    { id: 'edge', pos: [1.5, 0] as [number, number], radius: 0.45, kind: 'trap' as const },
+    { id: 'in', pos: [-0.5, 0.5] as [number, number], radius: 0.4, kind: 'goal' as const },
+  ];
+  const booster: LevelObject = { id: 'b', type: 'booster', pos: [0, -1.5], size: [1, 1], rotDeg: 0 };
+  const mover: LevelObject = { id: 'm', type: 'mover', from: [-2.5, 1.2], to: [2.5, 1.2], size: [0.4, 0.4], rotDeg: 0, periodSec: 2 };
+  const zone: LevelObject = { id: 'z', type: 'zone', material, pos: [0, 0], size: [3, 3], rotDeg };
+  const objects = [zone, booster, mover];
+  const v = createObjectView(zone, mats, WALL_H, 0, holes, floorMarks(holes, objects));
+  v.root.updateMatrixWorld(true);
+  const all = meshes(v);
+  const ray = new THREE.Raycaster();
+  const hitsAbove = (x: number, y: number, top: number) => {
+    ray.set(new THREE.Vector3(x, 1, -y), new THREE.Vector3(0, -1, 0));
+    return ray.intersectObjects(all, false).filter((h) => h.point.y > top);
+  };
+  const bad: string[] = [];
+  for (let x = -2.6; x <= 2.6; x += 0.04) {
+    for (let y = -2.6; y <= 2.6; y += 0.04) {
+      const inHole = holes.some((h) => Math.hypot(x - h.pos[0], y - h.pos[1]) < h.radius * 0.97);
+      const onPad = Math.abs(x) < 0.48 && Math.abs(y + 1.5) < 0.48;
+      const onGroove = Math.abs(y - 1.2) < 0.06 && Math.abs(x) < 2.6;
+      const top = inHole ? -1 : onPad ? 0.0085 : onGroove ? 0.0072 : Infinity;
+      if (top !== Infinity && hitsAbove(x, y, top).length) bad.push(`${x.toFixed(2)},${y.toFixed(2)}`);
+    }
+  }
+  expect(bad).toEqual([]);
+  // The frame and the recess are still there away from the marks.
+  if (material === 'sand') expect(all.filter((m) => m.material === mats.frame).length).toBeGreaterThan(4);
+  v.dispose?.();
+});
+
+test('floorMarks covers hole lips, pads, grooves, sweeps and rings', () => {
+  const holes = [{ pos: [0, 0] as [number, number], radius: 0.4 }];
+  const objects: LevelObject[] = [
+    { id: 'b', type: 'booster', pos: [3, 0], size: [1, 2], rotDeg: 90 },
+    { id: 'm', type: 'mover', from: [0, 3], to: [2, 3], size: [0.6, 0.2], rotDeg: 0, periodSec: 2 },
+    { id: 's', type: 'spinner', pos: [-3, 0], length: 2, speedDeg: 30 },
+    { id: 'c', type: 'checkpoint', pos: [0, -3], radius: 0.5 },
+  ];
+  const marked = floorMarks(holes, objects);
+  expect(marked(0.49, 0)).toBe(true); // lip
+  expect(marked(0.6, 0)).toBe(false);
+  expect(marked(3.9, 0)).toBe(true); // booster rotated 90°: long side along x
+  expect(marked(3, 0.9)).toBe(false);
+  expect(marked(-0.25, 3)).toBe(true); // groove runs past the path by the mover's half length
+  expect(marked(1, 3.2)).toBe(false);
+  expect(marked(-2, 0)).toBe(true); // spinner sweep ring at length/2
+  expect(marked(-3, 0)).toBe(false);
+  expect(marked(0.5, -3)).toBe(true); // checkpoint ring
+  expect(marked(0, -3)).toBe(false);
 });

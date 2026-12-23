@@ -53,7 +53,13 @@ export function slabGeometry(w: number, d: number, top: number, radius = 0.06, o
  * bevel and a soft recess shadow round it give the thickness; sand lies in a thin wooden frame.
  * `index` is the object's place in the level: later zones draw above earlier ones.
  */
-export function createView(o: ZoneObject, mats: Materials, index = 0, holes: readonly HoleCut[] = []): ObjectView {
+export function createView(
+  o: ZoneObject,
+  mats: Materials,
+  index = 0,
+  holes: readonly HoleCut[] = [],
+  marked: (x: number, y: number) => boolean = () => false,
+): ObjectView {
   const [w, d] = o.size;
   const group = new THREE.Group();
   group.position.set(o.pos[0], 0, -o.pos[1]);
@@ -61,16 +67,31 @@ export function createView(o: ZoneObject, mats: Materials, index = 0, holes: rea
   const order = CONFIG.look.layer.zone + index * 0.01;
   const top = ZONE_TOP + index * ZONE_STEP;
 
-  const recess = contactShadow(w, d, 0.06, mats);
-  recess.position.y = 0.0015;
-  recess.renderOrder = order - 0.005;
-  group.add(recess);
+  const rot = group.rotation.y;
+  /** Local (x, z) of this group → level coordinates, to ask `marked`. */
+  const free = (lx: number, lz: number) =>
+    !marked(o.pos[0] + lx * Math.cos(rot) + lz * Math.sin(rot), o.pos[1] + lx * Math.sin(rot) - lz * Math.cos(rot));
+
+  // Soft recess just outside the patch; left out where a hole, pad or groove crosses the patch edge.
+  const SPREAD = 0.06;
+  let bandFree = true;
+  for (const g of [0, SPREAD / 2, SPREAD]) {
+    for (let t = -0.5; t <= 0.5 && bandFree; t += 0.01) {
+      bandFree = free(t * (w + 2 * g), d / 2 + g) && free(t * (w + 2 * g), -d / 2 - g) && free(w / 2 + g, t * (d + 2 * g)) && free(-w / 2 - g, t * (d + 2 * g));
+    }
+  }
+  if (bandFree) {
+    const recess = contactShadow(w, d, SPREAD, mats, false, true);
+    recess.position.y = 0.0015;
+    recess.renderOrder = order - 0.005;
+    group.add(recess);
+  }
 
   const inset = o.material === 'sand' ? SAND_FRAME : 0;
   const sw = w - 2 * inset;
   const sd = d - 2 * inset;
   // Holes in the slab's own shape coordinates (x, −z); only those that reach the slab matter.
-  const a = group.rotation.y;
+  const a = rot;
   const local = holes
     .map((h) => {
       const dx = h.pos[0] - o.pos[0];
@@ -98,20 +119,41 @@ export function createView(o: ZoneObject, mats: Materials, index = 0, holes: rea
 
   if (o.material === 'sand') {
     const f = SAND_FRAME;
-    for (const [sx, sz, px, pz] of [
-      [w, f, 0, (d - f) / 2],
-      [w, f, 0, -(d - f) / 2],
-      [f, d - 2 * f, (w - f) / 2, 0],
-      [f, d - 2 * f, -(w - f) / 2, 0],
-    ]) {
-      const geo = new THREE.BoxGeometry(sx, SAND_FRAME_H, sz);
-      worldUV(geo, CONFIG.look.tileUnits);
-      const bar = new THREE.Mesh(geo, mats.frame);
-      bar.position.set(px, SAND_FRAME_H / 2, pz);
-      bar.castShadow = true;
-      bar.receiveShadow = true;
-      bar.renderOrder = order;
-      group.add(bar);
+    const STEP = 0.02;
+    // Each side of the frame, split wherever a hole, pad or groove crosses it.
+    for (const [len, alongX, px, pz] of [
+      [w, true, 0, (d - f) / 2],
+      [w, true, 0, -(d - f) / 2],
+      [d - 2 * f, false, (w - f) / 2, 0],
+      [d - 2 * f, false, -(w - f) / 2, 0],
+    ] as [number, boolean, number, number][]) {
+      const at = (t: number, k: number): [number, number] => (alongX ? [px + t, pz + k] : [px + k, pz + t]);
+      const n = Math.max(1, Math.ceil(len / STEP));
+      const ok = Array.from({ length: n }, (_, i) => {
+        const t0 = -len / 2 + i * (len / n);
+        return [t0, t0 + len / n / 2, t0 + len / n].every((t) => [-f / 2, 0, f / 2].every((k) => free(...at(t, k))));
+      });
+      for (let i = 0; i < n; ) {
+        if (!ok[i]) {
+          i++;
+          continue;
+        }
+        let j = i;
+        while (j < n && ok[j]) j++;
+        const a0 = -len / 2 + (i * len) / n;
+        const a1 = -len / 2 + (j * len) / n;
+        i = j;
+        if (a1 - a0 < 0.04) continue;
+        const geo = new THREE.BoxGeometry(alongX ? a1 - a0 : f, SAND_FRAME_H, alongX ? f : a1 - a0);
+        const [cx, cz] = at((a0 + a1) / 2, 0);
+        geo.translate(cx, SAND_FRAME_H / 2, cz);
+        worldUV(geo, CONFIG.look.tileUnits);
+        const bar = new THREE.Mesh(geo, mats.frame);
+        bar.castShadow = true;
+        bar.receiveShadow = true;
+        bar.renderOrder = order;
+        group.add(bar);
+      }
     }
   }
   return { root: group };

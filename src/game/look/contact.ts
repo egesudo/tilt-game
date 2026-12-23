@@ -17,7 +17,7 @@ const ARC = 6;
  * diameter w when `round`), fading to nothing `spread` beyond it. Vertex alpha, so the falloff has the
  * same width for every size. Local to the object's group: centred, flat on the floor.
  */
-export function contactShadow(w: number, d: number, spread: number, mats: Materials, round = false): THREE.Mesh {
+export function contactShadow(w: number, d: number, spread: number, mats: Materials, round = false, hollow = false): THREE.Mesh {
   const pos: number[] = [];
   const col: number[] = [];
   const idx: number[] = [];
@@ -55,7 +55,8 @@ export function contactShadow(w: number, d: number, spread: number, mats: Materi
   const n = rings[0].length;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    idx.push(centre, rings[0][j], rings[0][i]);
+    // `hollow`: only the falloff outside the footprint (something opaque covers the footprint itself).
+    if (!hollow) idx.push(centre, rings[0][j], rings[0][i]);
     for (let r = 0; r < rings.length - 1; r++) {
       const [a, b] = [rings[r], rings[r + 1]];
       idx.push(a[i], a[j], b[j], a[i], b[j], b[i]);
