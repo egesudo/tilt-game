@@ -4,7 +4,14 @@ interface Memory {
   geometries: number;
   textures: number;
 }
-type TiltWindow = Window & { __tilt: { loadLevel(l: unknown): void; debugMemory(): Memory }; __tiltLevels: unknown[] };
+interface Lvl {
+  id: string;
+  balls: { id: string }[];
+}
+type TiltWindow = Window & {
+  __tilt: { loadLevel(l: unknown): void; debugMemory(): Memory; setGhost(g: unknown, kind: string): void };
+  __tiltLevels: Lvl[];
+};
 
 test('memory stays flat over 20 level loads', async ({ page }) => {
   // A forced tier keeps the quality governor out of it (it would rebuild materials on a slow runner).
@@ -17,6 +24,18 @@ test('memory stays flat over 20 level loads', async ({ page }) => {
       const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       for (const level of w.__tiltLevels) {
         w.__tilt.loadLevel(level);
+        // A ghost on every board: its materials and trail must go with the board too.
+        w.__tilt.setGhost(
+          {
+            levelId: level.id,
+            levelKey: 'e2e',
+            durationMs: 1000,
+            ballIds: level.balls.map((b) => b.id),
+            capturedAtMs: level.balls.map(() => null),
+            samples: [{ tilt: [0, 0], balls: level.balls.map(() => ({ p: [0, 0.3, 0], q: [0, 0, 0, 1] })) }],
+          },
+          'solution',
+        );
         await frame(); // draw it, so its GPU resources exist
       }
       await new Promise((r) => setTimeout(r, 300));
