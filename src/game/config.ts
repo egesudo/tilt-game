@@ -65,6 +65,32 @@ export const CONFIG = {
   hudHz: 10,
 
   // Ghosts (spec 2026-12-23-ghost)
+  /**
+   * Sound and feel. Speeds are units/s, measured with solver/feel.run.ts on 2026-12-23 over every solved level
+   * (solution + 10 random runs each): wall p95 8.16, landing p95 1.88, rolling p90 6.03.
+   */
+  audio: {
+    /** A wall hit this fast is full strength (wall p95). */
+    hitFullSpeed: 8.2,
+    /** Below this a wall hit is silent (0.055 × full, the listening page's 0.6 / 11). */
+    hitMinSpeed: 0.45,
+    /** A landing this fast is full strength (landing p95). */
+    landFullSpeed: 1.9,
+    /** Landings need a firmer drop: 0.25 × full. */
+    landMinSpeed: 0.47,
+    /** Rolling this fast is full level (rolling p90). */
+    rollFullSpeed: 6,
+    /** A wall hit at least this strong shakes the camera. */
+    shakeAt: 0.55,
+    /** Most sounds playing at once. */
+    voices: 24,
+    /** Most rolling balls heard at once. */
+    rollVoices: 3,
+    /** The win tune waits for the goal sound. */
+    winDelayS: 0.45,
+    /** The record run follows the win tune. */
+    recordDelayS: 0.7,
+  },
   /** Hit and rolling observation (sound): read-only, never changes the physics. */
   feel: {
     /** A contact normal with |y| above this is floor (up) or ceiling (down). */
