@@ -54,22 +54,32 @@ export function createView(h: HoleSpec, mats: Materials): ObjectView {
   lip.userData.layer = 'hole';
   group.add(lip);
 
-  // Coloured goal: its symbol on the far inner wall, the part the camera sees (colour is never the only cue).
+  // Coloured goal: a thin film in its colour over the mouth. Its own ball sinks through it; others roll
+  // across it (physics: they are not taken), so they never seem to float over an open hole. The symbol
+  // sits on the film in white, so colour is never the only cue.
+  let filmMat: THREE.Material | null = null;
   let symbolTex: THREE.Texture | null = null;
   let symbolMat: THREE.Material | null = null;
-  if (h.kind === 'goal' && h.color && typeof document !== 'undefined') {
-    symbolTex = holeSymbolTexture(BALL_HEX[h.color], BALL_SYMBOL[h.color]);
-    symbolMat = new THREE.MeshBasicMaterial({ map: symbolTex, transparent: true, depthWrite: false, side: THREE.BackSide });
-    // The whole far wall is in view at the camera's pitch: the symbol uses most of it (as large as the old floor plate).
-    const tall = Math.min(depth * 0.85, h.radius * 1.25);
-    const arc = tall / (h.radius - 0.004);
-    // Cylinder θ is measured from +z toward +x; the far wall (−z) is at θ = π.
-    const geo = new THREE.CylinderGeometry(h.radius - 0.004, h.radius - 0.004, tall, 16, 1, true, Math.PI - arc / 2, arc);
-    const plate = new THREE.Mesh(geo, symbolMat);
-    plate.position.y = -tall / 2 - 0.015;
-    plate.renderOrder = CONFIG.look.layer.hole + 0.5;
-    plate.userData.layer = 'hole';
-    group.add(plate);
+  if (h.kind === 'goal' && h.color) {
+    filmMat = new THREE.MeshStandardMaterial({ color: BALL_HEX[h.color], transparent: true, opacity: 0.42, roughness: 0.12, depthWrite: false });
+    const film = new THREE.Mesh(new THREE.CircleGeometry(h.radius + 0.03, 48), filmMat);
+    film.rotation.x = -Math.PI / 2;
+    film.position.y = 0.008;
+    film.renderOrder = CONFIG.look.layer.hole + 0.4;
+    film.userData.layer = 'hole';
+    film.userData.part = 'film';
+    group.add(film);
+    if (typeof document !== 'undefined') {
+      symbolTex = holeSymbolTexture(0xffffff, BALL_SYMBOL[h.color]);
+      symbolMat = new THREE.MeshBasicMaterial({ map: symbolTex, transparent: true, depthWrite: false, opacity: 0.92 });
+      const s = h.radius * 1.3;
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(s, s), symbolMat);
+      plate.rotation.x = -Math.PI / 2;
+      plate.position.y = 0.0086;
+      plate.renderOrder = CONFIG.look.layer.hole + 0.5;
+      plate.userData.layer = 'hole';
+      group.add(plate);
+    }
   }
 
   // Wooden lid while the goal waits for its checkpoints; it slides aside when they are collected.
@@ -103,6 +113,7 @@ export function createView(h: HoleSpec, mats: Materials): ObjectView {
     },
     dispose: () => {
       own?.dispose();
+      filmMat?.dispose();
       symbolMat?.dispose();
       symbolTex?.dispose();
     },

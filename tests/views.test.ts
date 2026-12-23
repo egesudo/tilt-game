@@ -5,6 +5,7 @@ import type { LevelObject } from '../src/game/level/schema';
 import { TextureLibrary } from '../src/game/look/library';
 import { createMaterials, createObjectView, type Materials, type ObjectView } from '../src/game/objects';
 import { createView as createHoleView } from '../src/game/objects/hole';
+import { BALL_HEX } from '../src/game/objects/materials';
 import { floorMarks } from '../src/game/objects/marks';
 import { rampCorners } from '../src/game/objects/ramp';
 
@@ -608,4 +609,34 @@ test('floorMarks covers hole lips, pads, grooves, sweeps and rings', () => {
   expect(marked(-3, 0)).toBe(false);
   expect(marked(0.5, -3)).toBe(true); // checkpoint ring
   expect(marked(0, -3)).toBe(false);
+});
+
+// ---- User decision: coloured goals get a thin tinted film over the mouth ----
+
+test('coloured goal has a thin tinted film over its mouth; other holes stay open', () => {
+  const blue = createHoleView({ id: 'b', pos: [0, 0], radius: 0.45, kind: 'goal', color: 'blue' }, mats);
+  blue.root.updateMatrixWorld(true);
+  const film = meshes(blue).find((m) => m.userData.part === 'film')!;
+  expect(film).toBeDefined();
+  const b = new THREE.Box3().setFromObject(film);
+  expect((b.max.x - b.min.x) / 2).toBeGreaterThanOrEqual(0.45);
+  expect(b.min.y).toBeGreaterThan(0); // above the felt and the opening
+  expect(b.max.y).toBeLessThan(0.017); // below the lip's top
+  const m = film.material as THREE.MeshStandardMaterial;
+  expect(m.transparent).toBe(true);
+  expect(m.depthWrite).toBe(false);
+  expect(m.opacity).toBeLessThanOrEqual(0.6);
+  expect(m.color.getHex()).toBe(BALL_HEX.blue);
+  expect(film.userData.layer).toBe('hole');
+  expect(film.renderOrder).toBeGreaterThan(CONFIG.look.layer.zone + 1);
+  for (const h of [
+    { id: 'g', pos: [0, 0] as [number, number], radius: 0.45, kind: 'goal' as const },
+    { id: 't', pos: [0, 0] as [number, number], radius: 0.45, kind: 'trap' as const },
+  ]) {
+    expect(meshes(createHoleView(h, mats)).some((x) => x.userData.part === 'film')).toBe(false);
+  }
+  let freed = 0;
+  m.addEventListener('dispose', () => freed++);
+  blue.dispose?.();
+  expect(freed).toBe(1);
 });

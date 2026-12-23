@@ -73,11 +73,11 @@ test('materials dispose per-level ring materials', () => {
       if (m && !shared.has(m) && !own.includes(m)) own.push(m);
     });
   }
-  expect(own.length).toBe(2);
+  expect(own.length).toBe(4); // per coloured goal: its lip and its film
   const disposed = new Set<THREE.Material>();
   own.forEach((m) => m.addEventListener('dispose', () => disposed.add(m)));
   views.forEach((v) => v.dispose?.());
-  expect(disposed.size).toBe(2);
+  expect(disposed.size).toBe(4);
   mats.dispose();
 });
 
