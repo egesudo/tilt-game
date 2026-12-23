@@ -81,12 +81,14 @@ export function buildFloorField(width: number, depth: number, hills: readonly Hi
   return { nx, nz, heights, min };
 }
 
-const FLAT = new THREE.Color(PALETTE.board);
+// Built on first use: materials.ts and this module import each other, so PALETTE may not exist yet at load.
+let FLAT: THREE.Color | null = null;
 const UP = new THREE.Color(0xf1f6f2);
 const DOWN = new THREE.Color(0x8fb59c);
 
 /** Felt colour at height h: lighter up a hill, deeper green down a pit, so they read from straight above. */
 export function terrainColour(h: number, out: THREE.Color): THREE.Color {
+  FLAT ??= new THREE.Color(PALETTE.board);
   return out.copy(FLAT).lerp(h >= 0 ? UP : DOWN, Math.min(1, Math.abs(h) / CONFIG.terrainShadeHeight));
 }
 

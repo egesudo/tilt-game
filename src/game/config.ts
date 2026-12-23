@@ -96,7 +96,7 @@ export const CONFIG = {
       low: { shadowMapSize: 1024, shadowRadius: 2, physical: false, textureSize: 256, maxDpr: 1.5 },
     },
     /** Draw order on the floor: zones lowest, then pads, grooves, rings, holes (spec §8). */
-    layer: { zone: 2, pad: 10, groove: 11, ring: 12, hole: 13 },
+    layer: { zone: 2, pad: 10, groove: 11, ring: 12, hole: 13, ghost: 20 },
     /** Auto-downgrade: below minFps for windowMs in a row → one step down; gaps longer than maxGapMs reset. */
     governor: { minFps: 50, windowMs: 2000, maxGapMs: 1000 },
     light: {

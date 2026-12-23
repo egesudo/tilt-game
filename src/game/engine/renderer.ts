@@ -12,6 +12,9 @@ import { boardTopGeometry, cutHoles } from '../objects/board';
 import { floorMarks } from '../objects/marks';
 import type { Simulation } from '../sim/simulation';
 import { fitCamera } from './camera';
+import { GhostView, type GhostKind } from './ghostView';
+import type { Ghost } from '../replay/ghost';
+import type { GhostPose } from '../replay/pose';
 import type { Tier } from './quality';
 import { visualRotation } from './tilt';
 
@@ -34,6 +37,9 @@ export class Renderer {
   private readonly ballGeo = new THREE.SphereGeometry(CONFIG.ballRadius, 40, 28);
   private readonly balls = new Map<string, BallView>();
   private readonly views = new Map<string, ObjectView>();
+  private ghostView: GhostView | null = null;
+  /** Kept across board rebuilds (tier changes) while the level stays the same. */
+  private ghost: { ghost: Ghost; kind: GhostKind } | null = null;
   private readonly sun: THREE.DirectionalLight;
   private level: LevelData | null = null;
   private size = { w: 1, h: 1 };
@@ -168,6 +174,10 @@ export class Renderer {
       this.boardGroup.add(mesh);
       this.balls.set(b.id, { mesh, sinkStart: null });
     }
+    this.ghostView = new GhostView(level, this.ballGeo);
+    this.boardGroup.add(this.ghostView.root);
+    if (this.ghost && this.ghost.ghost.levelId !== level.id) this.ghost = null;
+    if (this.ghost) this.ghostView.set(this.ghost.ghost, this.ghost.kind);
 
     const s = this.sun.shadow.camera;
     const ext = Math.max(w, d) / 2 + 3;
@@ -181,7 +191,15 @@ export class Renderer {
     this.boardGroup.add(view.root);
   }
 
+  /** Shows (or with null hides) a ghost replay on the current board. */
+  setGhost(ghost: Ghost | null, kind: GhostKind): void {
+    this.ghost = ghost ? { ghost, kind } : null;
+    this.ghostView?.set(ghost, kind);
+  }
+
   private clearBoard(): void {
+    this.ghostView?.dispose();
+    this.ghostView = null;
     for (const v of this.views.values()) v.dispose?.();
     this.views.clear();
     this.boardGroup.traverse((o) => {
@@ -192,7 +210,7 @@ export class Renderer {
     this.balls.clear();
   }
 
-  render(sim: Simulation, now: number = performance.now()): void {
+  render(sim: Simulation, now: number = performance.now(), ghostPose: GhostPose | null = null): void {
     const r = visualRotation(sim.tilt, CONFIG.visualTiltFactor);
     this.axis.set(r.axis.x, r.axis.y, r.axis.z);
     this.boardGroup.quaternion.setFromAxisAngle(this.axis, r.angle);
@@ -219,6 +237,7 @@ export class Renderer {
       mesh.scale.setScalar(1 - 0.35 * ease);
       mesh.visible = k < 1;
     }
+    this.ghostView?.update(ghostPose, now);
     this.gl.render(this.scene, this.camera);
   }
 
