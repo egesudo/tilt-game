@@ -64,6 +64,19 @@ export const CONFIG = {
   // HUD
   hudHz: 10,
 
+  // Ghosts (spec 2026-12-23-ghost)
+  ghost: {
+    opacity: 0.35,
+    /** Silver ball of the personal-best ghost (--ghost token). */
+    record: 0x7fa8ff,
+    /** Silver ball of the solution ghost. */
+    solution: 0xb89cff,
+    /** Length of the solution ghost's fading trail. */
+    trailMs: 600,
+    /** Failures on one level before "Nasıl yapılır?" appears. */
+    failThreshold: 5,
+  },
+
   // Diorama look (spec 2026-12-22-diorama-look)
   look: {
     /** Camera angle from vertical. */
