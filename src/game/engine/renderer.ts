@@ -12,6 +12,9 @@ import { boardTopGeometry, cutHoles } from '../objects/board';
 import { floorMarks } from '../objects/marks';
 import type { Simulation } from '../sim/simulation';
 import { fitCamera } from './camera';
+import { Burst } from '../fx/burst';
+import { shakeOffset } from '../fx/shake';
+import type { FeelFx } from '../feel/director';
 import { GhostView, type GhostKind } from './ghostView';
 import type { Ghost } from '../replay/ghost';
 import type { GhostPose } from '../replay/pose';
@@ -24,11 +27,14 @@ interface BallView {
 }
 
 /** Three.js view of a Simulation. Owns no game state. */
-export class Renderer {
+export class Renderer implements FeelFx {
   private readonly gl: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
   private readonly boardGroup = new THREE.Group();
+  private readonly burstFx = new Burst();
+  private shakeStrength = 0;
+  private shakeStart = 0;
   private tier: Tier;
   private dprCap: number;
   private deviceDpr = 1;
@@ -119,6 +125,7 @@ export class Renderer {
 
   setLevel(level: LevelData): void {
     this.clearBoard();
+    this.boardGroup.add(this.burstFx.object);
     this.level = level;
     const { width: w, depth: d, wallHeight: h } = level.board;
     const t = CONFIG.wallThickness;
@@ -245,7 +252,14 @@ export class Renderer {
       mesh.visible = k < 1;
     }
     this.ghostView?.update(ghostPose, now);
+    this.burstFx.update(now);
+    // The shake moves the camera for this frame only, so it never drifts.
+    const o = shakeOffset(this.shakeStrength, now - this.shakeStart);
+    this.camera.position.x += o.x;
+    this.camera.position.y += o.y;
     this.gl.render(this.scene, this.camera);
+    this.camera.position.x -= o.x;
+    this.camera.position.y -= o.y;
   }
 
   resize(w: number, h: number, dpr: number): void {
@@ -265,8 +279,23 @@ export class Renderer {
     });
   }
 
+  /** Goal particle ring at a hole (level coordinates). */
+  burst(at: [number, number]): void {
+    this.burstFx.start(at, performance.now());
+  }
+
+  /** Camera shake; a stronger hit takes over a weaker one still running. */
+  shake(strength: number): void {
+    const now = performance.now();
+    const left = Math.max(0, 1 - (now - this.shakeStart) / CONFIG.fx.shakeMs) * this.shakeStrength;
+    if (strength < left) return;
+    this.shakeStrength = strength;
+    this.shakeStart = now;
+  }
+
   dispose(): void {
     this.clearBoard();
+    this.burstFx.dispose();
     this.ballGeo.dispose();
     this.mats.dispose();
     this.lib.dispose();

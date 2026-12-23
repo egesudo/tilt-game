@@ -80,7 +80,7 @@ export class Game {
     setReducedEffects(settings.reducedEffects);
     const tier = startTier(forced, settings.reducedEffects);
     this.renderer = new Renderer(canvas, { tier });
-    this.feel = new FeelDirector(this.audio, { shake: () => {}, burst: () => {} }, (p) => vibrate(p));
+    this.feel = new FeelDirector(this.audio, this.renderer, (p) => vibrate(p));
     this.feel.setSettings(settings);
     // Sound may only start on a gesture: the first tap or key anywhere (menu buttons, the motion card, the board).
     window.addEventListener('pointerdown', this.onGesture, true);

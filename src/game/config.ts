@@ -91,6 +91,16 @@ export const CONFIG = {
     /** The record run follows the win tune. */
     recordDelayS: 0.7,
   },
+  /** Goal particle ring and camera shake (off with reduced effects). */
+  fx: {
+    burstCount: 14,
+    burstMs: 600,
+    /** Ring speed, units/s. */
+    burstSpeed: 2.2,
+    shakeMs: 150,
+    /** Largest camera offset, world units (the board is about 10 wide). */
+    shakeMax: 0.03,
+  },
   /** Hit and rolling observation (sound): read-only, never changes the physics. */
   feel: {
     /** A contact normal with |y| above this is floor (up) or ceiling (down). */
