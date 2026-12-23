@@ -13,6 +13,7 @@ import { decodeGhost, fromBase64 } from '../game/replay/codec';
 import { loadSolutions } from '../levels/solutions';
 import { LAB, WORLDS } from '../levels';
 import { colourHintText } from './format';
+import { pick, setLang, t } from '../i18n';
 import { BottomBar } from './hud/BottomBar';
 import { Joystick } from './hud/Joystick';
 import { MotionPermission } from './hud/MotionPermission';
@@ -46,9 +47,14 @@ export function App() {
   const rootRef = useRef<HTMLDivElement>(null);
   const [game, setGame] = useState<Game | null>(null);
   const [index, setIndex] = useState(initialLevelIndex);
-  const [settings, setSettings] = useState<Settings>(() => loadSettings(localStorage));
+  const [settings, setSettings] = useState<Settings>(() => {
+    const s = loadSettings(localStorage);
+    setLang(s.lang);
+    return s;
+  });
   const askMotion = useSignal(false);
-  const hint = useSignal<string | null>(null);
+  /** A thunk, so a hint on screen follows a language switch. */
+  const hint = useSignal<(() => string) | null>(null);
   const hintTimer = useRef(0);
   const [progress, setProgress] = useState<Progress>(() => loadProgress(localStorage));
   const progressRef = useRef(progress);
@@ -76,7 +82,7 @@ export function App() {
   const nextLocked = !!nextEntry && nextEntry.world !== entry.world && !LAB_MODE && !isWorldUnlocked(WORLDS, nextEntry.world, progress);
   const canAdvance = !!nextEntry && !nextLocked;
 
-  const showHint = (text: string, ms: number) => {
+  const showHint = (text: () => string, ms: number) => {
     hint.value = text;
     clearTimeout(hintTimer.current);
     hintTimer.current = window.setTimeout(() => (hint.value = null), ms);
@@ -127,15 +133,16 @@ export function App() {
     setHasSolution(false);
     setFails(loadFailures(localStorage, level.id));
     showRecordGhost(game);
-    if (level.hint) showHint(level.hint.tr, 4000);
+    const levelHint = level.hint;
+    if (levelHint) showHint(() => pick(levelHint), 4000);
     let colourHintShown = false;
     return game.on((e) => {
-      if (e.type === 'ballSkimmed' && level.id === 'w1-02') showHint('Yavaşla! Deliğe yaklaşınca masayı geri eğ.', 2000);
+      if (e.type === 'ballSkimmed' && level.id === 'w1-02') showHint(() => t('hint.skim'), 2000);
       if (e.type === 'ballRejected' && !colourHintShown) {
         const color = level.holes.find((h) => h.id === e.holeId)?.color;
         if (color) {
           colourHintShown = true;
-          showHint(colourHintText(color), 3000);
+          showHint(() => colourHintText(color), 3000);
         }
       }
       if (e.type === 'levelFailed') setFails(addFailure(localStorage, level.id));
@@ -176,6 +183,7 @@ export function App() {
   const next = () => setIndex((i) => Math.min(i + 1, ENTRIES.length - 1));
   const changeSettings = (s: Settings) => {
     const ghostChanged = s.ghost !== settingsRef.current.ghost;
+    if (s.lang !== settingsRef.current.lang) setLang(s.lang);
     setSettings(s);
     settingsRef.current = s;
     saveSettings(localStorage, s);
@@ -218,11 +226,11 @@ export function App() {
   return (
     <div class="screen play-area" ref={rootRef}>
       {hud && (
-        <TopBar code={entry.code} name={level.name.tr} timeMs={hud.timeMs} onPause={() => game!.pause()} />
+        <TopBar code={entry.code} name={pick(level.name)} timeMs={hud.timeMs} onPause={() => game!.pause()} />
       )}
       <div class="stage">
-        <canvas ref={canvasRef} aria-label="Oyun masası" />
-        {hint.value && <div class="hint" role="status">{hint.value}</div>}
+        <canvas ref={canvasRef} aria-label={t('a11y.board')} />
+        {hint.value && <div class="hint" role="status">{hint.value()}</div>}
       </div>
       {hud && (
         <BottomBar
@@ -244,7 +252,7 @@ export function App() {
           stars={result?.stars}
           record={result?.record}
           diffMs={result?.diffMs}
-          hint={level.hint?.tr}
+          hint={level.hint && pick(level.hint)}
           hasNext={!!nextEntry}
           nextLocked={nextLocked}
           onNext={next}
@@ -277,7 +285,7 @@ export function App() {
         <div class="debug">
           {hud.fps.value} fps · {hud.quality.value.tier} ×{hud.quality.value.dprCap} · {hud.source.value}
           <br />
-          eğim {hud.tiltDeg.value.total.toFixed(1)}° · hız {hud.speed.value.toFixed(2)}
+          tilt {hud.tiltDeg.value.total.toFixed(1)}° · speed {hud.speed.value.toFixed(2)}
         </div>
       )}
     </div>

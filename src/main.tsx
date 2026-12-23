@@ -5,6 +5,8 @@ import '@fontsource/dm-sans/700.css';
 import './ui/tokens.css';
 import { render } from 'preact';
 import { initPhysics } from './game/physics/world';
+import { loadSettings } from './game/store/settings';
+import { setLang, t } from './i18n';
 
 const root = document.getElementById('app')!;
 root.innerHTML =
@@ -18,6 +20,10 @@ async function boot() {
 
 boot().catch((err) => {
   console.error(err);
-  root.innerHTML =
-    '<div style="position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center">Oyun başlatılamadı. Tarayıcınız WebGL veya WebAssembly desteklemiyor olabilir.</div>';
+  try {
+    setLang(loadSettings(localStorage).lang);
+  } catch {
+    // No storage: the default language stays.
+  }
+  root.innerHTML = `<div style="position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center">${t('app.bootError')}</div>`;
 });

@@ -26,6 +26,8 @@ test('a won level comes back with its record ghost', async ({ page }) => {
   await ready(page);
   await winLevel1(page);
   await expect(page.locator('.diff')).toHaveCount(0); // first finish: nothing to compare with
+  // The run is shown as the record ghost once its IndexedDB write has finished; reload only then.
+  await expect.poll(async () => (await ghostInfo(page)).kind).toBe('record');
   await page.reload();
   await ready(page);
   await expect.poll(() => ghostInfo(page)).toEqual({ kind: 'record', visibleBalls: 1 });
