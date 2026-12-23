@@ -48,3 +48,48 @@ test('missing or invalid ghost falls back to true', () => {
   s.setItem('tilt.settings.v1', JSON.stringify({ v: 1, ghost: 'no' }));
   expect(loadSettings(s).ghost).toBe(true);
 });
+
+test('v1 settings migrate to v2 without loss', () => {
+  const s = memoryStorage();
+  s.setItem('tilt.settings.v1', JSON.stringify({ v: 1, controlMode: 'touch', sensitivity: 1.4, invertX: true, invertY: false, gyroGain: 3, ghost: false }));
+  expect(loadSettings(s, 'tr-TR')).toEqual({
+    v: 2, controlMode: 'touch', sensitivity: 1.4, invertX: true, invertY: false, gyroGain: 3, ghost: false, reducedEffects: false, lang: 'tr',
+  });
+});
+
+test('v2 wins over v1', () => {
+  const s = memoryStorage();
+  s.setItem('tilt.settings.v1', JSON.stringify({ v: 1, controlMode: 'touch' }));
+  s.setItem('tilt.settings.v2', JSON.stringify({ v: 2, controlMode: 'gyro' }));
+  expect(loadSettings(s, 'tr-TR').controlMode).toBe('gyro');
+});
+
+test('lang defaults from the device language', () => {
+  expect(loadSettings(memoryStorage(), 'en-GB').lang).toBe('en');
+  expect(loadSettings(memoryStorage(), 'tr-TR').lang).toBe('tr');
+  expect(defaultSettings('tr').lang).toBe('tr');
+});
+
+test('invalid lang or reducedEffects fall back', () => {
+  const s = memoryStorage();
+  s.setItem('tilt.settings.v2', JSON.stringify({ v: 2, lang: 'de', reducedEffects: 'yes' }));
+  const r = loadSettings(s, 'en-US');
+  expect(r.lang).toBe('en');
+  expect(r.reducedEffects).toBe(false);
+});
+
+test('saveSettings writes the v2 key', () => {
+  const s = memoryStorage();
+  s.setItem('tilt.settings.v1', 'old');
+  const v = { ...defaultSettings('tr'), reducedEffects: true };
+  saveSettings(s, v);
+  expect(JSON.parse(s.getItem('tilt.settings.v2')!)).toEqual(v);
+  expect(s.getItem('tilt.settings.v1')).toBe('old');
+});
+
+test('a throwing storage gives defaults and saving does not throw', () => {
+  const boom = () => { throw new Error('blocked'); };
+  const st = { length: 0, clear: boom, getItem: boom, key: boom, removeItem: boom, setItem: boom } as unknown as Storage;
+  expect(loadSettings(st, 'en-US')).toEqual(defaultSettings('en-US'));
+  expect(() => saveSettings(st, defaultSettings('en-US'))).not.toThrow();
+});

@@ -1,4 +1,5 @@
-import { BALL_NAME_TR, BALL_SYMBOL } from '../game/level/colors';
+import { BALL_SYMBOL } from '../game/level/colors';
+import { t, type Key } from '../i18n';
 import type { BallColor } from '../game/level/schema';
 
 /** m:ss.t — tenths are truncated so the display never shows a time not yet reached. */
@@ -10,9 +11,13 @@ export function formatTime(ms: number): string {
   return `${m}:${String(s).padStart(2, '0')}.${t}`;
 }
 
-/** Gentle explanation when a coloured hole lets another ball roll over it (Plan 4 moves it to i18n). */
+const COLOUR_KEY: Record<BallColor, Key> = {
+  silver: 'colour.silver', coral: 'colour.coral', blue: 'colour.blue', green: 'colour.green', yellow: 'colour.yellow',
+};
+
+/** Gentle explanation, in the current language, when a coloured hole lets another ball roll over it. */
 export function colourHintText(color: BallColor): string {
-  return `Bu delik yalnızca ${BALL_SYMBOL[color]} ${BALL_NAME_TR[color]} topu alır.`;
+  return t('hint.colour', { symbol: BALL_SYMBOL[color], colour: t(COLOUR_KEY[color]) });
 }
 
 /** Difference to the personal best, rounded to 10 ms: −0.42 s (U+2212), +1.10 s, 0.00 s. */
