@@ -49,11 +49,12 @@ test('missing or invalid ghost falls back to true', () => {
   expect(loadSettings(s).ghost).toBe(true);
 });
 
-test('v1 settings migrate to v2 without loss', () => {
+test('v1 settings migrate to v3 without loss', () => {
   const s = memoryStorage();
   s.setItem('tilt.settings.v1', JSON.stringify({ v: 1, controlMode: 'touch', sensitivity: 1.4, invertX: true, invertY: false, gyroGain: 3, ghost: false }));
   expect(loadSettings(s, 'tr-TR')).toEqual({
-    v: 2, controlMode: 'touch', sensitivity: 1.4, invertX: true, invertY: false, gyroGain: 3, ghost: false, reducedEffects: false, lang: 'tr',
+    v: 3, controlMode: 'touch', sensitivity: 1.4, invertX: true, invertY: false, gyroGain: 3, ghost: false, reducedEffects: false, lang: 'tr',
+    sfxVolume: 0.8, musicVolume: 0.35, vibration: true,
   });
 });
 
@@ -78,13 +79,15 @@ test('invalid lang or reducedEffects fall back', () => {
   expect(r.reducedEffects).toBe(false);
 });
 
-test('saveSettings writes the v2 key', () => {
+test('saveSettings writes the v3 key', () => {
   const s = memoryStorage();
   s.setItem('tilt.settings.v1', 'old');
+  s.setItem('tilt.settings.v2', 'older');
   const v = { ...defaultSettings('tr'), reducedEffects: true };
   saveSettings(s, v);
-  expect(JSON.parse(s.getItem('tilt.settings.v2')!)).toEqual(v);
+  expect(JSON.parse(s.getItem('tilt.settings.v3')!)).toEqual(v);
   expect(s.getItem('tilt.settings.v1')).toBe('old');
+  expect(s.getItem('tilt.settings.v2')).toBe('older');
 });
 
 test('a throwing storage gives defaults and saving does not throw', () => {
@@ -92,4 +95,38 @@ test('a throwing storage gives defaults and saving does not throw', () => {
   const st = { length: 0, clear: boom, getItem: boom, key: boom, removeItem: boom, setItem: boom } as unknown as Storage;
   expect(loadSettings(st, 'en-US')).toEqual(defaultSettings('en-US'));
   expect(() => saveSettings(st, defaultSettings('en-US'))).not.toThrow();
+});
+
+test('v3 defaults add sound and vibration', () => {
+  const d = defaultSettings('tr');
+  expect(d.v).toBe(3);
+  expect(d.sfxVolume).toBe(0.8);
+  expect(d.musicVolume).toBe(0.35);
+  expect(d.vibration).toBe(true);
+});
+
+test('a v2 record migrates to v3 and keeps v2', () => {
+  const s = memoryStorage();
+  s.setItem('tilt.settings.v2', JSON.stringify({ v: 2, ghost: false, lang: 'en' }));
+  const r = loadSettings(s, 'tr-TR');
+  expect(r).toMatchObject({ v: 3, ghost: false, lang: 'en', sfxVolume: 0.8, musicVolume: 0.35, vibration: true });
+  saveSettings(s, r);
+  expect(s.getItem('tilt.settings.v2')).not.toBeNull();
+  expect(s.getItem('tilt.settings.v3')).not.toBeNull();
+});
+
+test('out-of-range volumes fall back to defaults', () => {
+  const s = memoryStorage();
+  s.setItem('tilt.settings.v3', JSON.stringify({ v: 3, sfxVolume: 1.5, musicVolume: -1, vibration: 'yes' }));
+  const r = loadSettings(s, 'tr-TR');
+  expect(r.sfxVolume).toBe(0.8);
+  expect(r.musicVolume).toBe(0.35);
+  expect(r.vibration).toBe(true);
+});
+
+test('a v3 record round-trips', () => {
+  const s = memoryStorage();
+  const v = { ...defaultSettings('en'), sfxVolume: 0, musicVolume: 1, vibration: false };
+  saveSettings(s, v);
+  expect(loadSettings(s, 'tr-TR')).toEqual(v);
 });
