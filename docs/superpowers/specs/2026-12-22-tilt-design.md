@@ -313,6 +313,20 @@ tests/                    vitest birim testleri, playwright e2e
 10. **Sandbox 1.0.**
 11. **PWA**, performans, erişilebilirlik, son cilalama, v1.0 yayını.
 
+**Plan eşlemesi** (2026-12-23'te kullanıcıyla kararlaştırıldı):
+
+| Plan | Kilometre taşları |
+|---|---|
+| 1 | 1–4 |
+| 2 | 5–6 |
+| 2b | Diorama görünümü |
+| 3 | 7 (menü demosu hariç: oynatıcı hazır olur, demo Plan 4a'da) |
+| 4a | 8'in arayüz kısmı: menü, ekranlar, ayarlar, TR/EN, menü demosu |
+| 4b | 8'in his kısmı: ses, titreşim, oyun hissi efektleri. Ayrı telefon testi. |
+| 5 | 9. Zorluk, bot ile ölçülür; her zirveden sonra bir nefes seviyesi gelir. |
+| 6 | 10 |
+| 7 | 11 |
+
 ## 9. Benim kararlarım (kontrol etmen için)
 - A yaklaşımı (açıkça seçmedin, önerim olarak işaretli).
 - Görsel eğim katsayısı 0.35, eğim hızı 200°/s, jiroskop kazancı 2.0. Bunlar oyun hissini belirler; telefon testinden sonra birlikte ayarlarız.
