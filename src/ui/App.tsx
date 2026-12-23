@@ -124,8 +124,9 @@ export function App() {
     const g = new Game(canvasRef.current!, rootRef.current!, settings);
     g.inputManager.onPermissionNeeded(() => (askMotion.value = true));
     if (DEBUG) {
-      const w = window as unknown as { __tilt: Game; __tiltLevels: LevelData[] };
+      const w = window as unknown as { __tilt: Game; __tiltLevels: LevelData[]; __tiltAudio: Game['audio'] };
       w.__tilt = g;
+      w.__tiltAudio = g.audio;
       w.__tiltLevels = ALL_LEVELS;
     }
     setGame(g);

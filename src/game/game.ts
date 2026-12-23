@@ -4,6 +4,7 @@ import { Loop } from './engine/loop';
 import { QualityGovernor, startTier, tierFromUrl, type Tier } from './engine/quality';
 import type { GhostKind } from './engine/ghostView';
 import { Renderer } from './engine/renderer';
+import { AudioEngine } from './audio/engine';
 import { InputManager, type InputSource } from './input/manager';
 import type { LevelData } from './level/schema';
 import { inputAt, type LoadOptions } from './replay/autopilot';
@@ -42,6 +43,8 @@ export class Game {
   readonly joystick = signal<JoystickView>({ active: false });
 
   private readonly renderer: Renderer;
+  /** Live sound synthesis (silent until the first gesture). */
+  readonly audio = new AudioEngine();
   private readonly input: InputManager;
   private readonly loop: Loop;
   private sim: Simulation | null = null;
@@ -283,6 +286,7 @@ export class Game {
   }
 
   dispose(): void {
+    this.audio.dispose();
     this.loop.stop();
     this.awake.dispose();
     this.resizeObserver.disconnect();
