@@ -1,6 +1,6 @@
 # TILT! — Plan 5: 30 seviye ve zorluk eğrisi — Tasarım
 
-Durum: kullanıcı onayı bekliyor. Ana belge: `2026-12-22-tilt-design.md` §5.5–5.8.
+Durum: kullanıcı onayladı ("Tasarımı onaylıyorum", 2026-12-23). Ana belge: `2026-12-22-tilt-design.md` §5.5–5.8.
 
 ## 1. Amaç
 
