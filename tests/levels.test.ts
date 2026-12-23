@@ -4,30 +4,56 @@ import { Simulation } from '../src/game/sim/simulation';
 import { LAB, WORLD1 } from '../src/levels';
 import { validateLevel } from '../src/game/level/validate';
 import type { LevelData } from '../src/game/level/schema';
-import { SOLUTIONS } from './levels/solutions';
-import type { TiltInput } from '../src/game/types';
+import solutionsJson from '../src/levels/solutions.json';
+import type { Keyframes, Solutions } from '../src/levels/solutions';
+import { playKeys } from '../solver/solve';
+import { decodeGhost, fromBase64 } from '../src/game/replay/codec';
+import { levelKey } from '../src/game/replay/key';
 
 beforeAll(() => initPhysics());
 
-function inputAt(keys: [number, number, number][], ms: number): TiltInput {
-  let cur: [number, number, number] = [0, 0, 0];
-  for (const k of keys) if (k[0] <= ms) cur = k;
-  return { x: cur[1], y: cur[2], engaged: cur[1] !== 0 || cur[2] !== 0 };
+const ALL: LevelData[] = [...WORLD1, ...LAB];
+const SOLUTIONS = solutionsJson as unknown as Solutions;
+const keysOf = (id: string) => SOLUTIONS[id].keys;
+
+function play(level: number | LevelData, keys: Keyframes, maxSec: number) {
+  return playKeys(typeof level === 'number' ? WORLD1[level] : level, keys, maxSec).result;
 }
 
-function play(levelIndex: number | LevelData, keys: [number, number, number][], maxSec: number) {
-  const sim = new Simulation(typeof levelIndex === 'number' ? WORLD1[levelIndex] : levelIndex);
-  let ms = 0;
-  let result: string = 'timeout';
-  for (let i = 0; i < maxSec * 120; i++) {
-    const ev = sim.step(inputAt(keys, ms));
-    ms += 1000 / 120;
-    if (ev.some((e) => e.type === 'levelWon')) { result = 'won'; break; }
-    if (ev.some((e) => e.type === 'levelFailed')) { result = 'failed'; break; }
-  }
-  sim.dispose();
-  return result;
-}
+describe('solutions', () => {
+  test.each(ALL.map((l) => [l.id] as const))('every level has a solution entry: %s', (id) => {
+    expect(SOLUTIONS[id], `${id} has no solution: run npm run solve`).toBeDefined();
+    expect(SOLUTIONS[id].keys.length).toBeGreaterThan(0);
+  });
+
+  test.each(ALL.map((l) => [l.id, l] as const))('each solution still wins: %s', (id, l) => {
+    const e = SOLUTIONS[id];
+    const r = playKeys(l, e.keys, 30);
+    expect(r.result).toBe('won');
+    expect(r.timeMs).toBe(e.timeMs);
+    expect(r.moves).toBe(e.moves);
+  });
+
+  test.each(ALL.map((l) => [l.id, l] as const))('each stored ghost matches a fresh recording: %s', async (id, l) => {
+    const e = SOLUTIONS[id];
+    const stored = await decodeGhost(fromBase64(e.ghost));
+    const fresh = playKeys(l, e.keys, 30).ghost!;
+    const stale = `${id}: ghost is stale — run npm run solve`;
+    expect(stored, stale).not.toBeNull();
+    expect(stored!.levelKey, stale).toBe(levelKey(l));
+    expect(stored!.durationMs, stale).toBe(fresh.durationMs);
+    expect(stored!.ballIds, stale).toEqual(fresh.ballIds);
+    expect(stored!.samples.length, stale).toBe(fresh.samples.length);
+    let worst = 0;
+    stored!.samples.forEach((s, i) =>
+      s.balls.forEach((b, j) => {
+        const f = fresh.samples[i].balls[j].p;
+        worst = Math.max(worst, Math.hypot(b.p[0] - f[0], b.p[1] - f[1], b.p[2] - f[2]));
+      }),
+    );
+    expect(worst, stale).toBeLessThanOrEqual(0.001);
+  });
+});
 
 describe('world 1', () => {
   test('has the three tutorial levels in order', () => {
@@ -35,8 +61,7 @@ describe('world 1', () => {
   });
 
   test.each(WORLD1.map((l, i) => [l.id, i] as const))('%s is solvable by its scripted input', (id, i) => {
-    expect(SOLUTIONS[id].length).toBeGreaterThan(0);
-    expect(play(i, SOLUTIONS[id], 30)).toBe('won');
+    expect(play(i, keysOf(id), 30)).toBe('won');
   });
 
   test('w1-01 is won by simply holding up', () => {
@@ -66,8 +91,7 @@ describe('lab', () => {
   });
 
   test.each(LAB.map((l) => [l.id, l] as const))('%s is solvable by its scripted input', (id, l) => {
-    expect(SOLUTIONS[id]?.length).toBeGreaterThan(0);
-    expect(play(l, SOLUTIONS[id], 30)).toBe('won');
+    expect(play(l, keysOf(id), 30)).toBe('won');
   });
 
   test('every lab level has a relaxed par', () => {

@@ -7,7 +7,10 @@ import { GHOST_HZ, type Ghost } from '../src/game/replay/ghost';
 import { Simulation } from '../src/game/sim/simulation';
 import type { LevelData } from '../src/game/level/schema';
 import { LAB, WORLD1 } from '../src/levels';
-import { SOLUTIONS } from './levels/solutions';
+import solutionsJson from '../src/levels/solutions.json';
+import type { Solutions } from '../src/levels/solutions';
+
+const SOLUTIONS = Object.fromEntries(Object.entries(solutionsJson as unknown as Solutions).map(([k, v]) => [k, v.keys]));
 
 beforeAll(() => initPhysics());
 
