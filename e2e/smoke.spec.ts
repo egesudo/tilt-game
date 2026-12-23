@@ -34,6 +34,9 @@ test.describe('tutorial slice', () => {
     await page.waitForTimeout(800);
     await page.keyboard.up('ArrowUp');
     await expect(page.locator('.timer')).not.toHaveText('0:00.0');
+    // The keyboard tilt eases back after the key is released; a restart while the board is still
+    // tilted starts the next run at once, so wait until it is level.
+    await page.waitForFunction(() => (window as unknown as { __tilt: { hud: { tiltDeg: { value: { total: number } } } } }).__tilt.hud.tiltDeg.value.total < 0.5);
     await page.keyboard.press('KeyR');
     await expect(page.locator('.timer')).toHaveText('0:00.0');
   });
