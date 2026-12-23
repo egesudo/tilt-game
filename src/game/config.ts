@@ -65,6 +65,12 @@ export const CONFIG = {
   hudHz: 10,
 
   // Ghosts (spec 2026-12-23-ghost)
+  ui: {
+    /** Menu demo: rest after a win before the next level. */
+    demoPauseMs: 1500,
+    /** Menu demo: a level still running after this (the script drifted on this device) is skipped. */
+    demoMaxMs: 30_000,
+  },
   ghost: {
     opacity: 0.35,
     /** Silver ball of the personal-best ghost (--ghost token). */

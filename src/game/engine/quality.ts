@@ -13,6 +13,11 @@ export function tierFromUrl(search: string): Tier | null {
   return q === 'low' || q === 'high' ? q : null;
 }
 
+/** The tier a game starts on: `?quality=` wins, else reduced effects pick the low tier. */
+export function startTier(forced: Tier | null, reduced: boolean): Tier {
+  return forced ?? (reduced ? 'low' : 'high');
+}
+
 /** Downgrade ladder (spec §7): DPR first, then tier, then DPR again. */
 const LADDER: QualityState[] = [
   { tier: 'high', dprCap: CONFIG.look.tiers.high.maxDpr },

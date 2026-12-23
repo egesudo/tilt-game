@@ -3,18 +3,15 @@ import { rng } from '../src/game/look/noise';
 import { GhostRecorder } from '../src/game/replay/recorder';
 import type { Ghost } from '../src/game/replay/ghost';
 import { Simulation } from '../src/game/sim/simulation';
-import type { TiltInput } from '../src/game/types';
 import type { Keyframes } from '../src/levels/solutions';
+import { inputAt } from '../src/game/replay/autopilot';
+
+export { inputAt };
 
 const STEP_MS = 1000 / 120;
 const VALUES = [-1, -0.6, -0.3, 0, 0.3, 0.6, 1];
 const MAX_KEYS = 6;
 
-export function inputAt(keys: Keyframes, ms: number): TiltInput {
-  let cur: [number, number, number] = [0, 0, 0];
-  for (const k of keys) if (k[0] <= ms) cur = k;
-  return { x: cur[1], y: cur[2], engaged: cur[1] !== 0 || cur[2] !== 0 };
-}
 
 /** Plays a keyframe script headless and records its ghost (null unless won). */
 export function playKeys(

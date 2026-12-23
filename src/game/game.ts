@@ -1,16 +1,19 @@
 import { signal } from '@preact/signals';
 import { CONFIG } from './config';
 import { Loop } from './engine/loop';
-import { QualityGovernor, tierFromUrl, type Tier } from './engine/quality';
+import { QualityGovernor, startTier, tierFromUrl, type Tier } from './engine/quality';
 import type { GhostKind } from './engine/ghostView';
 import { Renderer } from './engine/renderer';
 import { InputManager, type InputSource } from './input/manager';
 import type { LevelData } from './level/schema';
+import { inputAt, type LoadOptions } from './replay/autopilot';
 import type { Ghost } from './replay/ghost';
 import { ghostClockMs, ghostPoseAt, type GhostPose } from './replay/pose';
 import { GhostRecorder } from './replay/recorder';
 import { Simulation, type SimEvent, type SimStatus } from './sim/simulation';
+import { setReducedEffects } from './look/motion';
 import type { Settings } from './store/settings';
+import type { Keyframes } from '../levels/solutions';
 import { ScreenAwake } from './wakeLock';
 
 const rad2deg = (r: number) => (r * 180) / Math.PI;
@@ -55,12 +58,20 @@ export class Game {
   private readonly resizeObserver: ResizeObserver;
   private readonly awake = new ScreenAwake();
   /** Null when `?quality=` forces a tier. */
-  private readonly governor: QualityGovernor | null;
+  private governor: QualityGovernor | null;
+  private readonly forcedTier: Tier | null;
+  private reduced: boolean;
+  /** Menu demo: input comes from this script on the board clock; nothing is recorded. */
+  private autopilot: Keyframes | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement, inputEl: HTMLElement, settings: Settings) {
     const forced = typeof location === 'undefined' ? null : tierFromUrl(location.search);
-    this.renderer = new Renderer(canvas, { tier: forced ?? 'high' });
-    this.governor = forced ? null : new QualityGovernor('high', window.devicePixelRatio || 1);
+    this.forcedTier = forced;
+    this.reduced = settings.reducedEffects;
+    setReducedEffects(settings.reducedEffects);
+    const tier = startTier(forced, settings.reducedEffects);
+    this.renderer = new Renderer(canvas, { tier });
+    this.governor = forced ? null : new QualityGovernor(tier, window.devicePixelRatio || 1);
     this.hud.quality.value = this.renderer.quality;
     this.input = new InputManager(inputEl, settings);
     this.loop = new Loop((dt) => this.step(dt), () => this.draw());
@@ -77,12 +88,14 @@ export class Game {
     return this.sim?.level ?? null;
   }
 
-  loadLevel(level: LevelData): void {
+  /** Starts a level; with `autopilot` it plays itself (the menu demo), with `still` it only shows it. */
+  loadLevel(level: LevelData, opts: LoadOptions = {}): void {
     this.sim?.dispose();
     this.sim = new Simulation(level);
-    this.recorder = new GhostRecorder(level);
+    this.autopilot = opts.autopilot ?? null;
+    this.recorder = this.autopilot ? null : new GhostRecorder(level);
     this.boardClock = 0;
-    this.recorder.sample(this.sim, 0);
+    this.recorder?.sample(this.sim, 0);
     this.won = null;
     this.renderer.setLevel(level);
     this.setGhost(null, 'record');
@@ -90,8 +103,25 @@ export class Game {
     this.input.calibrate();
     this.hud.paused.value = false;
     this.pushHud();
+    if (opts.still) {
+      this.loop.stop();
+      this.awake.disable();
+      this.renderer.render(this.sim, performance.now(), null);
+      return;
+    }
     this.loop.start();
-    void this.awake.enable();
+    if (!this.autopilot) void this.awake.enable();
+  }
+
+  /** True while the menu demo drives the board. */
+  get isDemo(): boolean {
+    return this.autopilot !== null;
+  }
+
+  /** Stops the loop and releases the screen without pausing the run (screens draw over the last frame). */
+  freeze(): void {
+    this.loop.stop();
+    this.awake.disable();
   }
 
   restart(): void {
@@ -148,6 +178,16 @@ export class Game {
 
   setSettings(s: Settings): void {
     this.input.setSettings(s);
+    if (s.reducedEffects === this.reduced) return;
+    this.reduced = s.reducedEffects;
+    // Board animations read this when a board is built, so they follow from the next level.
+    setReducedEffects(s.reducedEffects);
+    if (this.forcedTier) return;
+    const tier = startTier(null, s.reducedEffects);
+    this.governor = new QualityGovernor(tier, window.devicePixelRatio || 1);
+    const q = this.governor.state;
+    this.renderer.setQuality(q.tier, q.dprCap);
+    this.hud.quality.value = this.renderer.quality;
   }
 
   on(cb: (e: SimEvent) => void): () => void {
@@ -159,7 +199,7 @@ export class Game {
     const sim = this.sim;
     if (!sim) return;
     const before = sim.status;
-    const events = sim.step(this.input.read(dt));
+    const events = sim.step(this.autopilot ? inputAt(this.autopilot, this.boardClock) : this.input.read(dt));
     // The board clock stands still once the run is over, like the sim's own.
     if (events.some((e) => e.type === 'autoRestart')) this.boardClock = 0;
     else if (before !== 'won' && before !== 'failed') this.boardClock += dt * 1000;

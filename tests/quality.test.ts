@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { QualityGovernor, tierFromUrl } from '../src/game/engine/quality';
+import { QualityGovernor, startTier, tierFromUrl } from '../src/game/engine/quality';
 
 test('tierFromUrl reads quality=low|high and ignores the rest', () => {
   expect(tierFromUrl('?quality=low')).toBe('low');
@@ -59,4 +59,11 @@ test('a long gap (tab hidden, paused) does not count as slow', () => {
   expect(g.sample(1, 60000)).toBeNull();
   expect(feed(g, 30, 1500)).toEqual([]);
   expect(g.state).toEqual({ tier: 'high', dprCap: 2 });
+});
+
+test('startTier: a forced tier wins, else reduced effects pick low', () => {
+  expect(startTier('high', true)).toBe('high');
+  expect(startTier('low', false)).toBe('low');
+  expect(startTier(null, true)).toBe('low');
+  expect(startTier(null, false)).toBe('high');
 });
