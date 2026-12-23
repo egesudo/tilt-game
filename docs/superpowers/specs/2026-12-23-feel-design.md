@@ -190,6 +190,8 @@
 - İlk `pointerdown` ya da `keydown`'da ses bağlamı kurulur ya da sürdürülür.
 - İlk açılışta (doğrudan seviye 1) oyuncunun ilk dokunuşu masayı eğer; ses de o an açılır. Ayrı bir "sesi aç" düğmesi yok.
 - iPhone'da hareket izni kartındaki dokunuş da sesi açar.
+- **iPhone sessiz anahtarı** (kullanıcı kararı: "Follow silent switch"): telefon sessizdeyken oyun ses çıkarmaz. Oyuncunun kendi müziği ya da podcast'i alttan çalmaya devam eder, oyun onu durdurmaz.
+  - Bu, web sayfasındaki sesin varsayılan davranışıdır; ses oturumunu değiştiren bir kod eklenmez (`navigator.audioSession` ya da sessiz medya hilesi yok).
 
 ## 8. Benim kararlarım (kullanıcının kontrolü için)
 
@@ -229,5 +231,7 @@
   - Android'de titreşimler doğru anda mı?
   - Ayarlar → Ses ve Müzik kaydırıcıları anında etkili mi, 0'da tamamen sessiz mi?
   - Sekmeyi değiştirip dönünce ses susup geri geliyor mu?
+  - iPhone'da: test için sessiz anahtarı kapalı olmalı. Açıkken oyun sessiz kalıyor ve arkada çalan müziği durdurmuyor mu?
+  - Rampadan ya da tepeden düşen topun "pat" sesi doğal mı?
   - Oyun ses açıkken takılıyor mu?
 - Mevcut birim ve e2e testlerinin hepsi geçer. Bot ve çözüm testleri aynı sonuçları verir (fizik değişmedi).
