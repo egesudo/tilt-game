@@ -11,7 +11,7 @@ import type { ObjectView } from './view';
 
 export function addPhysics(world: PhysicsWorld, o: BumperObject): void {
   const h = CONFIG.bumperHeight;
-  world.addStatic({ kind: 'cylinder', center: { x: o.pos[0], y: h / 2, z: -o.pos[1] }, halfHeight: h / 2, radius: o.radius });
+  world.addStatic({ kind: 'cylinder', center: { x: o.pos[0], y: h / 2, z: -o.pos[1] }, halfHeight: h / 2, radius: o.radius }, 'default', 'bumper');
 }
 
 /** Lathe profile: straight side at exactly r, softly rounded top edge. */

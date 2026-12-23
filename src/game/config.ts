@@ -65,6 +65,17 @@ export const CONFIG = {
   hudHz: 10,
 
   // Ghosts (spec 2026-12-23-ghost)
+  /** Hit and rolling observation (sound): read-only, never changes the physics. */
+  feel: {
+    /** A contact normal with |y| above this is floor (up) or ceiling (down). */
+    verticalNormal: 0.7,
+    /** Approach speed (units/s) below which a new contact is no hit. */
+    minSpeed: 0.15,
+    /** The same ball and surface cannot hit again within this. */
+    cooldownMs: 50,
+    /** Contact distance at or below which a manifold point counts as touching. */
+    touchDist: 0.01,
+  },
   ui: {
     /** Menu demo: rest after a win before the next level. */
     demoPauseMs: 1500,

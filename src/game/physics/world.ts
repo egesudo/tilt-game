@@ -3,6 +3,7 @@ import { CONFIG } from '../config';
 import type { SurfaceMaterial } from '../level/schema';
 import { surfaceProps } from '../objects/surface';
 import type { FloorField } from '../objects/terrain';
+import type { ColliderTag, RawContact } from '../sim/hits';
 import type { Quat, Vec3 } from '../types';
 
 let ready: Promise<void> | null = null;
@@ -51,6 +52,10 @@ export class PhysicsWorld {
   private readonly world: RAPIER.World;
   private readonly balls = new Map<string, RAPIER.RigidBody>();
   private readonly kinematic = new Map<string, RAPIER.RigidBody>();
+  /** Sound label of every collider, by handle. Read-only observation: it never changes the physics. */
+  private readonly tags = new Map<number, ColliderTag>();
+  /** Ball id by collider handle. */
+  private readonly ballOf = new Map<number, string>();
 
   readonly hasTerrain: boolean;
 
@@ -67,15 +72,18 @@ export class PhysicsWorld {
     const lidY = h + CONFIG.lidGap;
     if (floor) {
       // Heightfield over the playing area, with a solid safety slab under its deepest point.
-      this.world.createCollider(
-        RAPIER.ColliderDesc.heightfield(floor.nz, floor.nx, floor.heights, { x: w, y: 1, z: d }, RAPIER.HeightFieldFlags.FIX_INTERNAL_EDGES)
-          .setRestitution(0.1),
+      this.tag(
+        this.world.createCollider(
+          RAPIER.ColliderDesc.heightfield(floor.nz, floor.nx, floor.heights, { x: w, y: 1, z: d }, RAPIER.HeightFieldFlags.FIX_INTERNAL_EDGES)
+            .setRestitution(0.1),
+        ),
+        'floor',
       );
       const slabTop = floor.min - 0.05;
-      this.addStaticBox({ x: 0, y: slabTop - t / 2, z: 0 }, { x: w / 2 + t, y: t / 2, z: d / 2 + t }, 0, 0.1);
+      this.addStaticBox({ x: 0, y: slabTop - t / 2, z: 0 }, { x: w / 2 + t, y: t / 2, z: d / 2 + t }, 0, 0.1, 'floor');
     } else {
       // Floor: top surface at y = 0.
-      this.addStaticBox({ x: 0, y: -t / 2, z: 0 }, { x: w / 2 + t, y: t / 2, z: d / 2 + t }, 0, 0.1);
+      this.addStaticBox({ x: 0, y: -t / 2, z: 0 }, { x: w / 2 + t, y: t / 2, z: d / 2 + t }, 0, 0.1, 'floor');
     }
     // Walls: inner faces exactly on the board edge, reaching below any pit.
     const foot = CONFIG.wallFootY;
@@ -86,19 +94,24 @@ export class PhysicsWorld {
     this.addStaticBox({ x: 0, y: wallY, z: d / 2 + t / 2 }, { x: w / 2 + t, y: wallHalfH, z: t / 2 }, 0);
     this.addStaticBox({ x: 0, y: wallY, z: -d / 2 - t / 2 }, { x: w / 2 + t, y: wallHalfH, z: t / 2 }, 0);
     // Invisible glass lid so balls never fly out at steep tilts.
-    this.addStaticBox({ x: 0, y: lidY + t / 2, z: 0 }, { x: w / 2 + t, y: t / 2, z: d / 2 + t }, 0, 0.1);
+    this.addStaticBox({ x: 0, y: lidY + t / 2, z: 0 }, { x: w / 2 + t, y: t / 2, z: d / 2 + t }, 0, 0.1, 'lid');
   }
 
-  addStaticBox(center: Vec3, halfExtents: Vec3, rotY: number, restitution: number = CONFIG.wallRestitution): void {
+  private tag(c: RAPIER.Collider, t: ColliderTag): RAPIER.Collider {
+    this.tags.set(c.handle, t);
+    return c;
+  }
+
+  addStaticBox(center: Vec3, halfExtents: Vec3, rotY: number, restitution: number = CONFIG.wallRestitution, tag: ColliderTag = 'wood'): void {
     const desc = RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z)
       .setTranslation(center.x, center.y, center.z)
       .setRotation(yRotation(rotY))
       .setRestitution(restitution);
-    this.world.createCollider(desc);
+    this.tag(this.world.createCollider(desc), tag);
   }
 
   /** Static obstacle with a surface material (walls, blocks, pillars, ramps…). */
-  addStatic(shape: StaticShape, material: SurfaceMaterial = 'default'): RAPIER.Collider {
+  addStatic(shape: StaticShape, material: SurfaceMaterial = 'default', tag?: ColliderTag): RAPIER.Collider {
     let desc: RAPIER.ColliderDesc | null;
     switch (shape.kind) {
       case 'box':
@@ -124,7 +137,7 @@ export class PhysicsWorld {
       .setRestitution(s.restitution)
       .setFrictionCombineRule(s.frictionRule)
       .setRestitutionCombineRule(s.restitutionRule);
-    return this.world.createCollider(desc);
+    return this.tag(this.world.createCollider(desc), tag ?? (shape.kind === 'hull' ? 'ramp' : materialTag(material)));
   }
 
   /** Box driven by the simulation clock (movers, spinners). */
@@ -133,7 +146,7 @@ export class PhysicsWorld {
       RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(center.x, center.y, center.z).setRotation(yRotation(rotY)),
     );
     const s = surfaceProps(material);
-    this.world.createCollider(
+    const c = this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z)
         .setFriction(s.friction)
         .setRestitution(s.restitution)
@@ -141,6 +154,7 @@ export class PhysicsWorld {
         .setRestitutionCombineRule(s.restitutionRule),
       body,
     );
+    this.tag(c, materialTag(material));
     this.kinematic.set(id, body);
   }
 
@@ -181,13 +195,15 @@ export class PhysicsWorld {
         .setLinearDamping(CONFIG.ballLinearDamping)
         .setAngularDamping(CONFIG.ballAngularDamping),
     );
-    this.world.createCollider(
+    const c = this.world.createCollider(
       RAPIER.ColliderDesc.ball(CONFIG.ballRadius)
         .setDensity(CONFIG.ballDensity)
         .setFriction(CONFIG.ballFriction)
         .setRestitution(CONFIG.ballRestitution),
       body,
     );
+    this.tag(c, 'ball');
+    this.ballOf.set(c.handle, id);
     this.balls.set(id, body);
   }
 
@@ -222,8 +238,36 @@ export class PhysicsWorld {
   removeBall(id: string): void {
     const body = this.balls.get(id);
     if (!body) return;
+    const h = body.collider(0).handle;
+    this.tags.delete(h);
+    this.ballOf.delete(h);
     this.world.removeRigidBody(body);
     this.balls.delete(id);
+  }
+
+  /** Colliders the ball touches after the last step, with the normal pointing into the ball. Reads only. */
+  ballContacts(id: string): RawContact[] {
+    const body = this.balls.get(id);
+    if (!body) return [];
+    const c = body.collider(0);
+    const out: RawContact[] = [];
+    this.world.contactPairsWith(c, (o) => {
+      this.world.contactPair(c, o, (m, flipped) => {
+        let touching = false;
+        for (let i = 0; i < m.numContacts(); i++) if (m.contactDist(i) <= CONFIG.feel.touchDist) touching = true;
+        if (!touching) return;
+        const n = m.normal();
+        // The manifold normal points from its first collider to its second.
+        const k = flipped ? 1 : -1;
+        out.push({
+          key: String(o.handle),
+          tag: this.tags.get(o.handle) ?? 'wood',
+          normal: { x: n.x * k, y: n.y * k, z: n.z * k },
+          otherBall: this.ballOf.get(o.handle),
+        });
+      });
+    });
+    return out;
   }
 
   getBall(id: string): BallState | undefined {
@@ -265,4 +309,8 @@ export class PhysicsWorld {
     this.kinematic.clear();
     this.world.free();
   }
+}
+
+function materialTag(m: SurfaceMaterial): ColliderTag {
+  return m === 'metal' ? 'metal' : m === 'rubber' ? 'rubber' : 'wood';
 }

@@ -9,6 +9,7 @@ import { bumperKick } from '../rules/bumper';
 import { evaluateHole } from '../rules/capture';
 import { CheckpointSet } from '../rules/checkpoints';
 import { evaluateGoal, holeAccepts } from '../rules/goals';
+import { HitTracker, rollFloorOf, type HitSurface, type RawContact, type RollFloor } from './hits';
 import { moverPose, spinnerAngleDeg } from './kinematics';
 import { moverHeight } from '../objects/mover';
 import { MoveCounter } from '../rules/moves';
@@ -16,10 +17,20 @@ import type { Quat, TiltInput, TiltVec, Vec3 } from '../types';
 
 export type SimStatus = 'ready' | 'playing' | 'won' | 'failed';
 
+/** Per-ball rolling data for sound. */
+export interface BallFeel {
+  id: string;
+  speed: number;
+  grounded: boolean;
+  floor: RollFloor;
+}
+
 export type SimEvent =
   | { type: 'ballCaptured'; ballId: string; holeId: string; kind: 'goal' | 'trap' }
   | { type: 'ballSkimmed'; ballId: string; holeId: string }
   | { type: 'bumperHit'; objectId: string; ballId: string }
+  /** Observation only (sound): a new contact with a wall, an obstacle, another ball or the floor. */
+  | { type: 'ballHit'; ballId: string; surface: HitSurface; speed: number; floor: RollFloor }
   | { type: 'ballRejected'; ballId: string; holeId: string }
   | { type: 'checkpointCollected'; objectId: string; remaining: number }
   | { type: 'goalsUnlocked' }
@@ -77,6 +88,9 @@ export class Simulation {
   private readonly ballZone = new Map<string, ZoneMaterial | 'none'>();
   /** Ball/bumper pair → object-clock time of the last kick. */
   private readonly lastKick = new Map<string, number>();
+  private readonly hits = new HitTracker();
+  /** Rolling floor under each grounded ball after the last step (absent = airborne). */
+  private readonly ground = new Map<string, RollFloor>();
   /** Object clock (ms): runs from load/restart regardless of the first move. */
   private clock = 0;
 
@@ -131,8 +145,14 @@ export class Simulation {
     this.world.setGravity(gravityFromTilt(this.tiltVec, this.g));
     this.driveKinematics((this.clock + dt * 1000) / 1000, false);
     this.applyFloor();
+    const velBefore = new Map<string, Vec3>();
+    for (const b of this.ballState.values()) {
+      const p = b.captured ? undefined : this.world.getBall(b.id);
+      if (p) velBefore.set(b.id, p.vel);
+    }
     this.world.step();
     this.clock += dt * 1000;
+    this.observeContacts(events, velBefore);
     this.applyBumpers(events);
 
     if (this.anyBallOutside()) {
@@ -166,6 +186,8 @@ export class Simulation {
           ball.capturedAtMs = this.time;
           ball.pos = { x: hole.pos[0], y: phys.pos.y, z: hole.pos[1] === 0 ? 0 : -hole.pos[1] };
           this.world.removeBall(ball.id);
+          this.hits.forget(ball.id);
+          this.ground.delete(ball.id);
           events.push({ type: 'ballCaptured', ballId: ball.id, holeId: hole.id, kind: hole.kind });
           break;
         }
@@ -326,6 +348,8 @@ export class Simulation {
 
   restart(): void {
     this.clock = 0;
+    this.hits.clear();
+    this.ground.clear();
     this.lastKick.clear();
     this.objState.clear();
     this.driveKinematics(0, true);
@@ -366,6 +390,45 @@ export class Simulation {
 
   balls(): SimBall[] {
     return [...this.ballState.values()];
+  }
+
+  /** Speed, ground contact and rolling floor of every free ball (for sound). Reads only. */
+  feel(): BallFeel[] {
+    const out: BallFeel[] = [];
+    for (const b of this.ballState.values()) {
+      const p = b.captured ? undefined : this.world.getBall(b.id);
+      if (!p) continue;
+      const floor = this.ground.get(b.id);
+      out.push({ id: b.id, speed: Math.hypot(p.vel.x, p.vel.y, p.vel.z), grounded: floor !== undefined, floor: floor ?? 'felt' });
+    }
+    return out;
+  }
+
+  /** Sound observation: hits from new contacts, and each ball's ground. Never changes the physics. */
+  private observeContacts(events: SimEvent[], velBefore: Map<string, Vec3>): void {
+    const v = CONFIG.feel.verticalNormal;
+    for (const ball of this.ballState.values()) {
+      const vb = velBefore.get(ball.id);
+      if (ball.captured || !vb) continue;
+      const zone = this.ballZone.get(ball.id) ?? 'none';
+      const contacts: RawContact[] = [];
+      let best: RawContact | null = null;
+      for (const c of this.world.ballContacts(ball.id)) {
+        if (c.normal.y > v && (!best || c.normal.y > best.normal.y)) best = c;
+        if (c.otherBall !== undefined) {
+          // Ball–ball: only the ball whose id sorts first reports the pair.
+          if (c.otherBall < ball.id) continue;
+          const vo = velBefore.get(c.otherBall) ?? { x: 0, y: 0, z: 0 };
+          contacts.push({ ...c, relVel: { x: vb.x - vo.x, y: vb.y - vo.y, z: vb.z - vo.z } });
+        } else contacts.push(c);
+      }
+      const floor = best ? rollFloorOf(best.tag, zone) : undefined;
+      if (floor) this.ground.set(ball.id, floor);
+      else this.ground.delete(ball.id);
+      for (const h of this.hits.update(ball.id, contacts, vb, this.clock)) {
+        events.push({ type: 'ballHit', ballId: ball.id, surface: h.surface, speed: h.speed, floor: floor ?? 'felt' });
+      }
+    }
   }
 
   /** Speed of the fastest free ball (for HUD/debug and tutorial hints). */
