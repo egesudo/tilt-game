@@ -1,9 +1,9 @@
 # TILT! — Plan 4b: Ses, titreşim ve oyun hissi — Tasarım
 
 **Tarih:** 2026-12-23
-**Durum:** onay bekliyor.
+**Durum:** kullanıcı onayladı ("Tasarımı onaylıyorum").
 **Ana spec:** `2026-12-22-tilt-design.md` §6.6 (hareket ve geri bildirim), §6.7 (ses), §6.5 (ayarlar listesi), §8 tablosundaki 4b satırı.
-**Dinleme sayfası:** "TILT! ses denemesi" (claude.ai'de, yalnız kullanıcıya açık). Kullanıcı bütün sesleri telefonda dinledi ve hepsini onayladı ("it is all good"). Sayfanın kaynağı `.superpowers/spikes/sound/index.html` (git dışı). **Bu sayfa sesin ölçüsüdür:** oyundaki her ses, sayfadaki numaralı sesle aynı tınıda olmalı.
+**Dinleme sayfası:** "TILT! ses denemesi" (claude.ai'de, yalnız kullanıcıya açık). Kullanıcı bütün sesleri telefonda dinledi ve hepsini onayladı ("it is all good"). Sayfanın kaynağı depoda: `docs/superpowers/specs/assets/2026-12-23-sound-reference.html`. Bütün sentez sayıları oradadır. **Bu sayfa sesin ölçüsüdür:** oyundaki her ses, sayfadaki numaralı sesle aynı tınıda olmalı.
 
 ## 1. Amaç ve neden
 

@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TILT! ses denemesi</title>
+<meta name="claude:search" content="Ses deneme sayfası: küçük bir oyuncak masayı parmakla eğip çelik topun yuvarlanma, çarpma, bumper ve delik seslerini dinlersin. Altta her ses numaralı düğmelerle tek tek çalınır; üç müzik sürümü ve titreşim desenleri de var. Pastel yeşil keçe masa, ahşap çerçeve, mercan vurgular.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;700&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F4F1EA,#191c1a);--ink:light-dark(#1F2328,#ECE8E0);--muted:light-dark(#5b6168,#a9aea8);--card:light-dark(#ffffff,#242925);--felt:light-dark(#CFE0D3,#2d3d33);--accent:#FF6B5B;--line:light-dark(#e4ded2,#333a35)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'DM Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:Nunito,system-ui,sans-serif;font-weight:900}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.05;margin:0}
+h1 span{color:var(--accent)}
+h2{font-size:22px;line-height:1.15;margin:0 0 4px}
+header,main{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding-top:24px;padding-bottom:12px}
+header p{margin:8px 0 0;max-width:62ch;color:var(--muted)}
+.top{display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);gap:24px;align-items:start;padding:12px 0 8px}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+.boardwrap{position:relative;width:100%;max-width:460px;margin:0 auto}
+canvas{display:block;width:100%;touch-action:none;border-radius:22px;cursor:grab;outline-offset:4px}
+.tap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--ink);color:var(--bg);font-weight:700;padding:12px 18px;border-radius:999px;pointer-events:none;white-space:nowrap}
+.tap[hidden]{display:none}
+.mix{background:var(--card);border-radius:20px;padding:18px 20px;display:grid;gap:14px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.06)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+label{font-weight:700}
+input[type=range]{width:min(240px,100%);accent-color:var(--accent);height:44px}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent)}
+.note{font-size:14px;color:var(--muted);margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{min-height:44px;padding:8px 16px;border-radius:999px;border:0;background:var(--felt);font-weight:700}
+.btn[aria-pressed=true]{background:var(--accent);color:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+section.group{padding:22px 0 4px;border-top:1px solid var(--line);margin-top:18px}
+section.group>p{margin:0 0 12px;color:var(--muted);max-width:70ch}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.tile{display:flex;gap:12px;align-items:center;text-align:left;min-height:64px;padding:10px 14px;border-radius:18px;border:2px solid transparent;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.05),0 6px 16px rgba(0,0,0,.05);transition:transform .12s}
+.tile:active{transform:scale(.96)}
+.tile[aria-pressed=true]{border-color:var(--accent)}
+.tile .num{font-size:22px;min-width:1.6em;color:var(--accent)}
+.tile small{display:block;color:var(--muted);font-size:13px}
+.speed{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+footer{max-width:1240px;margin:24px auto 40px;padding:0 16px;color:var(--muted);font-size:14px}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>TILT<span>!</span> ses denemesi</h1>
+  <p>Masayı parmağınla sürükleyerek eğ: top yuvarlanır, çarpar, deliğe düşer. Aşağıda her sesi tek tek dinleyebilirsin. Beğenmediğini numarasıyla söylemen yeter.</p>
+</header>
+<main>
+  <section class="top">
+    <div class="boardwrap">
+      <canvas id="board" tabindex="0" aria-label="Deneme masası: sürükleyerek ya da ok tuşlarıyla eğ"></canvas>
+      <div id="tap" class="tap">Sesi açmak için dokun</div>
+    </div>
+    <aside class="mix" aria-label="Ses ayarları">
+      <div class="row"><label for="sfx">Ses</label><input id="sfx" type="range" min="0" max="1" step="0.05" value="0.8"></div>
+      <div class="row"><label for="mus">Müzik</label><input id="mus" type="range" min="0" max="1" step="0.05" value="0.35"></div>
+      <div>
+        <label>Müzik sürümü</label>
+        <div class="btns" id="musicBtns" style="margin-top:8px"></div>
+      </div>
+      <div class="row"><label for="vib">Titreşim</label><input id="vib" type="checkbox" checked></div>
+      <p class="note" id="vibNote"></p>
+      <div class="row"><button class="btn" id="reset">Topu başa al</button><p class="note" id="onBoard"></p></div>
+    </aside>
+  </section>
+
+  <section class="group">
+    <h2>Yuvarlanma</h2>
+    <p>Topun zeminde yuvarlanma sesi. Masada top zemin değiştirdikçe kendiliğinden değişir; burada tek tek, istediğin hızda dinleyebilirsin.</p>
+    <div class="tiles" id="rollTiles"></div>
+    <div class="speed"><label for="rollSpeed">Hız</label><input id="rollSpeed" type="range" min="0" max="1" step="0.01" value="0.5"><span class="note">Bir zemine dokun, çalsın; yeniden dokun, dursun.</span></div>
+  </section>
+  <div id="groups"></div>
+  <section class="group">
+    <h2>Titreşim</h2>
+    <p>Yalnız titreşimi destekleyen telefonlarda (Android). iPhone'da web sayfaları titreşemez.</p>
+    <div class="tiles" id="vibTiles"></div>
+  </section>
+</main>
+<footer>Deneme sayfası, oyunun parçası değil. Bütün sesler kodla üretiliyor; ses dosyası yok.</footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const S = { sfx: 0.8, mus: 0.35, vib: true, music: null, bumper: 13, goal: 15, trap: 19 };
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- Audio core ---------- */
+let ctx = null, comp, sfxBus, musBus, noiseBuf;
+const mtof = m => 440 * 2 ** ((m - 69) / 12);
+const now = () => ctx.currentTime + 0.01;
+
+function impulse(sec, decay) {
+  const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
+  return b;
+}
+function ensureAudio() {
+  if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  ctx = new AC();
+  comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.ratio.value = 3; comp.attack.value = 0.003; comp.release.value = 0.25;
+  comp.connect(ctx.destination);
+  noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const small = ctx.createConvolver(); small.buffer = impulse(0.5, 3);
+  const big = ctx.createConvolver(); big.buffer = impulse(3.2, 2.2);
+  small.connect(comp); big.connect(comp);
+  sfxBus = ctx.createGain(); sfxBus.gain.value = S.sfx; sfxBus.connect(comp);
+  const ss = ctx.createGain(); ss.gain.value = 0.18; sfxBus.connect(ss).connect(small);
+  musBus = ctx.createGain(); musBus.gain.value = S.mus; musBus.connect(comp);
+  const ms = ctx.createGain(); ms.gain.value = 0.55; musBus.connect(ms).connect(big);
+  roll = makeRoll();
+  $('tap').hidden = true;
+  ctx.resume().catch(() => {});
+}
+function env(g, t, a, att, dec) {
+  g.gain.value = 0.0001;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(a, 0.0002), t + att);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + att + dec);
+}
+function osc(type, f, t, dur, out, a, att = 0.002) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  env(g, t, a, att, dur);
+  o.connect(g).connect(out); o.start(t); o.stop(t + att + dur + 0.05);
+  return o;
+}
+function modal(t, f0, ratios, decays, gains, a, out) { ratios.forEach((r, i) => osc('sine', f0 * r, t, decays[i], out, a * gains[i], 0.001)); }
+function filt(type, f, q, out) { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if (out) b.connect(out); return b; }
+function burst(t, dur, type, f, q, a, out) {
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+  const g = ctx.createGain(); env(g, t, a, 0.0008, dur);
+  s.connect(filt(type, f, q)).connect(g).connect(out);
+  s.start(t, Math.random() * 1.5, dur + 0.05);
+}
+function thump(t, f1, f2, a, d) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + d * 0.7);
+  env(g, t, a, 0.002, d); o.connect(g).connect(sfxBus); o.start(t); o.stop(t + d + 0.05);
+}
+
+/* Impacts: a few decaying partials of the struck material, a contact click, and the steel ball's own ping. */
+const MAT = {
+  wood:   { f: 380,  r: [1, 2.32, 3.9, 5.6],  d: [.11, .06, .035, .02], g: [1, .45, .28, .14], click: 3200, amp: .9,  ping: 1 },
+  metal:  { f: 760,  r: [1, 2.76, 5.4, 8.93], d: [.55, .35, .22, .12],  g: [1, .6, .4, .2],    click: 5200, amp: .45, ping: 1 },
+  rubber: { f: 120,  r: [1, 1.9],             d: [.08, .045],           g: [1, .4],            click: 0,    amp: 1,   ping: 0 },
+  small:  { f: 720,  r: [1, 2.4, 4.1],        d: [.05, .03, .018],      g: [1, .4, .2],        click: 3800, amp: .7,  ping: .6 },
+  ball:   { f: 3100, r: [1, 2.7, 4.3],        d: [.04, .02, .012],      g: [1, .5, .3],        click: 6000, amp: .35, ping: 0 },
+};
+function knock(s, m = 'wood', t = now(), fo) {
+  const M = MAT[m], f = (fo || M.f) * (1 + (Math.random() - 0.5) * 0.08);
+  const out = filt('lowpass', 1200 + 5200 * s, 0.7, sfxBus);
+  const a = M.amp * Math.pow(s, 1.3);
+  modal(t, f, M.r, M.d.map(d => d * (0.8 + 0.4 * s)), M.g, a * 0.5, out);
+  if (M.click) burst(t, 0.004, 'bandpass', M.click, 0.8, a * 0.35, out);
+  if (M.ping) osc('sine', 5800 + Math.random() * 600, t, 0.025, out, a * 0.05 * M.ping, 0.0005);
+  if (m === 'rubber') thump(t, 150 * (0.8 + 0.4 * s), 70, a * 0.5, 0.12);
+}
+/* Music-box tine: a sine with a slightly detuned twin, its first bending-mode overtone and a pluck click. */
+function tine(m, t, a = 0.2, out = sfxBus) {
+  const f = mtof(m), d = Math.min(2.4, 1.5 * Math.pow(1000 / f, 0.35));
+  osc('sine', f, t, d, out, a, 0.003);
+  osc('sine', f * 1.004, t, d * 0.8, out, a * 0.35, 0.003);
+  osc('sine', f * 6.27, t, 0.12, out, a * 0.12, 0.001);
+  burst(t, 0.0025, 'bandpass', 4500, 1, a * 0.25, out);
+}
+function rumble(t, d, a) {
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+  const f = filt('lowpass', 260, 0.7); f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(80, t + d);
+  const g = ctx.createGain(); env(g, t, a, 0.03, d);
+  s.connect(f).connect(g).connect(sfxBus); s.start(t, Math.random(), d + 0.1);
+}
+function bumperA(t = now()) {
+  thump(t, 160, 65, 0.55, 0.16); knock(0.5, 'rubber', t);
+  for (const [mul, amp, dec] of [[1, 0.2, 0.5], [2.7, 0.05, 0.2]]) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
+    o.frequency.setValueAtTime(250 * mul, t); o.frequency.exponentialRampToValueAtTime(190 * mul, t + 0.45);
+    l.frequency.value = 11; lg.gain.value = 16 * mul; l.connect(lg).connect(o.frequency);
+    env(g, t + 0.005, amp, 0.006, dec); o.connect(g).connect(sfxBus);
+    o.start(t); l.start(t); o.stop(t + 0.6); l.stop(t + 0.6);
+  }
+}
+function bumperB(t = now()) { thump(t, 170, 80, 0.6, 0.12); knock(0.7, 'rubber', t); burst(t, 0.006, 'bandpass', 2200, 1.2, 0.3, sfxBus); }
+function goalA(t = now()) {
+  knock(0.28, 'small', t, 560);
+  modal(t + 0.035, 230, [1, 1.58, 2.4], [0.24, 0.15, 0.08], [1, 0.5, 0.25], 0.28, filt('lowpass', 1800, 0.7, sfxBus));
+  [0.09, 0.15, 0.195, 0.225].forEach((dt, i) => knock([0.22, 0.16, 0.11, 0.07][i], 'small', t + 0.035 + dt, 820));
+}
+function goalB(t = now()) { goalA(t); tine(96, t + 0.14, 0.18); }
+function skim(t = now()) { knock(0.3, 'small', t, 600); knock(0.16, 'small', t + 0.05, 640); }
+function reject(t = now()) { thump(t, 170, 120, 0.32, 0.18); knock(0.25, 'wood', t); knock(0.14, 'wood', t + 0.11); }
+function trapA(t = now(), q = 1) {
+  knock(0.3 * q, 'wood', t, 430);
+  modal(t + 0.04, 110, [1, 1.5, 2.3], [0.45, 0.3, 0.15], [1, 0.5, 0.25], 0.35 * q, filt('lowpass', 900, 0.7, sfxBus));
+  rumble(t + 0.08, 0.6, 0.22 * q);
+}
+function trapB(t = now()) { trapA(t, 0.7); tine(79, t + 0.22, 0.14); tine(76, t + 0.42, 0.14); }
+function win(stars, t = now()) {
+  const seq = stars === 1 ? [84, 88, 91] : [84, 88, 91, 96], step = 0.11;
+  seq.forEach((m, i) => tine(m, t + i * step, 0.2));
+  if (stars === 3) [91, 96, 100].forEach(m => tine(m, t + seq.length * step + 0.12, 0.15));
+}
+function record(t = now()) {
+  [96, 98, 100, 103, 108].forEach((m, i) => tine(m, t + i * 0.055, 0.15));
+  [103, 108].forEach(m => tine(m, t + 0.4, 0.14));
+}
+const SND = {
+  1: () => knock(0.25), 2: () => knock(0.55), 3: () => knock(1),
+  4: () => knock(0.55, 'metal'), 5: () => knock(1, 'metal'), 6: () => knock(0.6, 'rubber'), 7: () => knock(0.6, 'ball'),
+  13: () => bumperA(), 14: () => bumperB(), 15: () => goalA(), 16: () => goalB(), 17: () => skim(), 18: () => reject(),
+  19: () => trapA(), 20: () => trapB(),
+  21: () => tine(91, now(), 0.22), 22: () => { const t = now(); tine(91, t, 0.2); tine(96, t + 0.1, 0.2); },
+  23: () => win(1), 24: () => win(2), 25: () => win(3), 26: () => record(),
+};
+
+/* Rolling: one looping noise feeding one filter chain per floor; the active floor's chain fades up with speed. */
+let roll = null;
+function makeRoll() {
+  const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  const wob = ctx.createGain(); wob.connect(sfxBus);
+  const chain = (...nodes) => { const g = ctx.createGain(); g.gain.value = 0; let p = src; for (const n of nodes) { p.connect(n); p = n; } p.connect(g).connect(wob); return { g, n: nodes }; };
+  const pk = filt('peaking', 180, 1.2); pk.gain.value = 6;
+  const ch = {
+    felt: chain(filt('lowpass', 300, 0.7), pk),
+    wood: chain(filt('bandpass', 800, 0.8)),
+    ice: chain(filt('highpass', 1500, 0.7), filt('bandpass', 3000, 2.5)),
+    sand: chain(filt('lowpass', 400, 0.7)),
+    rubber: chain(filt('lowpass', 200, 0.7)),
+  };
+  const wh = ctx.createOscillator(), whg = ctx.createGain(); whg.gain.value = 0; wh.connect(whg).connect(wob); wh.start();
+  src.start();
+  const level = { felt: v => 0.55 * v ** 1.3, wood: v => 0.45 * v ** 1.2, ice: v => 0.22 * v, sand: v => 0.4 * v, rubber: v => 0.35 * v ** 1.4 };
+  let acc = 0;
+  return {
+    set(floor, v, dt) {
+      const t = ctx.currentTime, k = 0.04;
+      for (const f in ch) ch[f].g.gain.setTargetAtTime(f === floor ? level[f](v) : 0, t, k);
+      ch.felt.n[0].frequency.setTargetAtTime(200 + 900 * v, t, k);
+      ch.wood.n[0].frequency.setTargetAtTime(500 + 1700 * v, t, k);
+      ch.ice.n[1].frequency.setTargetAtTime(2600 + 3400 * v, t, k);
+      ch.sand.n[0].frequency.setTargetAtTime(300 + 300 * v, t, k);
+      ch.rubber.n[0].frequency.setTargetAtTime(140 + 220 * v, t, k);
+      whg.gain.setTargetAtTime(floor === 'ice' ? 0.012 * v : 0, t, k);
+      wh.frequency.setTargetAtTime(2200 + 1800 * v, t, k);
+      wob.gain.setTargetAtTime(0.8 + 0.4 * Math.random(), t, 0.02);
+      const rate = floor === 'sand' ? 25 + 140 * v : floor === 'wood' ? 6 + 30 * v : 0;
+      if (v < 0.03 || !rate) { acc = 0; return; }
+      acc += rate * dt;
+      while (acc > 1) {
+        acc--;
+        const tt = t + Math.random() * 0.03;
+        if (floor === 'sand') burst(tt, 0.003, 'bandpass', 1300 + Math.random() * 700, 1.5, 0.06 * v + 0.02 * Math.random(), sfxBus);
+        else burst(tt, 0.002, 'bandpass', 2500, 2, 0.025 * v, sfxBus);
+      }
+    },
+  };
+}
+
+/* ---------- Music ---------- */
+let music = null;
+function padVoice(m, t, dur, out, a) {
+  const g = ctx.createGain();
+  g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 2.5);
+  g.gain.setValueAtTime(a, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + 3.5);
+  const lp = filt('lowpass', 900, 0.4);
+  const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 0.07 + Math.random() * 0.05; lg.gain.value = 250; l.connect(lg).connect(lp.frequency);
+  for (const [type, det, amp] of [['triangle', 0, 1], ['sawtooth', 7, 0.35]]) {
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = type; o.frequency.value = mtof(m); o.detune.value = det + (Math.random() - 0.5) * 4; og.gain.value = amp;
+    o.connect(og).connect(lp); o.start(t); o.stop(t + dur + 3.6);
+  }
+  l.start(t); l.stop(t + dur + 3.6);
+  lp.connect(g).connect(out);
+}
+function sineTone(m, t, inT, hold, outT, a, out) {
+  const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = mtof(m);
+  g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + inT); g.gain.setValueAtTime(a, t + inT + hold); g.gain.linearRampToValueAtTime(0, t + inT + hold + outT);
+  o.connect(g).connect(out); o.start(t); o.stop(t + inT + hold + outT + 0.1);
+}
+const MUSIC = {
+  M1: { name: 'Sıcak pad', make(bus) {
+    const CH = [[53, 57, 60, 64, 67], [48, 55, 59, 64, 67], [50, 57, 60, 64, 65], [46, 53, 57, 62, 65]];
+    let i = 0, T = ctx.currentTime + 0.1;
+    return { tick() { while (T < ctx.currentTime + 1.5) { CH[i++ % 4].forEach((m, j) => padVoice(m, T, 8, bus, j === 0 ? 0.05 : 0.03)); T += 8; } }, stop() {} };
+  } },
+  M2: { name: 'Müzik kutusu', make(bus) {
+    const SC = [72, 74, 76, 79, 81, 84, 86, 88];
+    let k = 3, T = ctx.currentTime + 0.3;
+    const drone = [48, 55].map(m => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = mtof(m); g.gain.value = 0; g.gain.linearRampToValueAtTime(0.025, ctx.currentTime + 3); o.connect(g).connect(bus); o.start(); return o; });
+    return {
+      tick() {
+        while (T < ctx.currentTime + 1.5) {
+          k = Math.max(0, Math.min(SC.length - 1, k + Math.round((Math.random() - 0.5) * 4)));
+          if (Math.random() > 0.12) tine(SC[k], T, 0.08, bus);
+          if (Math.random() < 0.15) tine(SC[Math.min(SC.length - 1, k + 2)], T + 0.02, 0.06, bus);
+          T += 0.7 + Math.random() * 1.7;
+        }
+      },
+      stop(t) { drone.forEach(o => o.stop(t + 3)); },
+    };
+  } },
+  M3: { name: 'Hava ve oda', make(bus) {
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const bp = filt('bandpass', 600, 1.2), wg = ctx.createGain(); wg.gain.value = 0;
+    src.connect(bp).connect(wg).connect(bus); src.start();
+    const PAIRS = [[60, 67], [57, 64], [62, 69], [55, 62]];
+    let swell = 0, T = ctx.currentTime + 0.5, tT = ctx.currentTime + 4, i = 0;
+    return {
+      tick() {
+        const t = ctx.currentTime;
+        if (t > swell) { bp.frequency.linearRampToValueAtTime(300 + 800 * Math.random(), t + 5); wg.gain.linearRampToValueAtTime(0.03 + 0.06 * Math.random(), t + 5); swell = t + 5; }
+        while (T < t + 1.5) { PAIRS[i++ % 4].forEach(m => sineTone(m, T, 4, 4, 4, 0.02, bus)); T += 10; }
+        while (tT < t + 1.5) { tine([84, 86, 88, 91, 93, 96][Math.floor(Math.random() * 6)], tT, 0.05, bus); tT += 7 + Math.random() * 6; }
+      },
+      stop(t) { src.stop(t + 3); },
+    };
+  } },
+};
+function stopMusic() {
+  if (!music) return;
+  const m = music; music = null;
+  clearInterval(m.timer);
+  const t = ctx.currentTime;
+  m.bus.gain.cancelScheduledValues(t); m.bus.gain.setValueAtTime(m.bus.gain.value, t); m.bus.gain.linearRampToValueAtTime(0, t + 2);
+  m.engine.stop(t);
+  setTimeout(() => m.bus.disconnect(), 6000);
+}
+function startMusic(id) {
+  stopMusic();
+  if (!ctx) return;
+  const bus = ctx.createGain(); bus.gain.value = 0; bus.gain.linearRampToValueAtTime(1, ctx.currentTime + 2); bus.connect(musBus);
+  const engine = MUSIC[id].make(bus); engine.tick();
+  music = { id, bus, engine, timer: setInterval(() => engine.tick(), 250) };
+}
+
+/* ---------- Vibration ---------- */
+let vibOk = null;
+function buzz(p) {
+  if (!S.vib) return;
+  let r = false;
+  try { r = !!navigator.vibrate?.(p); } catch { r = false; }
+  if (vibOk !== r) { vibOk = r; vibNote(); }
+}
+function vibNote() {
+  $('vibNote').textContent = !('vibrate' in navigator)
+    ? "Bu tarayıcı titreşim desteklemiyor (iPhone'da beklenen bu)."
+    : vibOk === false ? 'Bu sayfa titreşimi kullanamadı; oyunun kendisinde çalışabilir.' : 'Titreşimli telefonlarda çalışır.';
+}
+
+/* ---------- Board ---------- */
+const W = 10, H = 12.5, R = 0.3, PAD = 0.6;
+const ZONES = [
+  { f: 'wood', x: 0, y: 0, w: 4, h: 2.6, label: 'Ahşap', c: '#E3C79C' },
+  { f: 'ice', x: 0, y: 3.2, w: 10, h: 1.4, label: 'Buz', c: '#DCEEF5' },
+  { f: 'sand', x: 6, y: 7, w: 4, h: 3, label: 'Kum', c: '#EAD9A6' },
+  { f: 'rubber', x: 0, y: 8, w: 3.5, h: 3, label: 'Kauçuk', c: '#AEB6BE' },
+];
+const WALLS = [
+  { x: -1, y: -1, w: W + 2, h: 1, m: 'wood', frame: 1 }, { x: -1, y: H, w: W + 2, h: 1, m: 'wood', frame: 1 },
+  { x: -1, y: 0, w: 1, h: H, m: 'wood', frame: 1 }, { x: W, y: 0, w: 1, h: H, m: 'wood', frame: 1 },
+  { x: 2, y: 5.7, w: 4.5, h: 0.4, m: 'metal', label: 'Metal' },
+  { x: 7.3, y: 5.1, w: 1.1, h: 1.1, m: 'rubber', label: 'Kauçuk' },
+  { x: 5.6, y: 0, w: 0.35, h: 2.3, m: 'wood' },
+];
+const BUMP = { x: 4.6, y: 8.9, r: 0.55, flash: 0, cd: 0 };
+const GOAL = { x: 8.3, y: 1.3, r: 0.48, kind: 'goal' }, TRAP = { x: 8.5, y: 11.4, r: 0.45, kind: 'trap' };
+const START = { x: 1.6, y: 11.8 };
+const DAMP = { felt: 0.6, wood: 0.45, ice: 0.05, sand: 2.4, rubber: 1.3 };
+const RESTITUTION = { wood: 0.45, metal: 0.6, rubber: 0.85 };
+const speckles = ZONES.map(z => Array.from({ length: Math.round(z.w * z.h * (z.f === 'sand' ? 14 : 4)) }, () => ({ x: z.x + Math.random() * z.w, y: z.y + Math.random() * z.h, r: 0.02 + Math.random() * 0.04 })));
+let ball, tilt = { x: 0, y: 0 }, target = { x: 0, y: 0 }, shake = 0, parts = [], skimCd = 0, wallCd = 0, resetAt = 0;
+function reset() { ball = { x: START.x, y: START.y, vx: 0, vy: 0, state: 'play', s: 1, hole: null }; }
+reset();
+const floorAt = (x, y) => { let f = 'felt'; for (const z of ZONES) if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) f = z.f; return f; };
+
+function capture(h) {
+  ball.state = 'in'; ball.hole = h;
+  if (!ctx) return;
+  const t = now();
+  if (h.kind === 'goal') {
+    SND[S.goal](); buzz(20);
+    if (!RM) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; parts.push({ x: h.x, y: h.y, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, life: 0.6, c: i % 2 ? '#FF6B5B' : '#ffffff' }); }
+    win(3, t + 0.45); setTimeout(() => buzz([30, 60, 30, 60, 90]), 450);
+    resetAt = performance.now() + 2400;
+  } else {
+    SND[S.trap](); buzz([60, 40, 60]);
+    resetAt = performance.now() + 700;
+  }
+}
+function step(dt) {
+  tilt.x += (target.x - tilt.x) * Math.min(1, dt * 8);
+  tilt.y += (target.y - tilt.y) * Math.min(1, dt * 8);
+  BUMP.flash = Math.max(0, BUMP.flash - dt * 4); BUMP.cd -= dt; skimCd -= dt; wallCd -= dt;
+  if (ball.state === 'in') {
+    const h = ball.hole; ball.x += (h.x - ball.x) * Math.min(1, dt * 14); ball.y += (h.y - ball.y) * Math.min(1, dt * 14);
+    ball.s = Math.max(0.35, ball.s - dt * 3);
+    return;
+  }
+  const G = 24;
+  ball.vx += G * tilt.x * dt; ball.vy += G * tilt.y * dt;
+  for (const h of [GOAL, TRAP]) {
+    const dx = h.x - ball.x, dy = h.y - ball.y, d = Math.hypot(dx, dy);
+    if (d < h.r + 0.15 && d > 0.001) { ball.vx += dx / d * 6 * dt; ball.vy += dy / d * 6 * dt; }
+  }
+  const k = Math.exp(-DAMP[floorAt(ball.x, ball.y)] * dt); ball.vx *= k; ball.vy *= k;
+  const sp = Math.hypot(ball.vx, ball.vy); if (sp > 16) { ball.vx *= 16 / sp; ball.vy *= 16 / sp; }
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+  for (const w of WALLS) {
+    const cx = Math.max(w.x, Math.min(ball.x, w.x + w.w)), cy = Math.max(w.y, Math.min(ball.y, w.y + w.h));
+    let dx = ball.x - cx, dy = ball.y - cy, d = Math.hypot(dx, dy);
+    if (d >= R) continue;
+    if (d < 1e-6) { dx = 0; dy = -1; d = 1; }
+    const nx = dx / d, ny = dy / d;
+    ball.x = cx + nx * R; ball.y = cy + ny * R;
+    const vn = ball.vx * nx + ball.vy * ny;
+    if (vn < 0) {
+      const e = RESTITUTION[w.m];
+      ball.vx -= (1 + e) * vn * nx; ball.vy -= (1 + e) * vn * ny;
+      const impact = -vn;
+      if (impact > 0.6 && wallCd <= 0 && ctx) {
+        const s = Math.min(1, impact / 11);
+        knock(s, w.m); wallCd = 0.05;
+        if (s > 0.55 && !RM) shake = Math.max(shake, s);
+      }
+    }
+  }
+  const bx = ball.x - BUMP.x, by = ball.y - BUMP.y, bd = Math.hypot(bx, by);
+  if (bd < R + BUMP.r) {
+    const nx = bx / bd, ny = by / bd; ball.x = BUMP.x + nx * (R + BUMP.r); ball.y = BUMP.y + ny * (R + BUMP.r);
+    const vn = ball.vx * nx + ball.vy * ny; if (vn < 0) { ball.vx -= 2 * vn * nx; ball.vy -= 2 * vn * ny; }
+    ball.vx += nx * 7; ball.vy += ny * 7; BUMP.flash = 1;
+    if (BUMP.cd <= 0 && ctx) { SND[S.bumper](); buzz(10); BUMP.cd = 0.12; }
+  }
+  for (const h of [GOAL, TRAP]) {
+    const d = Math.hypot(ball.x - h.x, ball.y - h.y);
+    if (d < h.r - 0.12) {
+      if (Math.hypot(ball.vx, ball.vy) < 8.5) { capture(h); return; }
+      if (skimCd <= 0 && ctx) { skim(); skimCd = 0.3; }
+    }
+  }
+}
+
+const cv = $('board'), g2 = cv.getContext('2d');
+let cssW = 400, dpr = 1;
+function rrect(x, y, w, h, r) { g2.beginPath(); if (g2.roundRect) g2.roundRect(x, y, w, h, r); else g2.rect(x, y, w, h); }
+function draw() {
+  const sc = cssW / (W + PAD * 2);
+  const sx = shake ? (Math.random() - 0.5) * 6 * shake : 0, sy = shake ? (Math.random() - 0.5) * 6 * shake : 0;
+  g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, cv.width, cv.height);
+  g2.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (sc * PAD + sx), dpr * (sc * PAD + sy));
+  rrect(-PAD, -PAD, W + PAD * 2, H + PAD * 2, 0.55); g2.fillStyle = '#E6CFA6'; g2.fill();
+  g2.fillStyle = '#D2B47F'; g2.fillRect(-PAD, H + PAD - 0.12, W + PAD * 2, 0.12);
+  g2.fillStyle = '#C3DBC8'; g2.fillRect(0, 0, W, H);
+  ZONES.forEach((z, i) => {
+    g2.fillStyle = z.c; g2.fillRect(z.x, z.y, z.w, z.h);
+    g2.fillStyle = z.f === 'ice' ? 'rgba(255,255,255,.7)' : 'rgba(0,0,0,.08)';
+    if (z.f === 'wood') { g2.fillStyle = 'rgba(120,80,30,.12)'; for (let y = z.y + 0.25; y < z.y + z.h; y += 0.42) g2.fillRect(z.x, y, z.w, 0.03); }
+    else if (z.f === 'ice') { g2.save(); g2.beginPath(); g2.rect(z.x, z.y, z.w, z.h); g2.clip(); g2.strokeStyle = 'rgba(255,255,255,.8)'; g2.lineWidth = 0.05; for (let x = z.x - 2; x < z.x + z.w; x += 1.3) { g2.beginPath(); g2.moveTo(x, z.y + z.h); g2.lineTo(x + 1.2, z.y); g2.stroke(); } g2.restore(); }
+    else speckles[i].forEach(p => { g2.beginPath(); g2.arc(p.x, p.y, p.r, 0, 7); g2.fill(); });
+  });
+  g2.font = '600 0.36px "DM Sans", sans-serif'; g2.fillStyle = 'rgba(31,35,40,.55)'; g2.textBaseline = 'top';
+  ZONES.forEach(z => g2.fillText(z.label, z.x + 0.15, z.y + 0.12));
+  g2.fillText('Keçe', 6.6, 10.6);
+  for (const w of WALLS) {
+    if (w.frame) continue;
+    if (w.m === 'metal') { const gr = g2.createLinearGradient(0, w.y, 0, w.y + w.h); gr.addColorStop(0, '#D6DCE1'); gr.addColorStop(1, '#949EA7'); g2.fillStyle = gr; }
+    else g2.fillStyle = w.m === 'rubber' ? '#E9897C' : '#D9BB8C';
+    rrect(w.x, w.y, w.w, w.h, 0.08); g2.fill();
+    if (w.label) { g2.fillStyle = 'rgba(31,35,40,.6)'; g2.fillText(w.label, w.x, w.y + w.h + 0.08); }
+  }
+  g2.beginPath(); g2.arc(BUMP.x, BUMP.y, BUMP.r + BUMP.flash * 0.12, 0, 7); g2.fillStyle = BUMP.flash ? `rgba(255,${107 + 120 * BUMP.flash},${91 + 120 * BUMP.flash},1)` : '#FF6B5B'; g2.fill();
+  g2.beginPath(); g2.arc(BUMP.x, BUMP.y, BUMP.r * 0.45, 0, 7); g2.fillStyle = '#fff'; g2.fill();
+  g2.fillStyle = 'rgba(31,35,40,.6)'; g2.fillText('Bumper', BUMP.x - 0.6, BUMP.y + BUMP.r + 0.1);
+  for (const h of [GOAL, TRAP]) {
+    g2.beginPath(); g2.arc(h.x, h.y, h.r, 0, 7); g2.fillStyle = '#23272B'; g2.fill();
+    if (h.kind === 'goal') { g2.fillStyle = 'rgba(255,107,91,.45)'; g2.fill(); g2.beginPath(); g2.arc(h.x, h.y, 0.1, 0, 7); g2.fillStyle = '#fff'; g2.fill(); }
+    else { g2.setLineDash([0.12, 0.1]); g2.strokeStyle = 'rgba(31,35,40,.5)'; g2.lineWidth = 0.05; g2.beginPath(); g2.arc(h.x, h.y, h.r + 0.1, 0, 7); g2.stroke(); g2.setLineDash([]); }
+    g2.fillStyle = 'rgba(31,35,40,.6)'; g2.fillText(h.kind === 'goal' ? 'Hedef' : 'Tuzak', h.x - 0.55, h.y + h.r + 0.12);
+  }
+  const r = R * ball.s;
+  g2.beginPath(); g2.ellipse(ball.x + 0.08 - tilt.x * 0.1, ball.y + 0.12 - tilt.y * 0.1, r * 1.05, r * 0.9, 0, 0, 7); g2.fillStyle = 'rgba(0,0,0,.18)'; g2.fill();
+  const gr = g2.createRadialGradient(ball.x - r * 0.35, ball.y - r * 0.4, r * 0.1, ball.x, ball.y, r);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#d5dadf'); gr.addColorStop(1, '#6d757d');
+  g2.beginPath(); g2.arc(ball.x, ball.y, r, 0, 7); g2.fillStyle = gr; g2.fill();
+  parts.forEach(p => { g2.globalAlpha = Math.max(0, p.life / 0.6); g2.beginPath(); g2.arc(p.x, p.y, 0.08, 0, 7); g2.fillStyle = p.c; g2.fill(); });
+  g2.globalAlpha = 1;
+}
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1); cssW = cv.clientWidth || 400;
+  const cssH = cssW * (H + PAD * 2) / (W + PAD * 2);
+  cv.style.height = cssH + 'px'; cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+}
+const ro = new ResizeObserver(resize); ro.observe(cv);
+
+let manual = null, last = performance.now();
+function frame(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  for (let i = 0; i < 4; i++) step(dt / 4);
+  shake = Math.max(0, shake - dt * 7);
+  parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }); parts = parts.filter(p => p.life > 0);
+  if (resetAt && t > resetAt) { resetAt = 0; reset(); }
+  if (roll && ctx.state === 'running') {
+    if (manual) roll.set(manual, +$('rollSpeed').value, dt);
+    else if (ball.state === 'play') roll.set(floorAt(ball.x, ball.y), Math.min(1, Math.hypot(ball.vx, ball.vy) / 11), dt);
+    else roll.set('felt', 0, dt);
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- Input ---------- */
+let origin = null;
+cv.addEventListener('pointerdown', e => { ensureAudio(); cv.setPointerCapture(e.pointerId); origin = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener('pointermove', e => {
+  if (!origin) return;
+  const span = cv.clientWidth * 0.22;
+  let x = (e.clientX - origin.x) / span, y = (e.clientY - origin.y) / span; const l = Math.hypot(x, y);
+  if (l > 1) { x /= l; y /= l; }
+  target = { x, y };
+});
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { origin = null; target = { x: 0, y: 0 }; });
+const keys = new Set();
+const keyTilt = () => { target = { x: (keys.has('ArrowRight') - keys.has('ArrowLeft')) * 0.8, y: (keys.has('ArrowDown') - keys.has('ArrowUp')) * 0.8 }; };
+cv.addEventListener('keydown', e => { if (!e.key.startsWith('Arrow')) return; e.preventDefault(); ensureAudio(); keys.add(e.key); keyTilt(); });
+cv.addEventListener('keyup', e => { keys.delete(e.key); keyTilt(); });
+addEventListener('pointerdown', ensureAudio, { capture: true });
+document.addEventListener('visibilitychange', () => { if (ctx) (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); });
+
+/* ---------- Controls ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const FAM = { 13: 'bumper', 14: 'bumper', 15: 'goal', 16: 'goal', 19: 'trap', 20: 'trap' };
+const GROUPS = [
+  { h: 'Kenar çarpmaları', p: 'Top bir duvara ya da engele çarptığında. Çarpma güçlendikçe ses sertleşir; masada her duvar kendi malzemesiyle çalar.',
+    items: [[1, 'Ahşap', 'hafif'], [2, 'Ahşap', 'orta'], [3, 'Ahşap', 'sert'], [4, 'Metal', 'orta'], [5, 'Metal', 'sert'], [6, 'Kauçuk', 'orta'], [7, 'Top topa', 'iki çelik top']] },
+  { h: 'Bumper', p: 'Topu iten yuvarlak lastik. Dokunduğun sürüm masada kullanılır.',
+    items: [[13, 'Lastik + yay', '“boing”'], [14, 'Yalnız lastik', 'kısa ve tok']] },
+  { h: 'Delikler', p: 'Hedef deliği, kenardan sekme, yanlış renk ve tuzak. Hedef ve tuzakta dokunduğun sürüm masada kullanılır.',
+    items: [[15, 'Hedef', 'tahta'], [16, 'Hedef', 'tahta + küçük çan'], [17, 'Kenardan sekme', 'hızlı geçiş'], [18, 'Yanlış renk', 'delik almaz'], [19, 'Tuzak', 'tok düşüş'], [20, 'Tuzak', 'yumuşak, iki nota']] },
+  { h: 'Müzik kutusu', p: 'Küçük ödül sesleri. Kazanma melodisi yıldız sayısıyla uzar.',
+    items: [[21, 'Kontrol noktası', 'tek nota'], [22, 'Hedefler açıldı', 'iki nota'], [23, 'Kazanma', '1 yıldız'], [24, 'Kazanma', '2 yıldız'], [25, 'Kazanma', '3 yıldız'], [26, 'Yeni rekor', 'kısa koşu']] },
+];
+const tile = (n, a, b, pressed) => `<button class="tile" data-n="${n}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}><span class="num">${esc(n)}</span><span>${esc(a)}<small>${esc(b)}</small></span></button>`;
+function renderGroups() {
+  $('groups').innerHTML = GROUPS.map(g => `<section class="group"><h2>${esc(g.h)}</h2><p>${esc(g.p)}</p><div class="tiles">${g.items.map(([n, a, b]) => tile(n, a, b, FAM[n] ? S[FAM[n]] === n : undefined)).join('')}</div></section>`).join('');
+  $('onBoard').textContent = `Masada: bumper ${S.bumper} · hedef ${S.goal} · tuzak ${S.trap}`;
+}
+$('groups').addEventListener('click', e => {
+  const b = e.target.closest('.tile'); if (!b) return;
+  ensureAudio(); if (!ctx) return;
+  const n = +b.dataset.n; SND[n]();
+  if (FAM[n]) { S[FAM[n]] = n; renderGroups(); save(); }
+});
+const FLOORS = [[8, 'felt', 'Keçe', 'ana zemin'], [9, 'wood', 'Ahşap', 'parlak, tıkırtılı'], [10, 'ice', 'Buz', 'ince'], [11, 'sand', 'Kum', 'boğuk, hışırtılı'], [12, 'rubber', 'Kauçuk', 'en sessiz']];
+function renderRoll() { $('rollTiles').innerHTML = FLOORS.map(([n, f, a, b]) => tile(n, a, b, manual === f).replace('class="tile"', `class="tile" data-f="${f}"`)).join(''); }
+$('rollTiles').addEventListener('click', e => {
+  const b = e.target.closest('.tile'); if (!b) return;
+  ensureAudio(); manual = manual === b.dataset.f ? null : b.dataset.f; renderRoll();
+});
+function renderMusic() { $('musicBtns').innerHTML = Object.entries(MUSIC).map(([id, m]) => `<button class="btn" data-m="${id}" aria-pressed="${S.music === id}">${id} · ${esc(m.name)}</button>`).join(''); }
+$('musicBtns').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  ensureAudio(); if (!ctx) return;
+  const id = b.dataset.m;
+  if (S.music === id) { S.music = null; stopMusic(); } else { S.music = id; startMusic(id); }
+  renderMusic(); save();
+});
+const VIBS = [['T1', 'Bumper', '10 ms', [10]], ['T2', 'Deliğe düşme', '20 ms', [20]], ['T3', 'Kazanma', 'kısa desen', [30, 60, 30, 60, 90]], ['T4', 'Tuzak', 'iki vuruş', [60, 40, 60]]];
+$('vibTiles').innerHTML = VIBS.map(([n, a, b]) => tile(n, a, b)).join('');
+$('vibTiles').addEventListener('click', e => { const b = e.target.closest('.tile'); if (!b) return; const v = VIBS.find(x => x[0] === b.dataset.n); const was = S.vib; S.vib = true; buzz(v[3]); S.vib = was; });
+$('sfx').addEventListener('input', e => { S.sfx = +e.target.value; if (ctx) sfxBus.gain.setTargetAtTime(S.sfx, ctx.currentTime, 0.05); save(); });
+$('mus').addEventListener('input', e => { S.mus = +e.target.value; if (ctx) musBus.gain.setTargetAtTime(S.mus, ctx.currentTime, 0.05); save(); });
+$('vib').addEventListener('change', e => { S.vib = e.target.checked; save(); });
+$('reset').addEventListener('click', () => { resetAt = 0; reset(); });
+
+/* Keep the chosen versions and levels across a republish (sound itself needs a new tap). */
+const hot = window.claude?.hot;
+function save() { /* state is read by the snapshot below */ }
+hot?.snapshot?.(() => ({ sfx: S.sfx, mus: S.mus, vib: S.vib, bumper: S.bumper, goal: S.goal, trap: S.trap }));
+function start(d) {
+  for (const k of ['sfx', 'mus', 'vib', 'bumper', 'goal', 'trap']) if (d && d[k] !== undefined) S[k] = d[k];
+  $('sfx').value = S.sfx; $('mus').value = S.mus; $('vib').checked = S.vib;
+  renderGroups(); renderRoll(); renderMusic(); vibNote();
+}
+if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
