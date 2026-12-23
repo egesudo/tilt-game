@@ -11,6 +11,8 @@ export function BottomBar(p: {
   ghostTilt?: Signal<{ x: number; y: number } | null>;
   /** Shown after repeated failures: plays the solution ghost. */
   onHow?: () => void;
+  /** Desktop only: "R Tekrar". */
+  onRestart: () => void;
 }) {
   return (
     <footer class="bar bottom" data-ui>
@@ -25,6 +27,9 @@ export function BottomBar(p: {
         </button>
       )}
       <TiltGauge tilt={p.tilt} maxDeg={p.maxTiltDeg} ghost={p.ghostTilt} />
+      <button class="btn secondary wide-only restart" onClick={p.onRestart}>
+        <kbd aria-hidden="true">R</kbd> {t('result.retry')}
+      </button>
     </footer>
   );
 }

@@ -8,9 +8,8 @@ import { initPhysics } from './game/physics/world';
 import { loadSettings } from './game/store/settings';
 import { setLang, t } from './i18n';
 
+// index.html already shows the static logo until the game is ready.
 const root = document.getElementById('app')!;
-root.innerHTML =
-  '<div style="position:fixed;inset:0;display:grid;place-items:center;font:900 40px var(--font-display)">TILT<span style="color:var(--accent)">!</span></div>';
 
 async function boot() {
   const [{ App }] = await Promise.all([import('./ui/App'), initPhysics()]);

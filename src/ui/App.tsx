@@ -25,6 +25,7 @@ import { MotionPermission } from './hud/MotionPermission';
 import { PauseMenu } from './hud/PauseMenu';
 import { ResultOverlay } from './hud/ResultOverlay';
 import { TopBar } from './hud/TopBar';
+import { GoalPanel } from './hud/GoalPanel';
 import { LevelGrid } from './screens/LevelGrid';
 import { Menu } from './screens/Menu';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -291,7 +292,9 @@ export function App() {
     <>
       <div class="screen play-area" ref={rootRef}>
         {hud && onLevel && (
-          <TopBar code={entry.code} name={pick(level.name)} timeMs={hud.timeMs} onPause={() => game!.pause()} />
+          <TopBar code={entry.code} name={pick(level.name)} timeMs={hud.timeMs} onPause={() => game!.pause()}>
+            <GoalPanel level={level} bestMs={progress.levels[level.id]?.bestTimeMs} />
+          </TopBar>
         )}
         <div class="stage">
           <canvas ref={canvasRef} aria-label={t('a11y.board')} />
@@ -305,6 +308,7 @@ export function App() {
             maxTiltDeg={level.board.maxTiltDeg}
             ghostTilt={hud.ghostTilt}
             onHow={offerHow ? () => void showHow() : undefined}
+            onRestart={restart}
           />
         )}
         {game && onLevel && <Joystick view={game.joystick} />}

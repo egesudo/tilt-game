@@ -1,6 +1,6 @@
 import { BALL_SYMBOL } from '../game/level/colors';
 import { t, type Key } from '../i18n';
-import type { BallColor } from '../game/level/schema';
+import type { BallColor, LevelData } from '../game/level/schema';
 
 /** m:ss.t — tenths are truncated so the display never shows a time not yet reached. */
 export function formatTime(ms: number): string {
@@ -26,4 +26,20 @@ export function formatDiff(ms: number): string {
   const text = `${(cs / 100).toFixed(2)} s`;
   if (cs === 0) return text;
   return ms < 0 ? `\u2212${text}` : `+${text}`;
+}
+
+/** The level's goal in words (desktop side panel): checkpoints first when it has any. */
+export function goalLines(level: LevelData): string[] {
+  const n = level.balls.length;
+  const k = level.goal.minBalls ?? n;
+  const main = n === 1 ? t('goal.one') : k >= n ? t('goal.all', { n }) : t('goal.some', { n, k });
+  return level.goal.checkpoints?.length ? [t('goal.checkpoints'), main] : [main];
+}
+
+/** The three-star target: par time and/or moves, whichever the level has; null with no par. */
+export function parLine(par: LevelData['par']): string | null {
+  const parts: string[] = [];
+  if (par?.timeSec !== undefined) parts.push(t('panel.parTime', { time: formatTime(par.timeSec * 1000) }));
+  if (par?.moves !== undefined) parts.push(t('panel.parMoves', { n: par.moves }));
+  return parts.length ? parts.join(' · ') : null;
 }

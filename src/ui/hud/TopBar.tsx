@@ -1,9 +1,10 @@
 import { t } from '../../i18n';
 import type { Signal } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
 import { Icon } from '../Icon';
 import { formatTime } from '../format';
 
-export function TopBar(p: { code: string; name: string; timeMs: Signal<number>; onPause: () => void }) {
+export function TopBar(p: { code: string; name: string; timeMs: Signal<number>; onPause: () => void; children?: ComponentChildren }) {
   return (
     <header class="bar top" data-ui>
       <div class="top-group">
@@ -16,6 +17,7 @@ export function TopBar(p: { code: string; name: string; timeMs: Signal<number>; 
         </div>
       </div>
       <span class="timer" aria-label={t('a11y.time')}>{formatTime(p.timeMs.value)}</span>
+      {p.children}
     </header>
   );
 }

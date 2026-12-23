@@ -78,3 +78,10 @@ html[data-reduced] *, html[data-reduced] *::before, html[data-reduced] *::after 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Screens fade and rise in (spec 6.6: 180–240 ms ease-out); they leave at once. */
+.screen-enter { animation: screen-in 200ms ease-out both; }
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}

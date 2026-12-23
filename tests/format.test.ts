@@ -1,6 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { setLang } from '../src/i18n';
-import { colourHintText, formatTime, formatDiff } from '../src/ui/format';
+import type { LevelData } from '../src/game/level/schema';
+import { WORLD1 } from '../src/levels';
+import { colourHintText, formatTime, formatDiff, goalLines, parLine } from '../src/ui/format';
 
 afterEach(() => setLang('tr'));
 
@@ -29,4 +31,22 @@ test('formatDiff signs and rounds to hundredths', () => {
   expect(formatDiff(0)).toBe('0.00 s');
   expect(formatDiff(-4)).toBe('0.00 s');
   expect(formatDiff(-12345)).toBe('\u221212.35 s');
+});
+
+const balls = (n: number, goal: LevelData['goal']) =>
+  ({ ...WORLD1[0], balls: Array.from({ length: n }, (_, i) => ({ ...WORLD1[0].balls[0], id: `b${i}` })), goal }) as LevelData;
+
+test('goalLines reads the goal', () => {
+  setLang('tr');
+  expect(goalLines(WORLD1[0])).toEqual(['Topu deliğe sok']);
+  expect(goalLines(balls(3, { type: 'allBallsInGoals' }))).toEqual(['3 topun hepsini deliğe sok']);
+  expect(goalLines(balls(3, { type: 'allBallsInGoals', minBalls: 2 }))).toEqual(['3 topun 2 tanesini deliğe sok']);
+  expect(goalLines(balls(1, { type: 'allBallsInGoals', checkpoints: ['c1'] }))).toEqual(['Önce kontrol noktalarını topla', 'Topu deliğe sok']);
+});
+
+test('parLine shows what the level has', () => {
+  setLang('tr');
+  expect(parLine({ timeSec: 4, moves: 1 })).toBe('0:04.0 içinde · 1 hamlede');
+  expect(parLine({ moves: 2 })).toBe('2 hamlede');
+  expect(parLine(undefined)).toBeNull();
 });

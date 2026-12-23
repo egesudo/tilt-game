@@ -18,7 +18,7 @@ async function fallInTrap(page: Page) {
   await page.keyboard.down('ArrowUp');
   await expect(page.getByRole('heading', { name: 'Tuzağa düştü' })).toBeVisible({ timeout: 15_000 });
   await page.keyboard.up('ArrowUp');
-  await page.getByRole('button', { name: 'Tekrar' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Tekrar' }).click();
 }
 
 test('a won level comes back with its record ghost', async ({ page }) => {
@@ -39,7 +39,7 @@ test('the ghost setting hides the record ghost', async ({ page }) => {
   await page.goto('./?debug&level=w1-01');
   await ready(page);
   await winLevel1(page);
-  await page.getByRole('button', { name: /Baştan oyna|Tekrar/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Baştan oyna|Tekrar/ }).click();
   await expect.poll(async () => (await ghostInfo(page)).kind).toBe('record');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Ayarlar' }).click();

@@ -16,6 +16,41 @@ test.describe('tutorial slice', () => {
     }
   });
 
+  test('menu and grid screenshots', async ({ browser }) => {
+    for (const [name, viewport] of [
+      ['portrait', { width: 390, height: 844 }],
+      ['landscape', { width: 1280, height: 720 }],
+    ] as const) {
+      const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
+      const page = await ctx.newPage();
+      await page.goto('./?debug');
+      await expect(page.locator('.level-name')).toHaveText('Eğ');
+      await page.waitForTimeout(400);
+      await page.keyboard.down('ArrowUp');
+      await expect(page.getByRole('heading', { name: 'Harika!' })).toBeVisible({ timeout: 15_000 });
+      await page.keyboard.up('ArrowUp');
+      await page.goto('./?debug#/');
+      await expect(page.getByRole('button', { name: 'Oyna' })).toBeVisible();
+      await page.waitForTimeout(2000);
+      await page.screenshot({ path: `e2e/__shots__/menu-${name}.png` });
+      await page.goto('./?debug#/world/1');
+      await expect(page.getByRole('heading', { name: 'Başlangıç' })).toBeVisible();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `e2e/__shots__/grid-${name}.png` });
+      await ctx.close();
+    }
+  });
+
+  test('wide screens show the goal panel; phones do not', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('./?debug');
+    await expect(page.getByText('Topu deliğe sok')).toBeVisible();
+    await expect(page.locator('.bar.bottom').getByRole('button', { name: 'Tekrar' })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByText('Topu deliğe sok')).toBeHidden();
+    await expect(page.locator('.bar.bottom').getByRole('button', { name: 'Tekrar' })).toBeHidden();
+  });
+
   test('holding up wins level 1', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('./?debug');
