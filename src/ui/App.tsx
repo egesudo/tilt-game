@@ -1,4 +1,5 @@
 import { useSignal } from '@preact/signals';
+import { canVibrate } from '../game/feel/haptics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../game/config';
 import { Game } from '../game/game';
@@ -213,6 +214,8 @@ export function App() {
         }
         const before = progressRef.current.levels[level.id]?.bestTimeMs;
         const r = recordResult(progressRef.current, level.id, { timeMs: e.timeMs, moves: e.moves, stars });
+        // The record run only answers a stored best time beaten (not a first clear, not moves alone).
+        if (before !== undefined && e.timeMs < before) game.feel.record();
         progressRef.current = r.progress;
         saveProgress(storage, r.progress);
         setProgress(r.progress);
@@ -376,6 +379,8 @@ export function App() {
           onChange={changeSettings}
           onBack={back}
           onCalibrate={resumeRef.current && game?.level?.id === resumeRef.current ? () => game.calibrate() : undefined}
+          canVibrate={canVibrate()}
+          onPreviewSound={() => game?.feel.preview()}
         />
       )}
       {route.name === 'play' && (

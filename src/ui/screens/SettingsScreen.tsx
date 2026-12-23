@@ -19,10 +19,17 @@ const LANG_NAMES: { id: Lang; label: string }[] = [
  * Every setting applies and saves at once. "Kalibre et" is offered only when opened from a
  * paused run (it applies to that run); otherwise a line explains it is automatic.
  */
-export function SettingsScreen(p: { settings: Settings; onChange: (s: Settings) => void; onBack: () => void; onCalibrate?: () => void }) {
+export function SettingsScreen(p: {
+  settings: Settings;
+  onChange: (s: Settings) => void;
+  onBack: () => void;
+  onCalibrate?: () => void;
+  canVibrate: boolean;
+  onPreviewSound: () => void;
+}) {
   const s = p.settings;
   const set = (patch: Partial<Settings>) => p.onChange({ ...s, ...patch });
-  const check = (key: 'invertX' | 'invertY' | 'ghost' | 'reducedEffects', label: Key) => (
+  const check = (key: 'invertX' | 'invertY' | 'ghost' | 'reducedEffects' | 'vibration', label: Key) => (
     <label class="setting-row">
       {t(label)}
       <input type="checkbox" checked={s[key]} onChange={(e) => set({ [key]: (e.target as HTMLInputElement).checked })} />
@@ -68,6 +75,21 @@ export function SettingsScreen(p: { settings: Settings; onChange: (s: Settings) 
         <section class="settings-section">
           <h2>{t('settings.look')}</h2>
           {check('reducedEffects', 'settings.reduced')}
+        </section>
+        <section class="settings-section">
+          <h2>{t('settings.sound')}</h2>
+          <label class="setting-row">
+            {t('settings.sfx')}
+            <input type="range" min={0} max={1} step={0.05} value={s.sfxVolume}
+              onInput={(e) => set({ sfxVolume: Number((e.target as HTMLInputElement).value) })}
+              onChange={p.onPreviewSound} />
+          </label>
+          <label class="setting-row">
+            {t('settings.music')}
+            <input type="range" min={0} max={1} step={0.05} value={s.musicVolume}
+              onInput={(e) => set({ musicVolume: Number((e.target as HTMLInputElement).value) })} />
+          </label>
+          {p.canVibrate && check('vibration', 'settings.vibration')}
         </section>
         <section class="settings-section">
           <h2>{t('settings.language')}</h2>

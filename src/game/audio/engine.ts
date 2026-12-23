@@ -81,6 +81,11 @@ export class AudioEngine {
     this.ctx?.resume().catch(() => {});
   }
 
+  /** Debug: whether the music scheduler runs. */
+  get musicOn(): boolean {
+    return this.music !== null;
+  }
+
   get state(): 'none' | AudioContextState {
     return this.ctx?.state ?? 'none';
   }

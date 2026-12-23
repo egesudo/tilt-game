@@ -88,3 +88,55 @@ test('the keyboard reaches the menu', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Dünyalar' })).toBeVisible();
 });
+
+type SoundWindow = Window & { __tilt?: unknown; __tiltFeelLog?: string[]; __tiltAudio?: { musicOn: boolean } };
+const soundReady = (page: import('@playwright/test').Page) => page.waitForFunction(() => !!(window as unknown as SoundWindow).__tilt);
+const openSettings = async (page: import('@playwright/test').Page) => {
+  await page.goto('./?debug');
+  await soundReady(page);
+  await page.evaluate(() => (location.hash = '#/settings'));
+  await expect(page.getByRole('heading', { name: 'Ses', exact: true })).toBeVisible();
+};
+
+test('sound sliders save and apply', async ({ page }) => {
+  await openSettings(page);
+  await page.getByLabel('Müzik').fill('0');
+  await page.getByRole('button', { name: 'Geri' }).click();
+  await page.reload();
+  await soundReady(page);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tilt.settings.v3') ?? 'null'));
+  expect(saved.musicVolume).toBe(0);
+  await page.locator('canvas').click();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as unknown as SoundWindow).__tiltAudio!.musicOn)).toBe(false);
+});
+
+test('the vibration switch hides where vibration is missing', async ({ page, context }) => {
+  await openSettings(page);
+  await expect(page.getByLabel('Titreşim')).toBeVisible();
+  const other = await context.newPage();
+  await other.addInitScript(() => delete (Navigator.prototype as { vibrate?: unknown }).vibrate);
+  await openSettings(other);
+  await expect(other.getByLabel('Titreşim')).toHaveCount(0);
+});
+
+test('beating a stored time plays the record run', async ({ page }) => {
+  const win = async () => {
+    await page.waitForTimeout(400);
+    await page.keyboard.down('ArrowUp');
+    await expect(page.getByRole('heading', { name: 'Harika!' })).toBeVisible({ timeout: 15_000 });
+    await page.keyboard.up('ArrowUp');
+  };
+  await page.goto('./?debug&level=w1-01');
+  await soundReady(page);
+  await win();
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('tilt.progress.v1')!);
+    p.levels['w1-01'].bestTimeMs = 999999;
+    localStorage.setItem('tilt.progress.v1', JSON.stringify(p));
+  });
+  await page.reload();
+  await soundReady(page);
+  await win();
+  await expect.poll(() => page.evaluate(() => (window as unknown as SoundWindow).__tiltFeelLog ?? [])).toContain('record');
+});
