@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { TextureLibrary } from '../src/game/look/library';
-import { generateSurface, SURFACE_CHANNELS, SURFACE_KEYS, type SurfaceKey } from '../src/game/look/surfaces';
+import { generateSurface, SURFACE_CHANNELS, SURFACE_KEYS, SURFACE_VERSION, type SurfaceKey } from '../src/game/look/surfaces';
 
 const g = globalThis as { caches?: unknown };
 afterEach(() => {
@@ -104,4 +104,40 @@ test('dispose frees every texture', async () => {
   lib.dispose();
   expect(disposed).toBe(all.length);
   await lib.ready(); // pending work after dispose must not throw
+});
+
+test('cache name follows SURFACE_VERSION and stale look caches are deleted', async () => {
+  const fc = fakeCaches();
+  const names = new Set(['tilt-look-v0', 'tilt-look-old', 'other-app', `tilt-look-v${SURFACE_VERSION}`]);
+  const opened: string[] = [];
+  g.caches = {
+    async open(name: string) {
+      opened.push(name);
+      names.add(name);
+      return fc.api.open();
+    },
+    async keys() {
+      return [...names];
+    },
+    async delete(name: string) {
+      return names.delete(name);
+    },
+  };
+  const lib = new TextureLibrary({ size: 16, useWorker: false });
+  lib.get('sand');
+  lib.get('ice');
+  await lib.ready();
+  expect(new Set(opened)).toEqual(new Set([`tilt-look-v${SURFACE_VERSION}`]));
+  expect([...names].sort()).toEqual(['other-app', `tilt-look-v${SURFACE_VERSION}`].sort());
+  lib.dispose();
+});
+
+test('a cache without keys or delete still works', async () => {
+  const fc = fakeCaches();
+  g.caches = fc.api; // no keys()/delete(): old engines
+  const lib = new TextureLibrary({ size: 16, useWorker: false });
+  lib.get('wood');
+  await lib.ready();
+  expect(fc.store.size).toBe(1);
+  lib.dispose();
 });

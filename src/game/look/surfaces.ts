@@ -6,6 +6,12 @@ import { fbm, rng } from './noise';
  * Pure functions: no DOM, so they run in a Worker and in Node tests.
  * One tile covers CONFIG.look.tileUnits world units.
  */
+/**
+ * Version of the generators' output. Phones cache generated pixels under a name that carries it, so bump
+ * it whenever any generator's output changes (tests/look-surfaces.test.ts pins the output to it).
+ */
+export const SURFACE_VERSION = 1;
+
 export const SURFACE_KEYS = ['felt', 'feltNeutral', 'wood', 'brushed', 'sand', 'ice', 'rubber', 'ramp', 'chevron'] as const;
 export type SurfaceKey = (typeof SURFACE_KEYS)[number];
 

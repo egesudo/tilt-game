@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { blankImage, toDataTexture } from './image';
-import { generateSurface, SURFACE_CHANNELS, SURFACE_TINT, type Channel, type SurfaceKey, type SurfaceSet } from './surfaces';
+import { generateSurface, SURFACE_CHANNELS, SURFACE_TINT, SURFACE_VERSION, type Channel, type SurfaceKey, type SurfaceSet } from './surfaces';
 
 export interface TextureSetHandle {
   map: THREE.DataTexture;
@@ -20,7 +20,15 @@ export interface TextureLibraryOptions {
 }
 
 /** Bump when any generator's output changes, so stale cached pixels are never used. */
-const CACHE_NAME = 'tilt-look-v1';
+const CACHE_PREFIX = 'tilt-look-';
+const CACHE_NAME = `${CACHE_PREFIX}v${SURFACE_VERSION}`;
+
+interface CacheStorageLike {
+  open(name: string): Promise<CacheLike>;
+  /** Missing on very old engines: then stale caches are simply left alone. */
+  keys?(): Promise<string[]>;
+  delete?(name: string): Promise<boolean>;
+}
 
 interface CacheLike {
   match(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | undefined>;
@@ -45,6 +53,7 @@ export class TextureLibrary {
   private readonly generate: (key: SurfaceKey, size: number) => SurfaceSet;
   private useWorker: boolean;
   private readonly useCache: boolean;
+  private pruning: Promise<void> | null = null;
   private worker: Worker | null = null;
   private nextId = 1;
   private readonly waiting = new Map<number, (buffers: ArrayBuffer[] | null) => void>();
@@ -137,10 +146,25 @@ export class TextureLibrary {
   private async openCache(): Promise<CacheLike | null> {
     if (!this.useCache) return null;
     try {
-      const cs = (globalThis as { caches?: { open(name: string): Promise<CacheLike> } }).caches;
-      return cs ? await cs.open(CACHE_NAME) : null;
+      const cs = (globalThis as { caches?: CacheStorageLike }).caches;
+      if (!cs) return null;
+      this.pruning ??= this.pruneStale(cs);
+      await this.pruning;
+      return await cs.open(CACHE_NAME);
     } catch {
       return null; // private mode, insecure context, quota: just regenerate
+    }
+  }
+
+  /** Pixels from older generator versions are never read again: free their storage. */
+  private async pruneStale(cs: CacheStorageLike): Promise<void> {
+    try {
+      if (!cs.keys || !cs.delete) return;
+      for (const name of await cs.keys()) {
+        if (name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME) await cs.delete(name);
+      }
+    } catch {
+      // Nothing to gain from failing here: the current cache still works.
     }
   }
 

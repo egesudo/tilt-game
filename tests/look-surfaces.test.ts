@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { PixelImage } from '../src/game/look/image';
-import { generateSurface, RUBBER_STUDS_PER_TILE, SURFACE_KEYS } from '../src/game/look/surfaces';
+import { generateSurface, RUBBER_STUDS_PER_TILE, SURFACE_KEYS, SURFACE_VERSION } from '../src/game/look/surfaces';
 
 const px = (img: PixelImage, x: number, y: number, c: number) => img.data[(y * img.size + x) * 4 + c];
 
@@ -94,4 +94,35 @@ test('512² generation time (logged, no threshold)', () => {
     generateSurface(key, 512);
     console.log(`${key}: ${(performance.now() - t).toFixed(0)} ms`);
   }
+});
+
+/**
+ * Phones keep generated pixels in Cache Storage under a name that carries SURFACE_VERSION. If a
+ * generator's output changes, this fails: bump SURFACE_VERSION (so phones regenerate) and update
+ * the fingerprints below.
+ */
+test('generator output is pinned to SURFACE_VERSION', () => {
+  const pinned: { version: number; fingerprints: Record<string, string> } = {
+    version: 1,
+    fingerprints: {
+      felt: 'e1d973df',
+      feltNeutral: 'c7ba64b5',
+      wood: '341621fd',
+      brushed: 'e3bd9a45',
+      sand: 'b85c21cd',
+      ice: 'c1cc6f36',
+      rubber: 'c7796ad1',
+      ramp: 'c5468f03',
+      chevron: 'aee07f1d',
+    },
+  };
+  const now: Record<string, string> = {};
+  for (const k of SURFACE_KEYS) {
+    const set = generateSurface(k, 32) as unknown as Record<string, PixelImage | undefined>;
+    let h = 0x811c9dc5;
+    for (const ch of Object.keys(set).sort()) for (const b of set[ch]!.data) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+    now[k] = h.toString(16).padStart(8, '0');
+  }
+  expect(SURFACE_VERSION).toBe(pinned.version);
+  expect(now).toEqual(pinned.fingerprints);
 });
