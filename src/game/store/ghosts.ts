@@ -26,27 +26,47 @@ export function idbBackend(factory: IDBFactory | undefined = globalThis.indexedD
     db ??= new Promise<IDBDatabase>((ok, fail) => {
       const r = factory.open(DB, 1);
       r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-      r.onsuccess = () => ok(r.result);
+      r.onsuccess = () => {
+        const conn = r.result;
+        // iOS can close a live connection when the app is backgrounded: open a fresh one next time.
+        conn.onclose = () => (db = null);
+        conn.onversionchange = () => {
+          conn.close();
+          db = null;
+        };
+        ok(conn);
+      };
       r.onerror = () => fail(r.error);
       r.onblocked = () => fail(new Error('IndexedDB blocked'));
     });
     db.catch(() => (db = null));
     return db;
   };
+  /** Any failure drops the cached connection, so a dead one is not reused for the rest of the session. */
+  const guarded = async <T>(f: (d: IDBDatabase) => Promise<T>): Promise<T> => {
+    try {
+      return await f(await open());
+    } catch (e) {
+      db = null;
+      throw e;
+    }
+  };
   return {
-    async get(key) {
-      const v: unknown = await req((await open()).transaction(STORE, 'readonly').objectStore(STORE).get(key));
-      return v instanceof Uint8Array ? v : undefined;
-    },
-    async set(key, v) {
-      const tx = (await open()).transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(v, key);
-      await new Promise<void>((ok, fail) => {
-        tx.oncomplete = () => ok();
-        tx.onerror = () => fail(tx.error);
-        tx.onabort = () => fail(tx.error);
-      });
-    },
+    get: (key) =>
+      guarded(async (d) => {
+        const v: unknown = await req(d.transaction(STORE, 'readonly').objectStore(STORE).get(key));
+        return v instanceof Uint8Array ? v : undefined;
+      }),
+    set: (key, v) =>
+      guarded(async (d) => {
+        const tx = d.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(v, key);
+        await new Promise<void>((ok, fail) => {
+          tx.oncomplete = () => ok();
+          tx.onerror = () => fail(tx.error);
+          tx.onabort = () => fail(tx.error);
+        });
+      }),
   };
 }
 

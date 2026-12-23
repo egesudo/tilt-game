@@ -22,6 +22,11 @@ export interface Ghost {
   ballIds: string[];
   /** In `ballIds` order; null for a ball that was never captured. */
   capturedAtMs: (number | null)[];
+  /**
+   * Board clock (ms since the level started or restarted; movers and spinners run on it) at the
+   * moment play time 0 began. Lets a solution ghost stay in step with moving obstacles.
+   */
+  startClockMs?: number;
   /** `samples[i]` is the state at `i * 1000 / GHOST_HZ` ms of play. */
   samples: GhostSample[];
 }

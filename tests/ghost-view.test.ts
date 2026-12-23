@@ -84,6 +84,20 @@ describe('ghost view', () => {
     v.dispose();
   });
 
+  test('the solution trail takes the solution colour', () => {
+    const v = new GhostView(level, geo);
+    v.set(ghost, 'record');
+    v.set(ghost, 'solution');
+    for (let i = 0; i < 20; i++) v.update(pose(0, i * 0.1), i * 30);
+    const dots: THREE.Mesh[] = [];
+    v.root.traverse((o) => {
+      if (o.userData.part === 'trail') dots.push(o as THREE.Mesh);
+    });
+    const silverDots = dots.slice(0, dots.length / 2);
+    for (const d of silverDots) expect((d.material as THREE.MeshBasicMaterial).color.getHex()).toBe(CONFIG.ghost.solution);
+    v.dispose();
+  });
+
   test('set(null) hides everything', () => {
     const v = new GhostView(level, geo);
     v.set(ghost, 'solution');

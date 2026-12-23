@@ -2,7 +2,8 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { CONFIG } from '../src/game/config';
 import { initPhysics } from '../src/game/physics/world';
 import { GhostRecorder } from '../src/game/replay/recorder';
-import { ghostPoseAt } from '../src/game/replay/pose';
+import { ghostClockMs, ghostPoseAt } from '../src/game/replay/pose';
+import { playKeys } from '../solver/solve';
 import { GHOST_HZ, type Ghost } from '../src/game/replay/ghost';
 import { Simulation } from '../src/game/sim/simulation';
 import type { LevelData } from '../src/game/level/schema';
@@ -134,5 +135,42 @@ describe('ghost recorder', () => {
     const g = rec.finish(sim)!;
     expect(Math.abs(g.samples.length - (Math.ceil(g.durationMs / PERIOD) + 1))).toBeLessThanOrEqual(1);
     sim.dispose();
+  });
+});
+
+describe('solution ghost clock', () => {
+  test('the recording remembers when play began on the board clock', () => {
+    // lab-10's script waits 1565 ms before its first tilt: movers have been running all that time.
+    const keys = SOLUTIONS['lab-10'];
+    expect(keys[0]).toEqual([0, 0, 0]);
+    const g = playKeys(lab('lab-10'), keys).ghost!;
+    expect(g.startClockMs).toBeGreaterThanOrEqual(keys[1][0]);
+    expect(g.startClockMs).toBeLessThanOrEqual(keys[1][0] + 3 * (1000 / 120));
+  });
+
+  test('record ghosts follow the player clock, solution ghosts the board clock', () => {
+    const g = { ...playKeys(WORLD1[0], SOLUTIONS['w1-01']).ghost!, startClockMs: 500 };
+    expect(ghostClockMs(g, 'record', 1200, 4000)).toBe(1200);
+    expect(ghostClockMs(g, 'solution', 1200, 4000)).toBe(3500);
+    expect(ghostClockMs({ ...g, startClockMs: undefined }, 'solution', 1200, 4000)).toBe(4000);
+  });
+});
+
+describe('the end of a ghost', () => {
+  test('the last ball sinks over sinkMs instead of vanishing at the end', () => {
+    const g = playKeys(WORLD1[0], SOLUTIONS['w1-01']).ghost!;
+    const cap = g.capturedAtMs[0]!;
+    expect(Math.abs(cap - g.durationMs)).toBeLessThan(50);
+    const mid = ghostPoseAt(g, cap + CONFIG.sinkMs / 2).balls[0].sink;
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(1);
+    expect(ghostPoseAt(g, cap + CONFIG.sinkMs + 1).balls[0].sink).toBe(1);
+  });
+
+  test('after the end the ghost tilt returns to level', () => {
+    const g = playKeys(WORLD1[0], SOLUTIONS['w1-01']).ghost!;
+    expect(Math.hypot(ghostPoseAt(g, g.durationMs - 50).tilt.x, ghostPoseAt(g, g.durationMs - 50).tilt.y)).toBeGreaterThan(0.05);
+    const t = ghostPoseAt(g, g.durationMs + 1).tilt;
+    expect(t).toEqual({ x: 0, y: 0 });
   });
 });

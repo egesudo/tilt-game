@@ -16,6 +16,15 @@ export interface GhostPose {
 
 const PERIOD = 1000 / GHOST_HZ;
 
+/**
+ * Where on its own time axis a ghost is. A record ghost races the player, so it starts with the
+ * player's timer. A solution ghost shows the way past movers and spinners, so it runs on the board
+ * clock, offset by when its run began, and starts as soon as the level (re)starts.
+ */
+export function ghostClockMs(g: Ghost, kind: 'record' | 'solution', simTimeMs: number, boardClockMs: number): number {
+  return kind === 'record' ? simTimeMs : boardClockMs - (g.startClockMs ?? 0);
+}
+
 function blank(n: number): GhostPose {
   return {
     tilt: { x: 0, y: 0 },
@@ -32,9 +41,10 @@ export function ghostPoseAt(g: Ghost, timeMs: number, out: GhostPose = blank(g.b
   const k = f - i;
   const a = g.samples[i];
   const b = g.samples[j];
-  out.tilt.x = a.tilt[0] + (b.tilt[0] - a.tilt[0]) * k;
-  out.tilt.y = a.tilt[1] + (b.tilt[1] - a.tilt[1]) * k;
+  // A finished ghost is done steering: its gauge dot goes back to the centre.
   const ended = timeMs >= g.durationMs;
+  out.tilt.x = ended ? 0 : a.tilt[0] + (b.tilt[0] - a.tilt[0]) * k;
+  out.tilt.y = ended ? 0 : a.tilt[1] + (b.tilt[1] - a.tilt[1]) * k;
   for (let n = 0; n < g.ballIds.length; n++) {
     const pa = a.balls[n];
     const pb = b.balls[n];
@@ -54,7 +64,6 @@ export function ghostPoseAt(g: Ghost, timeMs: number, out: GhostPose = blank(g.b
     o.rot.x = qx; o.rot.y = qy; o.rot.z = qz; o.rot.w = qw;
     const cap = g.capturedAtMs[n];
     if (cap === null) o.sink = 0;
-    else if (ended) o.sink = 1;
     else o.sink = Math.max(0, Math.min(1, (timeMs - cap) / CONFIG.sinkMs));
   }
   return out;

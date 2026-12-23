@@ -30,7 +30,7 @@ test('solve every level and record its solution ghost', async () => {
       continue;
     }
     const run = playKeys(level, found.keys);
-    out[level.id] = { keys: found.keys, timeMs: run.timeMs, moves: run.moves, ghost: toBase64(await encodeGhost(run.ghost!)) };
+    out[level.id] = { keys: found.keys, timeMs: run.timeMs, moves: run.moves, ghost: toBase64(await encodeGhost(run.ghost!, { compress: false })) };
     const par = suggestPar(run.timeMs, run.moves);
     console.log(
       `${level.id}: ${(run.timeMs / 1000).toFixed(2)} s, ${run.moves} moves — suggested par ${par.timeSec} s / ${par.moves}` +

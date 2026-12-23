@@ -19,6 +19,7 @@ interface Meta {
   durationMs: number;
   ballIds: string[];
   capturedAtMs: (number | null)[];
+  startClockMs?: number;
   n: number;
 }
 
@@ -66,7 +67,8 @@ async function pipe(bytes: Uint8Array, stream: GenericTransformStream): Promise<
   return new Uint8Array(await new Response(out).arrayBuffer());
 }
 
-export async function encodeGhost(g: Ghost): Promise<Uint8Array> {
+/** `compress: false` keeps the body raw (solution ghosts: decodable where DecompressionStream is missing). */
+export async function encodeGhost(g: Ghost, opts: { compress?: boolean } = {}): Promise<Uint8Array> {
   const n = g.samples.length;
   const scales = channelScales(g.ballIds.length);
   const body = new Writer();
@@ -83,7 +85,7 @@ export async function encodeGhost(g: Ghost): Promise<Uint8Array> {
   }
   let payload: Uint8Array = body.bytes();
   let flags = 0;
-  if (typeof CompressionStream !== 'undefined') {
+  if (opts.compress !== false && typeof CompressionStream !== 'undefined') {
     payload = await pipe(payload, new CompressionStream('deflate-raw'));
     flags |= 1;
   }
@@ -93,6 +95,7 @@ export async function encodeGhost(g: Ghost): Promise<Uint8Array> {
     durationMs: g.durationMs,
     ballIds: g.ballIds,
     capturedAtMs: g.capturedAtMs,
+    ...(g.startClockMs !== undefined ? { startClockMs: g.startClockMs } : {}),
     n,
   };
   const metaBytes = new TextEncoder().encode(JSON.stringify(meta));
@@ -115,6 +118,7 @@ function validMeta(m: unknown): m is Meta {
   if (!isNum(o.n) || !Number.isInteger(o.n) || o.n < 1 || o.n > 1_000_000) return false;
   if (!Array.isArray(o.ballIds) || o.ballIds.length < 1 || !o.ballIds.every((b) => typeof b === 'string')) return false;
   if (!Array.isArray(o.capturedAtMs) || o.capturedAtMs.length !== o.ballIds.length) return false;
+  if (o.startClockMs !== undefined && (!isNum(o.startClockMs) || o.startClockMs < 0)) return false;
   return o.capturedAtMs.every((t) => t === null || (isNum(t) && t >= 0));
 }
 
@@ -182,6 +186,7 @@ export async function decodeGhost(bytes: Uint8Array): Promise<Ghost | null> {
       durationMs: meta.durationMs,
       ballIds: meta.ballIds,
       capturedAtMs: meta.capturedAtMs,
+      ...(meta.startClockMs !== undefined ? { startClockMs: meta.startClockMs } : {}),
       samples,
     };
   } catch {

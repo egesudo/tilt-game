@@ -7,7 +7,7 @@ import { Renderer } from './engine/renderer';
 import { InputManager, type InputSource } from './input/manager';
 import type { LevelData } from './level/schema';
 import type { Ghost } from './replay/ghost';
-import { ghostPoseAt, type GhostPose } from './replay/pose';
+import { ghostClockMs, ghostPoseAt, type GhostPose } from './replay/pose';
 import { GhostRecorder } from './replay/recorder';
 import { Simulation, type SimEvent, type SimStatus } from './sim/simulation';
 import type { Settings } from './store/settings';
@@ -44,6 +44,8 @@ export class Game {
   private sim: Simulation | null = null;
   private recorder: GhostRecorder | null = null;
   private won: Ghost | null = null;
+  /** Mirrors the sim's board clock (movers and spinners): ms since the level (re)started. */
+  private boardClock = 0;
   private ghost: { ghost: Ghost; kind: GhostKind; pose: GhostPose } | null = null;
   private readonly listeners = new Set<(e: SimEvent) => void>();
   private hudAcc = 0;
@@ -79,7 +81,8 @@ export class Game {
     this.sim?.dispose();
     this.sim = new Simulation(level);
     this.recorder = new GhostRecorder(level);
-    this.recorder.sample(this.sim);
+    this.boardClock = 0;
+    this.recorder.sample(this.sim, 0);
     this.won = null;
     this.renderer.setLevel(level);
     this.setGhost(null, 'record');
@@ -95,7 +98,8 @@ export class Game {
     if (!this.sim) return;
     this.sim.restart();
     this.recorder?.reset();
-    this.recorder?.sample(this.sim);
+    this.boardClock = 0;
+    this.recorder?.sample(this.sim, 0);
     this.input.calibrate();
     this.hud.paused.value = false;
     if (!this.loop.running) this.loop.start();
@@ -156,7 +160,10 @@ export class Game {
     if (!sim) return;
     const before = sim.status;
     const events = sim.step(this.input.read(dt));
-    this.recorder?.sample(sim);
+    // The board clock stands still once the run is over, like the sim's own.
+    if (events.some((e) => e.type === 'autoRestart')) this.boardClock = 0;
+    else if (before !== 'won' && before !== 'failed') this.boardClock += dt * 1000;
+    this.recorder?.sample(sim, this.boardClock);
     if (events.some((e) => e.type === 'levelWon')) this.won = this.recorder?.finish(sim) ?? null;
     for (const e of events) for (const l of this.listeners) l(e);
     if (sim.status !== before) this.pushHud();
@@ -215,7 +222,8 @@ export class Game {
 
   private ghostPose(): GhostPose | null {
     if (!this.ghost || !this.sim) return null;
-    return ghostPoseAt(this.ghost.ghost, this.sim.timeMs, this.ghost.pose);
+    const { ghost, kind, pose } = this.ghost;
+    return ghostPoseAt(ghost, ghostClockMs(ghost, kind, this.sim.timeMs, this.boardClock), pose);
   }
 
   private resize(): void {

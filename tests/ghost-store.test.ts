@@ -83,3 +83,57 @@ describe('ghost store', () => {
     expect(idbBackend()).toBeNull();
   });
 });
+
+/** Just enough IndexedDB for idbBackend: one store; `drop()` kills live connections like iOS does. */
+function fakeIDB() {
+  const data = new Map<string, unknown>();
+  let opens = 0;
+  const conns: { closed: boolean }[] = [];
+  const later = (f: () => void) => setTimeout(f, 0);
+  const request = (result: unknown) => {
+    const r: Record<string, unknown> = { result, error: null };
+    later(() => (r.onsuccess as () => void)?.());
+    return r;
+  };
+  const factory = {
+    open() {
+      opens++;
+      const conn = { closed: false };
+      conns.push(conn);
+      const db = {
+        createObjectStore() {},
+        transaction() {
+          if (conn.closed) throw new DOMException('The database connection is closing.', 'InvalidStateError');
+          const tx: Record<string, unknown> = {
+            objectStore: () => ({
+              get: (k: string) => request(data.get(k)),
+              put: (v: unknown, k: string) => {
+                data.set(k, v);
+                later(() => (tx.oncomplete as () => void)?.());
+              },
+            }),
+          };
+          return tx;
+        },
+      };
+      return request(db);
+    },
+  };
+  return {
+    factory: factory as unknown as IDBFactory,
+    opens: () => opens,
+    drop: () => conns.forEach((c) => (c.closed = true)),
+  };
+}
+
+test('idbBackend reconnects after the browser drops the connection', async () => {
+  const idb = fakeIDB();
+  const b = idbBackend(idb.factory)!;
+  await b.set('w1-01', new Uint8Array([1, 2, 3]));
+  expect(await b.get('w1-01')).toEqual(new Uint8Array([1, 2, 3]));
+  idb.drop();
+  await expect(b.get('w1-01')).rejects.toThrow();
+  expect(await b.get('w1-01')).toEqual(new Uint8Array([1, 2, 3]));
+  await b.set('w1-02', new Uint8Array([4]));
+  expect(idb.opens()).toBe(2);
+});

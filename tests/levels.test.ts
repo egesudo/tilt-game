@@ -21,6 +21,16 @@ function play(level: number | LevelData, keys: Keyframes, maxSec: number) {
 }
 
 describe('solutions', () => {
+  test('solution ghosts decode without DecompressionStream (older browsers)', async () => {
+    const saved = globalThis.DecompressionStream;
+    try {
+      (globalThis as { DecompressionStream?: unknown }).DecompressionStream = undefined;
+      for (const [id, e] of Object.entries(SOLUTIONS)) expect(await decodeGhost(fromBase64(e.ghost)), id).not.toBeNull();
+    } finally {
+      globalThis.DecompressionStream = saved;
+    }
+  });
+
   test.each(ALL.map((l) => [l.id] as const))('every level has a solution entry: %s', (id) => {
     expect(SOLUTIONS[id], `${id} has no solution: run npm run solve`).toBeDefined();
     expect(SOLUTIONS[id].keys.length).toBeGreaterThan(0);

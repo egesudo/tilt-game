@@ -1,8 +1,12 @@
 import type { LevelData } from '../level/schema';
 
-/** FNV-1a 32-bit fingerprint of the level data, as 8 hex digits. */
+/**
+ * FNV-1a 32-bit fingerprint of the parts of a level that change play (layout, balls, goal), as
+ * 8 hex digits. Name, hint, author and par are left out: retuning them must not wipe stored ghosts.
+ */
 export function levelKey(level: LevelData): string {
-  const s = JSON.stringify(level);
+  const { schemaVersion, id, board, balls, holes, objects, goal } = level;
+  const s = JSON.stringify({ schemaVersion, id, board, balls, holes, objects, goal });
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);

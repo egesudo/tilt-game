@@ -60,10 +60,10 @@ test('five failures offer the solution ghost', async ({ page }) => {
   await how.click();
   await expect.poll(() => ghostInfo(page)).toEqual({ kind: 'solution', visibleBalls: 1 });
   await expect(how).toHaveCount(0);
-  // The ghost runs on the player's clock: start playing and its dot shows on the tilt gauge.
-  await page.keyboard.down('ArrowRight');
   await expect(page.locator('.gauge-ghost')).toBeVisible();
-  await page.keyboard.up('ArrowRight');
+  // The solution ghost runs on the board clock, so it shows the way without waiting for a tilt:
+  // it reaches the goal (about 3.2 s) and sinks.
+  await expect.poll(async () => (await ghostInfo(page)).visibleBalls, { timeout: 15_000 }).toBe(0);
 });
 
 test('private mode without IndexedDB still plays', async ({ page }) => {

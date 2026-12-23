@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { initPhysics } from '../src/game/physics/world';
 import { WORLD1 } from '../src/levels';
 import { inputAt, playKeys, searchSolution, suggestPar } from '../solver/solve';
+import { solutionsLoader } from '../src/levels/solutions';
 
 beforeAll(() => initPhysics());
 
@@ -28,5 +29,20 @@ describe('solver', () => {
 
   test('suggestPar applies the plan 2 rule', () => {
     expect(suggestPar(2600, 2)).toEqual({ timeSec: 4, moves: 3 });
+  });
+});
+
+describe('loading solutions', () => {
+  test('a failed load is retried next time; a good one is kept', async () => {
+    let calls = 0;
+    const load = solutionsLoader(async () => {
+      calls++;
+      if (calls === 1) throw new Error('network');
+      return {};
+    });
+    await expect(load()).rejects.toThrow('network');
+    await expect(load()).resolves.toEqual({});
+    await load();
+    expect(calls).toBe(2);
   });
 });

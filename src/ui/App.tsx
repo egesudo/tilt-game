@@ -111,8 +111,10 @@ export function App() {
   useEffect(() => {
     if (fails < CONFIG.ghost.failThreshold) return;
     const id = level.id;
+    // Offer the button only for a solution this browser can actually play.
     void loadSolutions()
-      .then((all) => setHasSolution(!!all[id]))
+      .then((all) => (all[id] ? decodeGhost(fromBase64(all[id].ghost)) : null))
+      .then((g) => setHasSolution(!!g))
       .catch(() => setHasSolution(false));
   }, [fails >= CONFIG.ghost.failThreshold, index]);
 

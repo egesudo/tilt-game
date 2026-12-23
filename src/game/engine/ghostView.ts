@@ -90,6 +90,7 @@ export class GhostView {
     this.order = ghost.ballIds.map((id) => this.ballsById.get(id)).filter((b): b is BallGhost => !!b);
     for (const b of this.ballsById.values()) {
       if (b.silver) b.mat.color.setHex(kind === 'solution' ? CONFIG.ghost.solution : CONFIG.ghost.record);
+      for (const d of b.dots) d.mat.color.copy(b.mat.color);
       b.mesh.visible = this.order.includes(b);
     }
     this.root.visible = this.order.length > 0;

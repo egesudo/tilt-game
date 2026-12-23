@@ -31,7 +31,7 @@ export function playKeys(
     for (let i = 0; i < maxSec * 120; i++) {
       const ev = sim.step(inputAt(keys, ms));
       ms += STEP_MS;
-      rec.sample(sim);
+      rec.sample(sim, ms);
       if (ev.some((e) => e.type === 'levelWon')) { result = 'won'; break; }
       if (ev.some((e) => e.type === 'levelFailed')) { result = 'failed'; break; }
     }

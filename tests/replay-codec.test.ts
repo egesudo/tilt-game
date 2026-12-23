@@ -116,3 +116,27 @@ describe('levelKey', () => {
     expect(levelKey(moved)).not.toBe(k);
   });
 });
+
+describe('levelKey ignores what does not change play', () => {
+  test('par, name and hint changes keep the key', () => {
+    const k = levelKey(WORLD1[0]);
+    const l = structuredClone(WORLD1[0]);
+    l.par = { timeSec: 99, moves: 9 };
+    l.name = { tr: 'Başka', en: 'Other' };
+    l.hint = { tr: 'İpucu', en: 'Hint' };
+    expect(levelKey(l)).toBe(k);
+  });
+});
+
+test('encodeGhost can skip compression on request', async () => {
+  const g = circleGhost(2);
+  const bytes = await encodeGhost(g, { compress: false });
+  expect(bytes[4] & 1).toBe(0);
+  expectClose(g, (await decodeGhost(bytes))!);
+});
+
+test('startClockMs survives a round trip and may be absent', async () => {
+  const g = { ...circleGhost(2), startClockMs: 1573.3 };
+  expect((await decodeGhost(await encodeGhost(g)))!.startClockMs).toBeCloseTo(1573.3, 6);
+  expect((await decodeGhost(await encodeGhost(circleGhost(2))))!.startClockMs).toBeUndefined();
+});
