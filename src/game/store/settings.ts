@@ -7,13 +7,15 @@ export interface Settings {
   invertX: boolean;
   invertY: boolean;
   gyroGain: number;
+  /** Personal-best ghost on/off. The solution ghost is always available. */
+  ghost: boolean;
 }
 
 const KEY = 'tilt.settings.v1';
 const MODES: readonly ControlMode[] = ['auto', 'gyro', 'touch'];
 
 export function defaultSettings(): Settings {
-  return { v: 1, controlMode: 'auto', sensitivity: 1, invertX: false, invertY: false, gyroGain: 2 };
+  return { v: 1, controlMode: 'auto', sensitivity: 1, invertX: false, invertY: false, gyroGain: 2, ghost: true };
 }
 
 const inRange = (v: unknown, lo: number, hi: number): v is number =>
@@ -36,6 +38,7 @@ export function loadSettings(storage: Storage): Settings {
     invertX: typeof r.invertX === 'boolean' ? r.invertX : d.invertX,
     invertY: typeof r.invertY === 'boolean' ? r.invertY : d.invertY,
     gyroGain: inRange(r.gyroGain, 1, 4) ? r.gyroGain : d.gyroGain,
+    ghost: typeof r.ghost === 'boolean' ? r.ghost : d.ghost,
   };
 }
 

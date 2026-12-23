@@ -33,3 +33,18 @@ test('out-of-range values are replaced by defaults', () => {
   expect(r.controlMode).toBe('auto');
   expect(r.sensitivity).toBe(defaultSettings().sensitivity);
 });
+
+test('ghost defaults to on and survives a round trip', () => {
+  const s = memoryStorage();
+  expect(defaultSettings().ghost).toBe(true);
+  saveSettings(s, { ...defaultSettings(), ghost: false });
+  expect(loadSettings(s).ghost).toBe(false);
+});
+
+test('missing or invalid ghost falls back to true', () => {
+  const s = memoryStorage();
+  s.setItem('tilt.settings.v1', JSON.stringify({ v: 1, controlMode: 'gyro', sensitivity: 1, invertX: false, invertY: false, gyroGain: 2 }));
+  expect(loadSettings(s).ghost).toBe(true);
+  s.setItem('tilt.settings.v1', JSON.stringify({ v: 1, ghost: 'no' }));
+  expect(loadSettings(s).ghost).toBe(true);
+});
