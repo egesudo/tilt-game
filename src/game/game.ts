@@ -2,9 +2,13 @@ import { signal } from '@preact/signals';
 import { CONFIG } from './config';
 import { Loop } from './engine/loop';
 import { QualityGovernor, tierFromUrl, type Tier } from './engine/quality';
+import type { GhostKind } from './engine/ghostView';
 import { Renderer } from './engine/renderer';
 import { InputManager, type InputSource } from './input/manager';
 import type { LevelData } from './level/schema';
+import type { Ghost } from './replay/ghost';
+import { ghostPoseAt, type GhostPose } from './replay/pose';
+import { GhostRecorder } from './replay/recorder';
 import { Simulation, type SimEvent, type SimStatus } from './sim/simulation';
 import type { Settings } from './store/settings';
 import { ScreenAwake } from './wakeLock';
@@ -29,6 +33,8 @@ export class Game {
     fps: signal(0),
     speed: signal(0),
     quality: signal<{ tier: Tier; dprCap: number }>({ tier: 'high', dprCap: 2 }),
+    /** The solution ghost's tilt in degrees (second dot on the gauge); null otherwise. */
+    ghostTilt: signal<{ x: number; y: number } | null>(null),
   };
   readonly joystick = signal<JoystickView>({ active: false });
 
@@ -36,6 +42,9 @@ export class Game {
   private readonly input: InputManager;
   private readonly loop: Loop;
   private sim: Simulation | null = null;
+  private recorder: GhostRecorder | null = null;
+  private won: Ghost | null = null;
+  private ghost: { ghost: Ghost; kind: GhostKind; pose: GhostPose } | null = null;
   private readonly listeners = new Set<(e: SimEvent) => void>();
   private hudAcc = 0;
   private frames = 0;
@@ -69,7 +78,11 @@ export class Game {
   loadLevel(level: LevelData): void {
     this.sim?.dispose();
     this.sim = new Simulation(level);
+    this.recorder = new GhostRecorder(level);
+    this.recorder.sample(this.sim);
+    this.won = null;
     this.renderer.setLevel(level);
+    this.setGhost(null, 'record');
     this.input.setMaxTiltDeg(level.board.maxTiltDeg);
     this.input.calibrate();
     this.hud.paused.value = false;
@@ -81,10 +94,34 @@ export class Game {
   restart(): void {
     if (!this.sim) return;
     this.sim.restart();
+    this.recorder?.reset();
+    this.recorder?.sample(this.sim);
     this.input.calibrate();
     this.hud.paused.value = false;
     if (!this.loop.running) this.loop.start();
     this.pushHud();
+  }
+
+  /** Live sim status (the HUD signal lags by up to one HUD tick). */
+  get status(): SimStatus {
+    return this.sim?.status ?? 'ready';
+  }
+
+  get ghostKind(): GhostKind | null {
+    return this.ghost?.kind ?? null;
+  }
+
+  /** Plays a recorded run alongside the player, on the sim clock; null removes it. */
+  setGhost(ghost: Ghost | null, kind: GhostKind): void {
+    this.ghost = ghost ? { ghost, kind, pose: ghostPoseAt(ghost, 0) } : null;
+    this.renderer.setGhost(ghost, kind);
+    this.hud.ghostTilt.value = null;
+    if (this.sim && !this.loop.running) this.renderer.render(this.sim, performance.now(), this.ghostPose());
+  }
+
+  /** Recording of the last won run (null until a win on this level). */
+  lastWin(): Ghost | null {
+    return this.won;
   }
 
   pause(): void {
@@ -119,6 +156,8 @@ export class Game {
     if (!sim) return;
     const before = sim.status;
     const events = sim.step(this.input.read(dt));
+    this.recorder?.sample(sim);
+    if (events.some((e) => e.type === 'levelWon')) this.won = this.recorder?.finish(sim) ?? null;
     for (const e of events) for (const l of this.listeners) l(e);
     if (sim.status !== before) this.pushHud();
     this.hudAcc += dt;
@@ -165,18 +204,34 @@ export class Game {
     if (j.active || cur.active) {
       this.joystick.value = j.active && this.input.activeSource === 'touch' ? { active: true, origin: j.origin, pos: j.pos } : { active: false };
     }
-    this.renderer.render(this.sim, now);
+    const pose = this.ghostPose();
+    if (this.ghost?.kind === 'solution' && pose) {
+      const next = { x: rad2deg(pose.tilt.x), y: rad2deg(pose.tilt.y) };
+      const prev = this.hud.ghostTilt.value;
+      if (!prev || Math.abs(prev.x - next.x) > 0.2 || Math.abs(prev.y - next.y) > 0.2) this.hud.ghostTilt.value = next;
+    }
+    this.renderer.render(this.sim, now, pose);
+  }
+
+  private ghostPose(): GhostPose | null {
+    if (!this.ghost || !this.sim) return null;
+    return ghostPoseAt(this.ghost.ghost, this.sim.timeMs, this.ghost.pose);
   }
 
   private resize(): void {
     const r = this.canvas.getBoundingClientRect();
     this.renderer.resize(r.width, r.height, window.devicePixelRatio || 1);
-    if (this.sim && !this.loop.running) this.renderer.render(this.sim);
+    if (this.sim && !this.loop.running) this.renderer.render(this.sim, performance.now(), this.ghostPose());
   }
 
   /** Live GPU resource counts (debug: the memory e2e test checks they stay flat across level loads). */
   debugMemory(): { geometries: number; textures: number } {
     return this.renderer.memory;
+  }
+
+  /** Debug (e2e): which ghost is shown and how many of its balls are visible. */
+  debugGhost(): { kind: GhostKind | null; visibleBalls: number } {
+    return { kind: this.ghostKind, visibleBalls: this.renderer.ghostVisibleBalls() };
   }
 
   dispose(): void {

@@ -1,5 +1,5 @@
 import { Icon } from '../Icon';
-import { formatTime } from '../format';
+import { formatDiff, formatTime } from '../format';
 
 /** Stars are a reward, never a warning: empty ones are just faint. */
 function Stars({ count }: { count: 1 | 2 | 3 }) {
@@ -20,6 +20,8 @@ export function ResultOverlay(p: {
   moves: number;
   stars?: 1 | 2 | 3;
   record?: boolean;
+  /** Time minus the previous personal best; only when there was one. */
+  diffMs?: number;
   hint?: string;
   hasNext: boolean;
   /** The next level is in a world that opens once this world is finished. */
@@ -36,7 +38,13 @@ export function ResultOverlay(p: {
         {p.won && p.record && <span class="badge-record">Yeni rekor</span>}
         {p.won ? (
           <div class="stats">
-            <div class="stat"><b>{formatTime(p.timeMs)}</b><span>süre</span></div>
+            <div class="stat">
+              <b>{formatTime(p.timeMs)}</b>
+              <span>süre</span>
+              {p.diffMs !== undefined && (
+                <span class={p.diffMs <= -5 ? 'diff better' : 'diff'}>{formatDiff(p.diffMs)}</span>
+              )}
+            </div>
             <div class="stat"><b>{p.moves}</b><span>hamle</span></div>
           </div>
         ) : (

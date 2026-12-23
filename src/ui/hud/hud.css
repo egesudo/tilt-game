@@ -65,6 +65,13 @@
 .gauge { display: flex; align-items: center; gap: var(--space-2); font-variant-numeric: tabular-nums; font-size: var(--fs-5); font-weight: 700; }
 .gauge-dial { position: relative; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-soft); }
 .gauge-dial::before { content: ''; position: absolute; inset: 14px; border-radius: 50%; border: 1.5px solid var(--board-edge); }
+.gauge-ghost {
+  position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  border: 2px solid #b89cff; background: rgba(184, 156, 255, 0.35); transition: transform 100ms linear;
+}
+.btn.how { min-height: var(--touch); min-width: var(--touch); padding: 0 var(--space-4); font-size: var(--fs-5); }
+.stat .diff { font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.stat .diff.better { color: var(--success); }
 .gauge-bubble {
   position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
   background: var(--accent); transition: transform 100ms linear;

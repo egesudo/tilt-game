@@ -7,6 +7,9 @@ export function BottomBar(p: {
   parMoves?: number;
   tilt: Signal<{ x: number; y: number; total: number }>;
   maxTiltDeg: number;
+  ghostTilt?: Signal<{ x: number; y: number } | null>;
+  /** Shown after repeated failures: plays the solution ghost. */
+  onHow?: () => void;
 }) {
   return (
     <footer class="bar bottom" data-ui>
@@ -15,7 +18,12 @@ export function BottomBar(p: {
         {p.moves.value} hamle
         {p.parMoves !== undefined && <span class="par">/ {p.parMoves}</span>}
       </span>
-      <TiltGauge tilt={p.tilt} maxDeg={p.maxTiltDeg} />
+      {p.onHow && (
+        <button class="btn secondary how" onClick={p.onHow} aria-label="Nasıl yapılır?">
+          <Icon name="route" size={18} /> Nasıl yapılır?
+        </button>
+      )}
+      <TiltGauge tilt={p.tilt} maxDeg={p.maxTiltDeg} ghost={p.ghostTilt} />
     </footer>
   );
 }

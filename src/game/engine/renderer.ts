@@ -197,6 +197,13 @@ export class Renderer {
     this.ghostView?.set(ghost, kind);
   }
 
+  /** Ghost balls currently drawn (debug). */
+  ghostVisibleBalls(): number {
+    const v = this.ghostView;
+    if (!v || !v.root.visible) return 0;
+    return v.balls().filter((m) => m.visible).length;
+  }
+
   private clearBoard(): void {
     this.ghostView?.dispose();
     this.ghostView = null;

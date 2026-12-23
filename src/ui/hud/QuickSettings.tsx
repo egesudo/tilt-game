@@ -33,6 +33,10 @@ export function QuickSettings(p: { settings: Settings; onChange: (s: Settings) =
         <input type="checkbox" checked={s.invertX} onChange={(e) => set({ invertX: (e.target as HTMLInputElement).checked })} />
       </label>
       <label>
+        Hayalet
+        <input type="checkbox" checked={s.ghost} onChange={(e) => set({ ghost: (e.target as HTMLInputElement).checked })} />
+      </label>
+      <label>
         İleri-geri ters
         <input type="checkbox" checked={s.invertY} onChange={(e) => set({ invertY: (e.target as HTMLInputElement).checked })} />
       </label>

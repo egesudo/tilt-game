@@ -8,8 +8,9 @@ import hand from 'lucide-static/icons/hand.svg?raw';
 import arrowRight from 'lucide-static/icons/arrow-right.svg?raw';
 import x from 'lucide-static/icons/x.svg?raw';
 import star from 'lucide-static/icons/star.svg?raw';
+import route from 'lucide-static/icons/route.svg?raw';
 
-const ICONS = { pause, play, rotateCcw, settings, crosshair, smartphone, hand, arrowRight, x, star } as const;
+const ICONS = { pause, play, rotateCcw, settings, crosshair, smartphone, hand, arrowRight, x, star, route } as const;
 export type IconName = keyof typeof ICONS;
 
 const sized = (svg: string, size: number) =>

@@ -1,11 +1,16 @@
 import { useSignal } from '@preact/signals';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { CONFIG } from '../game/config';
 import { Game } from '../game/game';
 import type { LevelData } from '../game/level/schema';
 import { starsFor } from '../game/rules/scoring';
 import { isWorldUnlocked } from '../game/rules/unlock';
 import { loadProgress, recordResult, saveProgress, type Progress } from '../game/store/progress';
 import { loadSettings, saveSettings, type Settings } from '../game/store/settings';
+import { addFailure, clearFailures, countsAsFailure, loadFailures } from '../game/store/failures';
+import { GhostStore, idbBackend } from '../game/store/ghosts';
+import { decodeGhost, fromBase64 } from '../game/replay/codec';
+import { loadSolutions } from '../levels/solutions';
 import { LAB, WORLDS } from '../levels';
 import { colourHintText } from './format';
 import { BottomBar } from './hud/BottomBar';
@@ -47,7 +52,24 @@ export function App() {
   const hintTimer = useRef(0);
   const [progress, setProgress] = useState<Progress>(() => loadProgress(localStorage));
   const progressRef = useRef(progress);
-  const [result, setResult] = useState<{ stars: 1 | 2 | 3; record: boolean } | null>(null);
+  const [result, setResult] = useState<{ stars: 1 | 2 | 3; record: boolean; diffMs?: number } | null>(null);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  /** Personal-best ghosts; none in the lab (nothing is saved there) or without IndexedDB. */
+  const store = useMemo(() => {
+    if (LAB_MODE) return new GhostStore(null);
+    try {
+      return new GhostStore(idbBackend());
+    } catch {
+      return new GhostStore(null);
+    }
+  }, []);
+  const [fails, setFails] = useState(0);
+  /** The level has a designer solution (known once the failure threshold is reached). */
+  const [hasSolution, setHasSolution] = useState(false);
+  const [solving, setSolving] = useState(false);
+  const solvingRef = useRef(false);
+  solvingRef.current = solving;
   const entry = ENTRIES[index];
   const level = entry.level;
   const nextEntry = ENTRIES[index + 1];
@@ -72,10 +94,37 @@ export function App() {
     return () => g.dispose();
   }, []);
 
+  /** Shows the stored personal-best ghost, unless it is switched off or the solution ghost is playing. */
+  const showRecordGhost = (g = game) => {
+    if (!g || solvingRef.current) return;
+    if (!settingsRef.current.ghost || LAB_MODE) {
+      g.setGhost(null, 'record');
+      return;
+    }
+    const id = level.id;
+    void store.load(level).then((ghost) => {
+      if (g.level?.id !== id || solvingRef.current || !settingsRef.current.ghost) return;
+      g.setGhost(ghost, 'record');
+    });
+  };
+
+  useEffect(() => {
+    if (fails < CONFIG.ghost.failThreshold) return;
+    const id = level.id;
+    void loadSolutions()
+      .then((all) => setHasSolution(!!all[id]))
+      .catch(() => setHasSolution(false));
+  }, [fails >= CONFIG.ghost.failThreshold, index]);
+
   useEffect(() => {
     if (!game) return;
     game.loadLevel(level);
     setResult(null);
+    solvingRef.current = false;
+    setSolving(false);
+    setHasSolution(false);
+    setFails(loadFailures(localStorage, level.id));
+    showRecordGhost(game);
     if (level.hint) showHint(level.hint.tr, 4000);
     let colourHintShown = false;
     return game.on((e) => {
@@ -87,32 +136,64 @@ export function App() {
           showHint(colourHintText(color), 3000);
         }
       }
+      if (e.type === 'levelFailed') setFails(addFailure(localStorage, level.id));
       if (e.type === 'levelWon') {
         const stars = starsFor(e, level.par);
+        clearFailures(localStorage, level.id);
+        setFails(0);
+        solvingRef.current = false;
+        setSolving(false);
         if (LAB_MODE) {
           setResult({ stars, record: false });
+          game.setGhost(null, 'record');
           return;
         }
+        const before = progressRef.current.levels[level.id]?.bestTimeMs;
         const r = recordResult(progressRef.current, level.id, { timeMs: e.timeMs, moves: e.moves, stars });
         progressRef.current = r.progress;
         saveProgress(localStorage, r.progress);
         setProgress(r.progress);
-        setResult({ stars, record: r.improved.stars || r.improved.time || r.improved.moves });
+        setResult({
+          stars,
+          record: r.improved.stars || r.improved.time || r.improved.moves,
+          diffMs: before === undefined ? undefined : e.timeMs - before,
+        });
+        const run = game.lastWin();
+        // The next try races the best run: the new one if it was faster, else the stored one.
+        void (run ? store.offer(level, run) : Promise.resolve(false)).then(() => showRecordGhost(game));
       }
     });
   }, [game, index]);
 
   const restart = () => {
+    if (game && countsAsFailure('restart', game.status)) setFails(addFailure(localStorage, level.id));
     game?.restart();
     setResult(null);
     hint.value = null;
   };
   const next = () => setIndex((i) => Math.min(i + 1, ENTRIES.length - 1));
   const changeSettings = (s: Settings) => {
+    const ghostChanged = s.ghost !== settingsRef.current.ghost;
     setSettings(s);
+    settingsRef.current = s;
     saveSettings(localStorage, s);
     game?.setSettings(s);
+    if (ghostChanged) showRecordGhost();
   };
+  /** "Nasıl yapılır?": start over with the designer's solution playing alongside. Not a failure. */
+  const showHow = async () => {
+    const id = level.id;
+    const entry = (await loadSolutions())[id];
+    const ghost = entry ? await decodeGhost(fromBase64(entry.ghost)) : null;
+    if (!game || !ghost || game.level?.id !== id) return;
+    solvingRef.current = true;
+    setSolving(true);
+    game.setGhost(ghost, 'solution');
+    game.restart();
+    setResult(null);
+    hint.value = null;
+  };
+  const offerHow = fails >= CONFIG.ghost.failThreshold && hasSolution && !solving;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -141,7 +222,16 @@ export function App() {
         <canvas ref={canvasRef} aria-label="Oyun masası" />
         {hint.value && <div class="hint" role="status">{hint.value}</div>}
       </div>
-      {hud && <BottomBar moves={hud.moves} parMoves={level.par?.moves} tilt={hud.tiltDeg} maxTiltDeg={level.board.maxTiltDeg} />}
+      {hud && (
+        <BottomBar
+          moves={hud.moves}
+          parMoves={level.par?.moves}
+          tilt={hud.tiltDeg}
+          maxTiltDeg={level.board.maxTiltDeg}
+          ghostTilt={hud.ghostTilt}
+          onHow={offerHow ? () => void showHow() : undefined}
+        />
+      )}
       {game && <Joystick view={game.joystick} />}
 
       {hud && (status === 'won' || status === 'failed') && (
@@ -151,6 +241,7 @@ export function App() {
           moves={hud.moves.value}
           stars={result?.stars}
           record={result?.record}
+          diffMs={result?.diffMs}
           hint={level.hint?.tr}
           hasNext={!!nextEntry}
           nextLocked={nextLocked}

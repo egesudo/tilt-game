@@ -14,3 +14,11 @@ export function formatTime(ms: number): string {
 export function colourHintText(color: BallColor): string {
   return `Bu delik yalnızca ${BALL_SYMBOL[color]} ${BALL_NAME_TR[color]} topu alır.`;
 }
+
+/** Difference to the personal best, rounded to 10 ms: −0.42 s (U+2212), +1.10 s, 0.00 s. */
+export function formatDiff(ms: number): string {
+  const cs = Math.round(Math.abs(ms) / 10);
+  const text = `${(cs / 100).toFixed(2)} s`;
+  if (cs === 0) return text;
+  return ms < 0 ? `\u2212${text}` : `+${text}`;
+}
