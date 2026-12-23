@@ -10,6 +10,7 @@ import { loadProgress, recordResult, saveProgress, type Progress } from '../game
 import { loadSettings, saveSettings, type Settings } from '../game/store/settings';
 import { addFailure, clearFailures, countsAsFailure, loadFailures } from '../game/store/failures';
 import { GhostStore, idbBackend } from '../game/store/ghosts';
+import { safeStorage } from '../game/store/safe-storage';
 import { decodeGhost, fromBase64 } from '../game/replay/codec';
 import { loadSolutions } from '../levels/solutions';
 import { LAB, WORLDS } from '../levels';
@@ -37,6 +38,7 @@ const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
 /** `?lab`: one level per mechanic, all open, nothing saved. */
 const LAB_MODE = params.has('lab') && LAB.length > 0;
+const storage = safeStorage();
 /** The worlds the shell shows: the lab is one world of its own. */
 const SHELL_WORLDS: World[] = LAB_MODE ? [{ id: 'w1', levels: LAB }] : WORLDS;
 
@@ -61,7 +63,7 @@ export function App() {
   const rootRef = useRef<HTMLDivElement>(null);
   const [game, setGame] = useState<Game | null>(null);
   const [settings, setSettings] = useState<Settings>(() => {
-    const s = loadSettings(localStorage);
+    const s = loadSettings(storage);
     setLang(s.lang);
     markReduced(s.reducedEffects);
     return s;
@@ -70,7 +72,7 @@ export function App() {
   /** A thunk, so a hint on screen follows a language switch. */
   const hint = useSignal<(() => string) | null>(null);
   const hintTimer = useRef(0);
-  const [progress, setProgress] = useState<Progress>(() => loadProgress(localStorage));
+  const [progress, setProgress] = useState<Progress>(() => loadProgress(storage));
   const progressRef = useRef(progress);
   const ctx = (): ShellCtx => ({ worlds: SHELL_WORLDS, progress: progressRef.current, lab: LAB_MODE });
   const [boot] = useState(() => {
@@ -180,7 +182,7 @@ export function App() {
       solvingRef.current = false;
       setSolving(false);
       setHasSolution(false);
-      setFails(loadFailures(localStorage, level.id));
+      setFails(loadFailures(storage, level.id));
       showRecordGhost(game);
       const levelHint = level.hint;
       if (levelHint) showHint(() => pick(levelHint), 4000);
@@ -195,10 +197,10 @@ export function App() {
           showHint(() => colourHintText(color), 3000);
         }
       }
-      if (e.type === 'levelFailed') setFails(addFailure(localStorage, level.id));
+      if (e.type === 'levelFailed') setFails(addFailure(storage, level.id));
       if (e.type === 'levelWon') {
         const stars = starsFor(e, level.par);
-        clearFailures(localStorage, level.id);
+        clearFailures(storage, level.id);
         setFails(0);
         solvingRef.current = false;
         setSolving(false);
@@ -210,7 +212,7 @@ export function App() {
         const before = progressRef.current.levels[level.id]?.bestTimeMs;
         const r = recordResult(progressRef.current, level.id, { timeMs: e.timeMs, moves: e.moves, stars });
         progressRef.current = r.progress;
-        saveProgress(localStorage, r.progress);
+        saveProgress(storage, r.progress);
         setProgress(r.progress);
         setResult({
           stars,
@@ -231,7 +233,7 @@ export function App() {
   }, [game, routeLevelId, index]);
 
   const restart = () => {
-    if (game && countsAsFailure('restart', game.status)) setFails(addFailure(localStorage, level.id));
+    if (game && countsAsFailure('restart', game.status)) setFails(addFailure(storage, level.id));
     game?.restart();
     setResult(null);
     hint.value = null;
@@ -245,7 +247,7 @@ export function App() {
     markReduced(s.reducedEffects);
     setSettings(s);
     settingsRef.current = s;
-    saveSettings(localStorage, s);
+    saveSettings(storage, s);
     game?.setSettings(s);
     // Applies to the player's level even while the settings screen covers it (not to the menu demo).
     if (ghostChanged && game?.level && !game.isDemo) showRecordGhost();

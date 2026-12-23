@@ -120,3 +120,26 @@ test('memory stays flat over menu and level round trips', async ({ page }) => {
   expect(first.geometries).toBeGreaterThan(0);
   expect(second).toEqual(first);
 });
+
+test('a reload does not seed the history again', async ({ page }) => {
+  await page.goto('./?debug');
+  await expect(page.locator('.level-name')).toHaveText('Eğ');
+  const before = await page.evaluate(() => history.length);
+  await page.reload();
+  await expect(page.locator('.level-name')).toHaveText('Eğ');
+  expect(await page.evaluate(() => history.length)).toBe(before);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Başlangıç' })).toBeVisible();
+});
+
+test('blocked site storage still opens level 1', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
+  });
+  await page.goto('./?debug');
+  await expect(page.locator('.level-name')).toHaveText('Eğ');
+});

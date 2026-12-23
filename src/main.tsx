@@ -5,6 +5,7 @@ import '@fontsource/dm-sans/700.css';
 import './ui/tokens.css';
 import { render } from 'preact';
 import { initPhysics } from './game/physics/world';
+import { safeStorage } from './game/store/safe-storage';
 import { loadSettings } from './game/store/settings';
 import { setLang, t } from './i18n';
 
@@ -20,7 +21,7 @@ async function boot() {
 boot().catch((err) => {
   console.error(err);
   try {
-    setLang(loadSettings(localStorage).lang);
+    setLang(loadSettings(safeStorage()).lang);
   } catch {
     // No storage: the default language stays.
   }
