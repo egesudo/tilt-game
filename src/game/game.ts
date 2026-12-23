@@ -7,6 +7,7 @@ import { Renderer } from './engine/renderer';
 import { AudioEngine } from './audio/engine';
 import { FeelDirector } from './feel/director';
 import { vibrate } from './feel/haptics';
+import { UNLOCK_EVENTS } from './feel/unlock';
 import { InputManager, type InputSource } from './input/manager';
 import type { LevelData } from './level/schema';
 import { inputAt, type LoadOptions } from './replay/autopilot';
@@ -83,8 +84,7 @@ export class Game {
     this.feel = new FeelDirector(this.audio, this.renderer, (p) => vibrate(p));
     this.feel.setSettings(settings);
     // Sound may only start on a gesture: the first tap or key anywhere (menu buttons, the motion card, the board).
-    window.addEventListener('pointerdown', this.onGesture, true);
-    window.addEventListener('keydown', this.onGesture, true);
+    for (const e of UNLOCK_EVENTS) window.addEventListener(e, this.onGesture, true);
     document.addEventListener('visibilitychange', this.onVisibility);
     this.governor = forced ? null : new QualityGovernor(tier, window.devicePixelRatio || 1);
     this.hud.quality.value = this.renderer.quality;
@@ -306,8 +306,7 @@ export class Game {
   }
 
   dispose(): void {
-    window.removeEventListener('pointerdown', this.onGesture, true);
-    window.removeEventListener('keydown', this.onGesture, true);
+    for (const e of UNLOCK_EVENTS) window.removeEventListener(e, this.onGesture, true);
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.audio.dispose();
     this.loop.stop();

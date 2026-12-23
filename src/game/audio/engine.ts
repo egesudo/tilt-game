@@ -4,7 +4,8 @@ import type { RollFloor } from '../sim/hits';
 import { VoiceLimiter } from './limiter';
 import { m1 } from './music';
 import { makeRoll, type RollVoice } from './rolling';
-import { cueLength, playCue } from './sfx';
+import { fadeIn } from './fade';
+import { cueLength, cuePriority, playCue } from './sfx';
 import { impulse, type Kit, noiseBuffer } from './synth';
 
 type Ctor = typeof AudioContext;
@@ -104,8 +105,7 @@ export class AudioEngine {
     if (!ctx || ctx.state !== 'running' || !this.g) return;
     const now = ctx.currentTime;
     const t = now + 0.01 + (cue.delayS ?? 0);
-    const loud = 'strength' in cue ? cue.strength : 1;
-    if (!this.limiter.admit(loud, t + cueLength(cue), now)) return;
+    if (!this.limiter.admit(cuePriority(cue), t + cueLength(cue), now)) return;
     playCue(this.g.kit, cue, t);
   }
 
@@ -126,8 +126,7 @@ export class AudioEngine {
     if (!ctx || !this.g) return;
     if (on && !this.music) {
       const bus = ctx.createGain();
-      bus.gain.value = 0;
-      bus.gain.linearRampToValueAtTime(1, ctx.currentTime + 2);
+      fadeIn(bus.gain, ctx.currentTime, 2);
       bus.connect(this.g.mus);
       const m = m1(ctx, bus);
       m.tick();

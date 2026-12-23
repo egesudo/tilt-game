@@ -140,5 +140,23 @@ export function playCue(k: Kit, c: Cue, t: number): void {
   }
 }
 
-/** How long a cue sounds, for the voice limiter. */
-export const cueLength = (c: Cue): number => (c.kind === 'win' || c.kind === 'record' ? 3 : 2);
+/** How long a cue holds a voice slot (s): about as long as it is heard, reverb tail included. */
+export function cueLength(c: Cue): number {
+  switch (c.kind) {
+    case 'knock':
+      return c.surface === 'metal' ? 0.9 : 0.5;
+    case 'land':
+      return 0.4;
+    case 'win':
+    case 'record':
+      return 3;
+    default:
+      return 2;
+  }
+}
+
+/** Voice-limiter rank: hits by strength (0–1), event sounds above any hit, the win and record tunes above all. */
+export function cuePriority(c: Cue): number {
+  if (c.kind === 'knock' || c.kind === 'land') return c.strength;
+  return c.kind === 'win' || c.kind === 'record' ? 3 : 2;
+}
