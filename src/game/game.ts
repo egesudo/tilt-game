@@ -5,6 +5,8 @@ import { QualityGovernor, startTier, tierFromUrl, type Tier } from './engine/qua
 import type { GhostKind } from './engine/ghostView';
 import { Renderer } from './engine/renderer';
 import { AudioEngine } from './audio/engine';
+import { FeelDirector } from './feel/director';
+import { vibrate } from './feel/haptics';
 import { InputManager, type InputSource } from './input/manager';
 import type { LevelData } from './level/schema';
 import { inputAt, type LoadOptions } from './replay/autopilot';
@@ -45,6 +47,10 @@ export class Game {
   private readonly renderer: Renderer;
   /** Live sound synthesis (silent until the first gesture). */
   readonly audio = new AudioEngine();
+  /** Events → sound, vibration and effects. */
+  readonly feel: FeelDirector;
+  private readonly onGesture = (): void => this.feel.unlock();
+  private readonly onVisibility = (): void => this.feel.visibility(document.hidden);
   private readonly input: InputManager;
   private readonly loop: Loop;
   private sim: Simulation | null = null;
@@ -74,6 +80,12 @@ export class Game {
     setReducedEffects(settings.reducedEffects);
     const tier = startTier(forced, settings.reducedEffects);
     this.renderer = new Renderer(canvas, { tier });
+    this.feel = new FeelDirector(this.audio, { shake: () => {}, burst: () => {} }, (p) => vibrate(p));
+    this.feel.setSettings(settings);
+    // Sound may only start on a gesture: the first tap or key anywhere (menu buttons, the motion card, the board).
+    window.addEventListener('pointerdown', this.onGesture, true);
+    window.addEventListener('keydown', this.onGesture, true);
+    document.addEventListener('visibilitychange', this.onVisibility);
     this.governor = forced ? null : new QualityGovernor(tier, window.devicePixelRatio || 1);
     this.hud.quality.value = this.renderer.quality;
     this.input = new InputManager(inputEl, settings);
@@ -96,6 +108,8 @@ export class Game {
     this.sim?.dispose();
     this.sim = new Simulation(level);
     this.autopilot = opts.autopilot ?? null;
+    this.feel.setLevel(level, this.autopilot !== null);
+    this.feel.frame(null);
     this.recorder = this.autopilot ? null : new GhostRecorder(level);
     this.boardClock = 0;
     this.recorder?.sample(this.sim, 0);
@@ -124,6 +138,7 @@ export class Game {
   /** Stops the loop and releases the screen without pausing the run (screens draw over the last frame). */
   freeze(): void {
     this.loop.stop();
+    this.feel.frame(null);
     this.awake.disable();
   }
 
@@ -165,6 +180,7 @@ export class Game {
     if (this.hud.paused.value) return;
     this.hud.paused.value = true;
     this.loop.stop();
+    this.feel.frame(null);
     this.awake.disable();
   }
 
@@ -181,6 +197,7 @@ export class Game {
 
   setSettings(s: Settings): void {
     this.input.setSettings(s);
+    this.feel.setSettings(s);
     if (s.reducedEffects === this.reduced) return;
     this.reduced = s.reducedEffects;
     // Board animations read this when a board is built, so they follow from the next level.
@@ -208,6 +225,7 @@ export class Game {
     else if (before !== 'won' && before !== 'failed') this.boardClock += dt * 1000;
     this.recorder?.sample(sim, this.boardClock);
     if (events.some((e) => e.type === 'levelWon')) this.won = this.recorder?.finish(sim) ?? null;
+    this.feel.onStep(events);
     for (const e of events) for (const l of this.listeners) l(e);
     if (sim.status !== before) this.pushHud();
     this.hudAcc += dt;
@@ -260,6 +278,8 @@ export class Game {
       const prev = this.hud.ghostTilt.value;
       if (!prev || Math.abs(prev.x - next.x) > 0.2 || Math.abs(prev.y - next.y) > 0.2) this.hud.ghostTilt.value = next;
     }
+    const st = this.sim.status;
+    this.feel.frame(this.hud.paused.value || st === 'won' || st === 'failed' ? null : this.sim.feel());
     this.renderer.render(this.sim, now, pose);
   }
 
@@ -286,6 +306,9 @@ export class Game {
   }
 
   dispose(): void {
+    window.removeEventListener('pointerdown', this.onGesture, true);
+    window.removeEventListener('keydown', this.onGesture, true);
+    document.removeEventListener('visibilitychange', this.onVisibility);
     this.audio.dispose();
     this.loop.stop();
     this.awake.dispose();
