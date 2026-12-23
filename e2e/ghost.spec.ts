@@ -42,7 +42,10 @@ test('the ghost setting hides the record ghost', async ({ page }) => {
   await page.getByRole('button', { name: /Baştan oyna|Tekrar/ }).click();
   await expect.poll(async () => (await ghostInfo(page)).kind).toBe('record');
   await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Ayarlar' }).click();
   await page.getByLabel('Hayalet').uncheck();
+  await page.getByRole('button', { name: 'Geri' }).click();
+  await expect(page.getByRole('heading', { name: 'Duraklatıldı' })).toBeVisible();
   await expect.poll(async () => (await ghostInfo(page)).kind).toBe(null);
   await page.reload();
   await ready(page);

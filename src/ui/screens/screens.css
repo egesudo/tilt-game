@@ -58,3 +58,23 @@
   .world-list { grid-template-columns: repeat(3, 1fr); }
   .level-grid { grid-template-columns: repeat(5, 1fr); }
 }
+
+/* Settings screen */
+.settings-body { display: flex; flex-direction: column; gap: var(--space-5); width: min(560px, 100%); margin: 0 auto; }
+.settings-section { display: flex; flex-direction: column; gap: var(--space-3); background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-soft); padding: var(--space-4) var(--space-5); }
+.settings-section h2 { margin: 0; font-family: var(--font-display); font-weight: 900; font-size: var(--fs-3); }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--touch); }
+.setting-row input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--accent); }
+.setting-row input[type='range'] { width: min(220px, 50%); accent-color: var(--accent); }
+.setting-note { margin: 0; color: var(--text-muted); font-size: var(--fs-5); }
+.segmented.two { grid-template-columns: repeat(2, 1fr); }
+.segmented button { min-height: var(--touch); color: var(--text); }
+
+/* Reduced effects (setting or OS preference): no transitions or CSS animations anywhere. */
+html[data-reduced] *, html[data-reduced] *::before, html[data-reduced] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

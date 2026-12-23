@@ -27,6 +27,7 @@ import { ResultOverlay } from './hud/ResultOverlay';
 import { TopBar } from './hud/TopBar';
 import { LevelGrid } from './screens/LevelGrid';
 import { Menu } from './screens/Menu';
+import { SettingsScreen } from './screens/SettingsScreen';
 import { WorldSelect, worldName } from './screens/WorldSelect';
 import './hud/hud.css';
 import './screens/screens.css';
@@ -49,6 +50,11 @@ const ENTRIES: Entry[] = SHELL_WORLDS.flatMap((w, wi) =>
 );
 const ALL_LEVELS = ENTRIES.map((e) => e.level);
 
+/** `<html data-reduced>`: CSS turns screen transitions and animations off while it is set. */
+function markReduced(on: boolean): void {
+  document.documentElement.toggleAttribute('data-reduced', on);
+}
+
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -56,6 +62,7 @@ export function App() {
   const [settings, setSettings] = useState<Settings>(() => {
     const s = loadSettings(localStorage);
     setLang(s.lang);
+    markReduced(s.reducedEffects);
     return s;
   });
   const askMotion = useSignal(false);
@@ -234,11 +241,13 @@ export function App() {
   const changeSettings = (s: Settings) => {
     const ghostChanged = s.ghost !== settingsRef.current.ghost;
     if (s.lang !== settingsRef.current.lang) setLang(s.lang);
+    markReduced(s.reducedEffects);
     setSettings(s);
     settingsRef.current = s;
     saveSettings(localStorage, s);
     game?.setSettings(s);
-    if (ghostChanged && onLevel) showRecordGhost();
+    // Applies to the player's level even while the settings screen covers it (not to the menu demo).
+    if (ghostChanged && game?.level && !game.isDemo) showRecordGhost();
   };
   /** "Nasıl yapılır?": start over with the designer's solution playing alongside. Not a failure. */
   const showHow = async () => {
@@ -313,15 +322,19 @@ export function App() {
             nextLocked={nextLocked}
             onNext={next}
             onRetry={restart}
+            onLevels={back}
           />
         )}
         {onLevel && hud?.paused.value && (
           <PauseMenu
-            settings={settings}
-            onSettings={changeSettings}
             onResume={() => game!.resume()}
             onRestart={restart}
             onCalibrate={() => { game!.calibrate(); game!.resume(); }}
+            onSettings={() => {
+              resumeRef.current = level.id;
+              navigate({ name: 'settings' });
+            }}
+            onExit={back}
           />
         )}
         {onLevel && askMotion.value && (
@@ -346,7 +359,17 @@ export function App() {
         )}
       </div>
 
-      {route.name === 'menu' && <Menu onPlay={() => navigate({ name: 'play' })} />}
+      {route.name === 'menu' && (
+        <Menu onPlay={() => navigate({ name: 'play' })} onSettings={() => navigate({ name: 'settings' })} />
+      )}
+      {route.name === 'settings' && (
+        <SettingsScreen
+          settings={settings}
+          onChange={changeSettings}
+          onBack={back}
+          onCalibrate={resumeRef.current && game?.level?.id === resumeRef.current ? () => game.calibrate() : undefined}
+        />
+      )}
       {route.name === 'play' && (
         <WorldSelect
           cards={worldCards(shellCtx)}

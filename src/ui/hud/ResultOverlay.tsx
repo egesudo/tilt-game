@@ -29,6 +29,8 @@ export function ResultOverlay(p: {
   nextLocked?: boolean;
   onNext: () => void;
   onRetry: () => void;
+  /** Back to the level grid. */
+  onLevels: () => void;
 }) {
   const canGoOn = p.won && p.hasNext && !p.nextLocked;
   return (
@@ -67,6 +69,9 @@ export function ResultOverlay(p: {
               <Icon name="rotateCcw" size={20} /> {p.won ? t('result.replay') : t('result.retry')}
             </button>
           )}
+          <button class="btn ghost" onClick={p.onLevels}>
+            <Icon name="layoutGrid" size={20} /> {t('result.levels')}
+          </button>
         </div>
       </div>
     </div>
