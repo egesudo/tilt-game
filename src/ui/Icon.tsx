@@ -9,8 +9,11 @@ import arrowRight from 'lucide-static/icons/arrow-right.svg?raw';
 import x from 'lucide-static/icons/x.svg?raw';
 import star from 'lucide-static/icons/star.svg?raw';
 import route from 'lucide-static/icons/route.svg?raw';
+import lock from 'lucide-static/icons/lock.svg?raw';
+import arrowLeft from 'lucide-static/icons/arrow-left.svg?raw';
+import layoutGrid from 'lucide-static/icons/layout-grid.svg?raw';
 
-const ICONS = { pause, play, rotateCcw, settings, crosshair, smartphone, hand, arrowRight, x, star, route } as const;
+const ICONS = { pause, play, rotateCcw, settings, crosshair, smartphone, hand, arrowRight, x, star, route, lock, arrowLeft, layoutGrid } as const;
 export type IconName = keyof typeof ICONS;
 
 const sized = (svg: string, size: number) =>

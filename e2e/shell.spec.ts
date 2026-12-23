@@ -1,0 +1,122 @@
+import { expect, test, type Page } from '@playwright/test';
+
+type TiltWindow = Window & {
+  __tilt?: {
+    isDemo: boolean;
+    hud: { status: { value: string }; timeMs: { value: number } };
+    debugMemory(): { geometries: number; textures: number };
+  };
+  __mark?: number;
+};
+
+const ready = (page: Page) => page.waitForFunction(() => !!(window as unknown as TiltWindow).__tilt);
+const hud = (page: Page) =>
+  page.evaluate(() => {
+    const g = (window as unknown as TiltWindow).__tilt!;
+    return { status: g.hud.status.value, timeMs: g.hud.timeMs.value, demo: g.isDemo };
+  });
+const stored = (page: Page) =>
+  page.evaluate(() => ({ progress: localStorage.getItem('tilt.progress.v1'), fails: localStorage.getItem('tilt.fails.v1') }));
+
+async function winLevel1(page: Page) {
+  await page.waitForTimeout(400);
+  await page.keyboard.down('ArrowUp');
+  await expect(page.getByRole('heading', { name: 'Harika!' })).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.up('ArrowUp');
+}
+
+test('first open goes straight to level 1', async ({ page }) => {
+  await page.goto('./?debug');
+  await expect(page.locator('.level-name')).toHaveText('Eğ');
+  expect(page.url()).toMatch(/#\/level\/w1-01$/);
+});
+
+test('after a finished level the app opens to the menu', async ({ page }) => {
+  await page.goto('./?debug');
+  await ready(page);
+  await winLevel1(page);
+  await page.goto('./?debug');
+  await expect(page.getByRole('button', { name: 'Oyna' })).toBeVisible();
+  await expect.poll(async () => (await hud(page)).demo).toBe(true);
+});
+
+test('menu to level by taps, then back climbs one screen at a time', async ({ page }) => {
+  await page.goto('./?debug');
+  await ready(page);
+  await winLevel1(page);
+  await page.goto('./?debug#/');
+  await page.evaluate(() => ((window as unknown as TiltWindow).__mark = 1));
+  await page.getByRole('button', { name: 'Oyna' }).click();
+  await expect(page.getByRole('heading', { name: 'Dünyalar' })).toBeVisible();
+  await page.getByRole('button', { name: /Başlangıç/ }).click();
+  await expect(page.getByRole('heading', { name: 'Başlangıç' })).toBeVisible();
+  await page.getByRole('button', { name: /1-2/ }).click();
+  await expect(page.locator('.level-name')).toHaveText('Yavaş gir');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Başlangıç' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Dünyalar' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Oyna' })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as TiltWindow).__mark)).toBe(1);
+});
+
+test('first open seeds the way back', async ({ page }) => {
+  await page.goto('./?debug');
+  await expect(page.locator('.level-name')).toHaveText('Eğ');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Başlangıç' })).toBeVisible();
+});
+
+test('a locked level link opens its world grid', async ({ page }) => {
+  await page.goto('./?debug#/level/w1-03');
+  await expect(page.getByRole('heading', { name: 'Başlangıç' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /1-3/ })).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('the menu demo plays and wins without touching progress', async ({ page }) => {
+  await page.goto('./?debug#/');
+  await ready(page);
+  await expect.poll(async () => (await hud(page)).status, { timeout: 15_000 }).toBe('won');
+  expect(await stored(page)).toEqual({ progress: null, fails: null });
+});
+
+test('back in the middle of a run', async ({ page }) => {
+  await page.goto('./?debug');
+  await ready(page);
+  await page.waitForTimeout(400);
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(400);
+  await page.goBack();
+  await page.keyboard.up('ArrowUp');
+  await expect(page.getByRole('heading', { name: 'Başlangıç' })).toBeVisible();
+  const a = (await hud(page)).timeMs;
+  await page.waitForTimeout(600);
+  expect((await hud(page)).timeMs).toBe(a);
+  await page.waitForTimeout(3000);
+  expect(await stored(page)).toEqual({ progress: null, fails: null });
+});
+
+test('memory stays flat over menu and level round trips', async ({ page }) => {
+  await page.goto('./?debug&quality=low');
+  await ready(page);
+  const round = () =>
+    page.evaluate(async () => {
+      const w = window as unknown as TiltWindow;
+      const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      for (let i = 0; i < 10; i++) {
+        location.hash = '#/';
+        await new Promise((r) => setTimeout(r, 120));
+        await frame();
+        location.hash = '#/level/w1-01';
+        await frame();
+        await frame();
+      }
+      await new Promise((r) => setTimeout(r, 300));
+      return w.__tilt!.debugMemory();
+    });
+  const first = await round();
+  const second = await round();
+  expect(first.geometries).toBeGreaterThan(0);
+  expect(second).toEqual(first);
+});

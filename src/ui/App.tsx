@@ -3,8 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../game/config';
 import { Game } from '../game/game';
 import type { LevelData } from '../game/level/schema';
+import { prefersReducedMotion } from '../game/look/motion';
 import { starsFor } from '../game/rules/scoring';
-import { isWorldUnlocked } from '../game/rules/unlock';
+import { isWorldUnlocked, type World } from '../game/rules/unlock';
 import { loadProgress, recordResult, saveProgress, type Progress } from '../game/store/progress';
 import { loadSettings, saveSettings, type Settings } from '../game/store/settings';
 import { addFailure, clearFailures, countsAsFailure, loadFailures } from '../game/store/failures';
@@ -12,20 +13,30 @@ import { GhostStore, idbBackend } from '../game/store/ghosts';
 import { decodeGhost, fromBase64 } from '../game/replay/codec';
 import { loadSolutions } from '../levels/solutions';
 import { LAB, WORLDS } from '../levels';
+import { demoItems, runDemo } from './demo';
 import { colourHintText } from './format';
 import { pick, setLang, t } from '../i18n';
+import { ancestors, initialRoute, type ShellCtx } from './router';
+import { levelTiles, worldCards } from './select';
+import { useRoute } from './useRoute';
 import { BottomBar } from './hud/BottomBar';
 import { Joystick } from './hud/Joystick';
 import { MotionPermission } from './hud/MotionPermission';
 import { PauseMenu } from './hud/PauseMenu';
 import { ResultOverlay } from './hud/ResultOverlay';
 import { TopBar } from './hud/TopBar';
+import { LevelGrid } from './screens/LevelGrid';
+import { Menu } from './screens/Menu';
+import { WorldSelect, worldName } from './screens/WorldSelect';
 import './hud/hud.css';
+import './screens/screens.css';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
 /** `?lab`: one level per mechanic, all open, nothing saved. */
 const LAB_MODE = params.has('lab') && LAB.length > 0;
+/** The worlds the shell shows: the lab is one world of its own. */
+const SHELL_WORLDS: World[] = LAB_MODE ? [{ id: 'w1', levels: LAB }] : WORLDS;
 
 interface Entry {
   level: LevelData;
@@ -33,20 +44,15 @@ interface Entry {
   code: string;
 }
 
-const ENTRIES: Entry[] = LAB_MODE
-  ? LAB.map((level, i) => ({ level, world: -1, code: `L-${i + 1}` }))
-  : WORLDS.flatMap((w, wi) => w.levels.map((level, li) => ({ level, world: wi, code: `${wi + 1}-${li + 1}` })));
-
-function initialLevelIndex(): number {
-  const i = ENTRIES.findIndex((e) => e.level.id === params.get('level'));
-  return i >= 0 ? i : 0;
-}
+const ENTRIES: Entry[] = SHELL_WORLDS.flatMap((w, wi) =>
+  w.levels.map((level, li) => ({ level, world: wi, code: LAB_MODE ? `L-${li + 1}` : `${wi + 1}-${li + 1}` })),
+);
+const ALL_LEVELS = ENTRIES.map((e) => e.level);
 
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [game, setGame] = useState<Game | null>(null);
-  const [index, setIndex] = useState(initialLevelIndex);
   const [settings, setSettings] = useState<Settings>(() => {
     const s = loadSettings(localStorage);
     setLang(s.lang);
@@ -58,6 +64,21 @@ export function App() {
   const hintTimer = useRef(0);
   const [progress, setProgress] = useState<Progress>(() => loadProgress(localStorage));
   const progressRef = useRef(progress);
+  const ctx = (): ShellCtx => ({ worlds: SHELL_WORLDS, progress: progressRef.current, lab: LAB_MODE });
+  const [boot] = useState(() => {
+    const initial = initialRoute({ ...ctx(), hash: location.hash, levelParam: params.get('level') });
+    return { initial, seed: ancestors(initial, ctx()) };
+  });
+  const { route, navigate, back } = useRoute(boot.initial, boot.seed, ctx);
+  const routeLevelId = route.name === 'level' ? route.id : null;
+  /** The level shown in the HUD: the routed one, or the last one played while another screen is up. */
+  const [index, setIndex] = useState(() => Math.max(0, ENTRIES.findIndex((e) => e.level.id === routeLevelId)));
+  if (routeLevelId && ENTRIES[index]?.level.id !== routeLevelId) {
+    const i = ENTRIES.findIndex((e) => e.level.id === routeLevelId);
+    if (i >= 0) setIndex(i);
+  }
+  /** Set by the pause menu's "Ayarlar": coming back to this level keeps the paused run. */
+  const resumeRef = useRef<string | null>(null);
   const [result, setResult] = useState<{ stars: 1 | 2 | 3; record: boolean; diffMs?: number } | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -81,6 +102,7 @@ export function App() {
   const nextEntry = ENTRIES[index + 1];
   const nextLocked = !!nextEntry && nextEntry.world !== entry.world && !LAB_MODE && !isWorldUnlocked(WORLDS, nextEntry.world, progress);
   const canAdvance = !!nextEntry && !nextLocked;
+  const onLevel = route.name === 'level';
 
   const showHint = (text: () => string, ms: number) => {
     hint.value = text;
@@ -94,7 +116,7 @@ export function App() {
     if (DEBUG) {
       const w = window as unknown as { __tilt: Game; __tiltLevels: LevelData[] };
       w.__tilt = g;
-      w.__tiltLevels = ENTRIES.map((e) => e.level);
+      w.__tiltLevels = ALL_LEVELS;
     }
     setGame(g);
     return () => g.dispose();
@@ -102,14 +124,14 @@ export function App() {
 
   /** Shows the stored personal-best ghost, unless it is switched off or the solution ghost is playing. */
   const showRecordGhost = (g = game) => {
-    if (!g || solvingRef.current) return;
+    if (!g || g.isDemo || solvingRef.current) return;
     if (!settingsRef.current.ghost || LAB_MODE) {
       g.setGhost(null, 'record');
       return;
     }
     const id = level.id;
     void store.load(level).then((ghost) => {
-      if (g.level?.id !== id || solvingRef.current || !settingsRef.current.ghost) return;
+      if (g.level?.id !== id || g.isDemo || solvingRef.current || !settingsRef.current.ghost) return;
       g.setGhost(ghost, 'record');
     });
   };
@@ -124,19 +146,39 @@ export function App() {
       .catch(() => setHasSolution(false));
   }, [fails >= CONFIG.ghost.failThreshold, index]);
 
+  // The menu: the demo plays the levels by their solutions behind it (still with reduced effects).
+  const demoStill = settings.reducedEffects || prefersReducedMotion();
   useEffect(() => {
-    if (!game) return;
-    game.loadLevel(level);
-    setResult(null);
-    solvingRef.current = false;
-    setSolving(false);
-    setHasSolution(false);
-    setFails(loadFailures(localStorage, level.id));
-    showRecordGhost(game);
-    const levelHint = level.hint;
-    if (levelHint) showHint(() => pick(levelHint), 4000);
+    if (!game || route.name !== 'menu') return;
+    const stop = runDemo(
+      { loadLevel: (l, o) => game.loadLevel(l, o), on: (cb) => game.on(cb), timeMs: () => game.hud.timeMs.value },
+      loadSolutions().then((sol) => demoItems(ALL_LEVELS, sol)),
+      { still: demoStill, pauseMs: CONFIG.ui.demoPauseMs, maxMs: CONFIG.ui.demoMaxMs },
+    );
+    return () => {
+      stop();
+      game.freeze();
+    };
+  }, [game, route.name === 'menu', demoStill]);
+
+  // A level: load it (or keep the paused run when coming back from settings) and listen to it.
+  useEffect(() => {
+    if (!game || !routeLevelId || level.id !== routeLevelId) return;
+    const keep = resumeRef.current === level.id && game.level?.id === level.id && !game.isDemo;
+    resumeRef.current = null;
+    if (!keep) {
+      game.loadLevel(level);
+      setResult(null);
+      solvingRef.current = false;
+      setSolving(false);
+      setHasSolution(false);
+      setFails(loadFailures(localStorage, level.id));
+      showRecordGhost(game);
+      const levelHint = level.hint;
+      if (levelHint) showHint(() => pick(levelHint), 4000);
+    }
     let colourHintShown = false;
-    return game.on((e) => {
+    const off = game.on((e) => {
       if (e.type === 'ballSkimmed' && level.id === 'w1-02') showHint(() => t('hint.skim'), 2000);
       if (e.type === 'ballRejected' && !colourHintShown) {
         const color = level.holes.find((h) => h.id === e.holeId)?.color;
@@ -172,7 +214,13 @@ export function App() {
         void (run ? store.offer(level, run) : Promise.resolve(false)).then(() => showRecordGhost(game));
       }
     });
-  }, [game, index]);
+    return () => {
+      off();
+      // Leaving the level (back, "Çık", another screen): the run stops where it is, nothing is saved.
+      game.freeze();
+      hint.value = null;
+    };
+  }, [game, routeLevelId, index]);
 
   const restart = () => {
     if (game && countsAsFailure('restart', game.status)) setFails(addFailure(localStorage, level.id));
@@ -180,7 +228,9 @@ export function App() {
     setResult(null);
     hint.value = null;
   };
-  const next = () => setIndex((i) => Math.min(i + 1, ENTRIES.length - 1));
+  const next = () => {
+    if (nextEntry) navigate({ name: 'level', id: nextEntry.level.id }, { replace: true });
+  };
   const changeSettings = (s: Settings) => {
     const ghostChanged = s.ghost !== settingsRef.current.ghost;
     if (s.lang !== settingsRef.current.lang) setLang(s.lang);
@@ -188,14 +238,14 @@ export function App() {
     settingsRef.current = s;
     saveSettings(localStorage, s);
     game?.setSettings(s);
-    if (ghostChanged) showRecordGhost();
+    if (ghostChanged && onLevel) showRecordGhost();
   };
   /** "Nasıl yapılır?": start over with the designer's solution playing alongside. Not a failure. */
   const showHow = async () => {
     const id = level.id;
-    const entry = (await loadSolutions())[id];
-    const ghost = entry ? await decodeGhost(fromBase64(entry.ghost)) : null;
-    if (!game || !ghost || game.level?.id !== id) return;
+    const sol = (await loadSolutions())[id];
+    const ghost = sol ? await decodeGhost(fromBase64(sol.ghost)) : null;
+    if (!game || !ghost || game.level?.id !== id || game.isDemo) return;
     solvingRef.current = true;
     setSolving(true);
     game.setGhost(ghost, 'solution');
@@ -208,6 +258,10 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!game || e.repeat) return;
+      if (!onLevel) {
+        if (e.code === 'Escape' && route.name !== 'menu') back();
+        return;
+      }
       // Keys aimed at a focused control (e.g. Enter on "Sonraki") are that control's business.
       if ((e.target as Element | null)?.closest?.('button, input, select, a')) return;
       if (e.code === 'KeyR') restart();
@@ -218,76 +272,98 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [game, index, canAdvance]);
+  }, [game, index, canAdvance, route]);
 
   const hud = game?.hud;
   const status = hud?.status.value;
+  const shellCtx = ctx();
 
   return (
-    <div class="screen play-area" ref={rootRef}>
-      {hud && (
-        <TopBar code={entry.code} name={pick(level.name)} timeMs={hud.timeMs} onPause={() => game!.pause()} />
-      )}
-      <div class="stage">
-        <canvas ref={canvasRef} aria-label={t('a11y.board')} />
-        {hint.value && <div class="hint" role="status">{hint.value()}</div>}
-      </div>
-      {hud && (
-        <BottomBar
-          moves={hud.moves}
-          parMoves={level.par?.moves}
-          tilt={hud.tiltDeg}
-          maxTiltDeg={level.board.maxTiltDeg}
-          ghostTilt={hud.ghostTilt}
-          onHow={offerHow ? () => void showHow() : undefined}
-        />
-      )}
-      {game && <Joystick view={game.joystick} />}
-
-      {hud && (status === 'won' || status === 'failed') && (
-        <ResultOverlay
-          won={status === 'won'}
-          timeMs={hud.timeMs.value}
-          moves={hud.moves.value}
-          stars={result?.stars}
-          record={result?.record}
-          diffMs={result?.diffMs}
-          hint={level.hint && pick(level.hint)}
-          hasNext={!!nextEntry}
-          nextLocked={nextLocked}
-          onNext={next}
-          onRetry={restart}
-        />
-      )}
-      {hud?.paused.value && (
-        <PauseMenu
-          settings={settings}
-          onSettings={changeSettings}
-          onResume={() => game!.resume()}
-          onRestart={restart}
-          onCalibrate={() => { game!.calibrate(); game!.resume(); }}
-        />
-      )}
-      {askMotion.value && (
-        <MotionPermission
-          onEnable={async () => {
-            askMotion.value = false;
-            await game?.inputManager.requestGyro();
-            game?.calibrate();
-          }}
-          onTouch={() => {
-            askMotion.value = false;
-            changeSettings({ ...settings, controlMode: 'touch' });
-          }}
-        />
-      )}
-      {DEBUG && hud && (
-        <div class="debug">
-          {hud.fps.value} fps · {hud.quality.value.tier} ×{hud.quality.value.dprCap} · {hud.source.value}
-          <br />
-          tilt {hud.tiltDeg.value.total.toFixed(1)}° · speed {hud.speed.value.toFixed(2)}
+    <>
+      <div class="screen play-area" ref={rootRef}>
+        {hud && onLevel && (
+          <TopBar code={entry.code} name={pick(level.name)} timeMs={hud.timeMs} onPause={() => game!.pause()} />
+        )}
+        <div class="stage">
+          <canvas ref={canvasRef} aria-label={t('a11y.board')} />
+          {onLevel && hint.value && <div class="hint" role="status">{hint.value()}</div>}
         </div>
+        {hud && onLevel && (
+          <BottomBar
+            moves={hud.moves}
+            parMoves={level.par?.moves}
+            tilt={hud.tiltDeg}
+            maxTiltDeg={level.board.maxTiltDeg}
+            ghostTilt={hud.ghostTilt}
+            onHow={offerHow ? () => void showHow() : undefined}
+          />
+        )}
+        {game && onLevel && <Joystick view={game.joystick} />}
+
+        {hud && onLevel && (status === 'won' || status === 'failed') && (
+          <ResultOverlay
+            won={status === 'won'}
+            timeMs={hud.timeMs.value}
+            moves={hud.moves.value}
+            stars={result?.stars}
+            record={result?.record}
+            diffMs={result?.diffMs}
+            hint={level.hint && pick(level.hint)}
+            hasNext={!!nextEntry}
+            nextLocked={nextLocked}
+            onNext={next}
+            onRetry={restart}
+          />
+        )}
+        {onLevel && hud?.paused.value && (
+          <PauseMenu
+            settings={settings}
+            onSettings={changeSettings}
+            onResume={() => game!.resume()}
+            onRestart={restart}
+            onCalibrate={() => { game!.calibrate(); game!.resume(); }}
+          />
+        )}
+        {onLevel && askMotion.value && (
+          <MotionPermission
+            onEnable={async () => {
+              askMotion.value = false;
+              await game?.inputManager.requestGyro();
+              game?.calibrate();
+            }}
+            onTouch={() => {
+              askMotion.value = false;
+              changeSettings({ ...settings, controlMode: 'touch' });
+            }}
+          />
+        )}
+        {DEBUG && hud && (
+          <div class="debug">
+            {hud.fps.value} fps · {hud.quality.value.tier} ×{hud.quality.value.dprCap} · {hud.source.value}
+            <br />
+            tilt {hud.tiltDeg.value.total.toFixed(1)}° · speed {hud.speed.value.toFixed(2)}
+          </div>
+        )}
+      </div>
+
+      {route.name === 'menu' && <Menu onPlay={() => navigate({ name: 'play' })} />}
+      {route.name === 'play' && (
+        <WorldSelect
+          cards={worldCards(shellCtx)}
+          lab={LAB_MODE}
+          onOpen={(world) => navigate({ name: 'world', world })}
+          onBack={back}
+        />
       )}
-    </div>
+      {route.name === 'world' && (
+        <LevelGrid
+          title={worldName(route.world, LAB_MODE)}
+          tiles={levelTiles(route.world, shellCtx)}
+          onOpen={(id) => navigate({ name: 'level', id })}
+          onBack={back}
+        />
+      )}
+    </>
   );
 }
+
