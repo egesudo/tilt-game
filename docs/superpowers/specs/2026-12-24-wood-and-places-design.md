@@ -1,6 +1,6 @@
 # TILT! — Gerçek ahşap oyuncak ve mekânlar — Tasarım
 
-Durum: kullanıcı onayı bekliyor. Ana belge: `2026-12-22-tilt-design.md`. Görünüm denemesi 2026-12-24'te yapıldı; kullanıcı "Yön doğru" dedi.
+Durum: kullanıcı onayladı ("Tasarımı onaylıyorum", 2026-12-24). Ana belge: `2026-12-22-tilt-design.md`. Görünüm denemesi 2026-12-24'te yapıldı; kullanıcı "Yön doğru" dedi.
 
 ## 1. Amaç ve neden
 
