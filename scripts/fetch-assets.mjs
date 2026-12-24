@@ -17,6 +17,64 @@ for (const [res, w] of [['2k', 2048], ['1k', 1024]]) {
   );
 }
 
+/**
+ * The sky place: a real sky photo (upper half kept) over a cloud sea built from that photo's own clouds,
+ * laid as several turned and scaled copies on a flat layer below the board (lower half).
+ */
+const mix = (a, b, t) => a + (b - a) * t;
+const clamp = (x) => Math.max(0, Math.min(1, x));
+// Cloud whiteness and brightness of the real sky photo at a direction (azimuth phi, zenith angle zeta).
+function sample(data, W, phi, zeta) {
+  const H = W / 2;
+  const u = (((phi / (2 * Math.PI)) % 1) + 1) % 1;
+  const v = Math.min(0.499, zeta / Math.PI);
+  const s = (Math.floor(v * H) * W + Math.floor(u * W)) * 3;
+  const r = data[s], g = data[s + 1], b = data[s + 2];
+  const lum = (r + g + b) / 3, sat = Math.max(r, g, b) - Math.min(r, g, b);
+  const m0 = clamp((lum - 140) / 90) * clamp(1 - sat / 100);
+  return [m0 * m0 * (3 - 2 * m0), lum];
+}
+// Several copies of the photo's clouds laid on one flat layer below, turned and scaled, so it is densely covered.
+const COPIES = [[1, 0, 0, 0], [0.7, 1.9, 0.6, -0.3], [1.4, 3.7, -0.5, 0.8], [0.55, 5.1, 1.1, 1.3], [1.15, 2.6, -1.2, -0.9]];
+function cloudSea(data, W) {
+  const H = W / 2;
+  const o = Buffer.from(data);
+for (let y = H / 2; y < H; y++) {
+  const elev = ((y + 0.5) / H - 0.5) * Math.PI; // below the horizon
+  const d = (y - H / 2 + 1) / (H / 2);
+  const r = 1 / Math.tan(elev);
+  for (let x = 0; x < W; x++) {
+    const phi = ((x + 0.5) / W) * 2 * Math.PI;
+    const px = r * Math.cos(phi), pz = r * Math.sin(phi);
+    let m = 0, lum = 200;
+    for (const [sc, rot, ox, oz] of COPIES) {
+      const qx = (px * Math.cos(rot) - pz * Math.sin(rot)) * sc + ox;
+      const qz = (px * Math.sin(rot) + pz * Math.cos(rot)) * sc + oz;
+      const [mk, lk] = sample(data, W, Math.atan2(qz, qx), Math.atan(Math.hypot(qx, qz)));
+      if (mk > m) { m = mk; lum = lk; }
+    }
+    const tex = 0.84 + 0.16 * (lum / 255);
+    const G = [176, 191, 216], C = [253, 253, 254];
+    const haze = Math.pow(1 - d, 5);
+    const hz = [230, 237, 246];
+    const i = (y * W + x) * 3;
+    for (let j = 0; j < 3; j++) o[i + j] = Math.round(mix(mix(G[j], C[j], m) * (m > 0.1 ? tex : 1), hz[j], haze));
+  }
+}
+  return o;
+}
+
+const PLACE_JOBS = [
+  // [output, source url, width, quality, build]
+  ...[['4k', 4096], ['2k', 2048]].map(([res, w]) => [
+    `assets/places/sky/sky_${res}.webp`,
+    `${PH}/HDRIs/extra/Tonemapped%20JPG/kloofendal_48d_partly_cloudy_puresky.jpg`,
+    w,
+    80,
+    cloudSea,
+  ]),
+];
+
 const cache = new Map();
 async function fetchBytes(url) {
   if (!cache.has(url)) {
@@ -33,6 +91,14 @@ for (const [out, url, width, quality, grey] of JOBS) {
   let img = sharp(await fetchBytes(url)).resize(width, width);
   if (grey) img = img.greyscale();
   const buf = await img.webp({ quality }).toBuffer();
+  await mkdir(dirname(join(ROOT, out)), { recursive: true });
+  await writeFile(join(ROOT, out), buf);
+  console.log(out, (buf.length / 1024).toFixed(0), 'KB');
+}
+for (const [out, url, width, quality, build] of PLACE_JOBS) {
+  if (only && !out.includes(only)) continue;
+  const raw = await sharp(await fetchBytes(url)).resize(width, width / 2).removeAlpha().raw().toBuffer();
+  const buf = await sharp(build(raw, width), { raw: { width, height: width / 2, channels: 3 } }).webp({ quality }).toBuffer();
   await mkdir(dirname(join(ROOT, out)), { recursive: true });
   await writeFile(join(ROOT, out), buf);
   console.log(out, (buf.length / 1024).toFixed(0), 'KB');

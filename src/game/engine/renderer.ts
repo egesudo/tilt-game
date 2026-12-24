@@ -5,6 +5,9 @@ import type { LevelData } from '../level/schema';
 import { TextureLibrary } from '../look/library';
 import { roundedBox } from '../look/shapes';
 import { applyWood, grainUV, loadWood, type WoodTextures } from '../look/wood';
+import type { PlaceId } from '../places/places';
+import { PLACE_SCENES, type PlaceScene } from '../places/scenes';
+import { PlaceLoader } from './placeLoader';
 import { createMaterials, createObjectView, type Materials, type ObjectView } from '../objects';
 import { createView as createHoleView } from '../objects/hole';
 import { PALETTE } from '../objects/materials';
@@ -52,6 +55,18 @@ export class Renderer implements FeelFx {
   private size = { w: 1, h: 1 };
   private readonly axis = new THREE.Vector3();
   private wood: WoodTextures | null = null;
+  private readonly hemi: THREE.HemisphereLight;
+  private readonly ground: THREE.Mesh;
+  private placeScene: PlaceScene | null = null;
+  /** Called when a place's panorama is put on screen. */
+  onPlaceShown: (() => void) | null = null;
+  private placeBg: THREE.Texture | null = null;
+  private placeEnv: THREE.WebGLRenderTarget | null = null;
+  private readonly places = new PlaceLoader<THREE.Texture>(
+    (id) => this.loadPlace(id),
+    (id, tex) => this.showPlace(id, tex),
+    (tex) => tex.dispose(),
+  );
   private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, opts: { tier?: Tier } = {}) {
@@ -74,7 +89,8 @@ export class Renderer implements FeelFx {
     this.startWood();
 
     // Warm, slightly low sun for long soft shadows; sky/ground fill keeps shadowed sides pastel.
-    this.scene.add(new THREE.HemisphereLight(L.hemiSky, L.hemiGround, L.hemiIntensity));
+    this.hemi = new THREE.HemisphereLight(L.hemiSky, L.hemiGround, L.hemiIntensity);
+    this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(L.sunColor, L.sunIntensity);
     this.sun.position.set(L.sunPos[0], L.sunPos[1], L.sunPos[2]);
     this.sun.castShadow = true;
@@ -84,6 +100,7 @@ export class Renderer implements FeelFx {
     this.applyShadowTier();
 
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: 0.1 }));
+    this.ground = ground;
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -1.6;
     ground.receiveShadow = true;
@@ -115,6 +132,61 @@ export class Renderer implements FeelFx {
         applyWood(this.mats, w);
       })
       .catch(() => {});
+  }
+
+/** Puts the toy in a place; until its panorama arrives (or if it never does) the flat backdrop stays. */
+  setPlace(id: PlaceId): void {
+    this.places.choose(id);
+  }
+
+  /** The place on screen, or null while the flat backdrop shows. */
+  get placeShown(): PlaceId | null {
+    return this.places.shown;
+  }
+
+  private loadPlace(id: PlaceId): Promise<THREE.Texture> {
+    const sc = PLACE_SCENES[id];
+    if (!sc || typeof document === 'undefined') return Promise.reject(new Error(`no scene for ${id}`));
+    return new THREE.TextureLoader().loadAsync(import.meta.env.BASE_URL + sc.file(this.tier));
+  }
+
+  private showPlace(id: PlaceId, tex: THREE.Texture): void {
+    const sc = PLACE_SCENES[id]!;
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    // Light and reflections come from a 1k copy: the generator sizes its cube from the source width,
+    // and a 4k source would cost a phone a long first frame for no visible gain in soft light.
+    const small = document.createElement('canvas');
+    small.width = 1024;
+    small.height = 512;
+    small.getContext('2d')!.drawImage(tex.image as CanvasImageSource, 0, 0, 1024, 512);
+    const envSrc = new THREE.CanvasTexture(small);
+    envSrc.mapping = THREE.EquirectangularReflectionMapping;
+    envSrc.colorSpace = THREE.SRGBColorSpace;
+    const pmrem = new THREE.PMREMGenerator(this.gl);
+    const env = pmrem.fromEquirectangular(envSrc);
+    pmrem.dispose();
+    envSrc.dispose();
+    this.placeBg?.dispose();
+    this.placeEnv?.dispose();
+    this.placeBg = tex;
+    this.placeEnv = env;
+    this.placeScene = sc;
+    const rot = THREE.MathUtils.degToRad(sc.rotationDeg);
+    this.scene.background = tex;
+    // The toy floats in a place: no table under it to catch a shadow.
+    this.ground.visible = false;
+    this.scene.environment = env.texture;
+    this.scene.backgroundRotation.set(0, rot, 0);
+    this.scene.environmentRotation.set(0, rot, 0);
+    this.scene.environmentIntensity = sc.envIntensity;
+    this.gl.toneMappingExposure = sc.exposure;
+    this.sun.color.setHex(sc.sunColor);
+    this.sun.intensity = sc.sunIntensity;
+    this.hemi.color.setHex(sc.hemiSky);
+    this.hemi.groundColor.setHex(sc.hemiGround);
+    this.hemi.intensity = sc.hemiIntensity;
+    this.onPlaceShown?.();
   }
 
   setQuality(tier: Tier, dprCap: number): void {
@@ -255,6 +327,10 @@ export class Renderer implements FeelFx {
     const r = visualRotation(sim.tilt, CONFIG.visualTiltFactor);
     this.axis.set(r.axis.x, r.axis.y, r.axis.z);
     this.boardGroup.quaternion.setFromAxisAngle(this.axis, r.angle);
+    const sc = this.placeScene;
+    if (sc && sc.driftDegPerSec && this.tier === 'high') {
+      this.scene.backgroundRotation.y = THREE.MathUtils.degToRad(sc.rotationDeg + (now / 1000) * sc.driftDegPerSec);
+    }
 
     const states = sim.objectStates();
     for (const [id, view] of this.views) view.update?.(states.get(id), now);
@@ -322,6 +398,9 @@ export class Renderer implements FeelFx {
 
   dispose(): void {
     this.disposed = true;
+    this.places.dispose();
+    this.placeBg?.dispose();
+    this.placeEnv?.dispose();
     if (this.wood) for (const t of Object.values(this.wood)) t.dispose();
     this.clearBoard();
     this.burstFx.dispose();

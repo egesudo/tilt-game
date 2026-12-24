@@ -6,12 +6,13 @@ import { Game } from '../game/game';
 import type { LevelData } from '../game/level/schema';
 import { prefersReducedMotion } from '../game/look/motion';
 import { starsFor } from '../game/rules/scoring';
-import { isWorldUnlocked, type World } from '../game/rules/unlock';
+import { isWorldUnlocked, totalStars, type World } from '../game/rules/unlock';
 import { loadProgress, recordResult, saveProgress, type Progress } from '../game/store/progress';
 import { loadSettings, saveSettings, type Settings } from '../game/store/settings';
 import { addFailure, clearFailures, countsAsFailure, loadFailures } from '../game/store/failures';
 import { GhostStore, idbBackend } from '../game/store/ghosts';
 import { safeStorage } from '../game/store/safe-storage';
+import { loadPlace } from '../game/store/place';
 import { decodeGhost, fromBase64 } from '../game/replay/codec';
 import { loadSolutions } from '../levels/solutions';
 import { LAB, WORLDS } from '../levels';
@@ -124,6 +125,7 @@ export function App() {
   useEffect(() => {
     const g = new Game(canvasRef.current!, rootRef.current!, settings);
     g.inputManager.onPermissionNeeded(() => (askMotion.value = true));
+    g.setPlace(loadPlace(storage, totalStars(progress)));
     if (DEBUG) {
       const w = window as unknown as { __tilt: Game; __tiltLevels: LevelData[]; __tiltAudio: Game['audio']; __tiltFeelLog: string[] };
       w.__tilt = g;

@@ -57,7 +57,8 @@ test('lab screenshots in high and low tier', async ({ browser }) => {
     for (let i = 1; i <= 10; i++) {
       const id = `lab-${String(i).padStart(2, '0')}`;
       await page.goto(`./?lab&level=${id}&quality=${tier}`);
-      await expect(page.locator('.level-code')).toHaveText(`L-${i}`);
+      // Software GL in CI uploads the 4k panorama and 2k wood slowly; a phone GPU does it in a frame.
+      await expect(page.locator('.level-code')).toHaveText(`L-${i}`, { timeout: 15_000 });
       await page.waitForTimeout(1500);
       await page.screenshot({ path: `e2e/__shots__/look-${tier}-${id}.png` });
     }

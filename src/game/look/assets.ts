@@ -17,5 +17,13 @@ const ash = (kind: string): AssetFile[] =>
 
 export const ASSETS: { wood: AssetSet; places: Partial<Record<PlaceId, AssetSet>> } = {
   wood: { files: [...ash('diff'), ...ash('nor'), ...ash('rough')] },
-  places: {},
+  places: {
+    sky: {
+      files: ['4k', '2k'].map((res) => ({
+        path: `assets/places/sky/sky_${res}.webp`,
+        source: 'https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky',
+        license: 'CC0' as const,
+      })),
+    },
+  },
 };
