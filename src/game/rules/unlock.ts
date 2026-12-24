@@ -21,7 +21,7 @@ export function isLevelUnlocked(worlds: readonly World[], worldIndex: number, le
   return finished(p, worlds[worldIndex].levels[levelIndex - 1].id);
 }
 
-/** For display only: stars never gate anything. */
+/** Stars never gate a level; they only open places (src/game/places/places.ts) to play in. */
 export function totalStars(p: Progress): number {
   return Object.values(p.levels).reduce((n, r) => n + r.stars, 0);
 }
