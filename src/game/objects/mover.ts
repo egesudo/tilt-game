@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { CONFIG } from '../config';
 import type { MoverObject } from '../level/schema';
 import { contactShadow } from '../look/contact';
-import { roundedBox, worldUV } from '../look/shapes';
+import { roundedBox } from '../look/shapes';
+import { grainUV } from '../look/wood';
 import type { PhysicsWorld } from '../physics/world';
 import { moverPose } from '../sim/kinematics';
 import { CONTACT_SPREAD } from './box';
@@ -59,7 +60,7 @@ export function createView(o: MoverObject, mats: Materials, boardWallHeight: num
   // Moving body with its contact shadow.
   const mover = new THREE.Group();
   const geo = roundedBox(o.size[0], h, o.size[1]);
-  worldUV(geo, CONFIG.look.tileUnits);
+  grainUV(geo);
   const body = new THREE.Mesh(geo, mats.surface(o.material, mats.block));
   body.position.y = h / 2;
   body.castShadow = true;

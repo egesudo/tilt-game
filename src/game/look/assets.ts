@@ -1,0 +1,19 @@
+/** Every downloaded image the game ships, with where it came from. Only CC0 or public-domain sources. */
+export interface AssetFile {
+  /** Path under public/ (served under the site's base path). */
+  path: string;
+  source: string;
+  license: 'CC0' | 'public domain';
+}
+export interface AssetSet {
+  files: AssetFile[];
+}
+
+const ASH = 'https://polyhaven.com/a/ash_veneer';
+const ash = (kind: string): AssetFile[] =>
+  ['2k', '1k'].map((res) => ({ path: `assets/wood/ash_${kind}_${res}.webp`, source: ASH, license: 'CC0' as const }));
+
+export const ASSETS: { wood: AssetSet; places: Record<string, AssetSet> } = {
+  wood: { files: [...ash('diff'), ...ash('nor'), ...ash('rough')] },
+  places: {},
+};

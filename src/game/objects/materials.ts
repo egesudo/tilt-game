@@ -81,20 +81,22 @@ export function createMaterials(tier: Tier = 'low', lib?: TextureLibrary): Mater
   const brushed = tex.get('brushed');
   const rampT = tex.get('ramp');
 
-  const board = new THREE.MeshStandardMaterial({ map: felt.map, normalMap: felt.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.95 });
+  // The high tier makes the wooden parts physical so the scanned wood can take a varnish (clearcoat).
+  const Wood = physical ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+  const board = new Wood({ map: felt.map, normalMap: felt.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.95 });
   // White-based felt: the terrain's vertex colours carry the board green and its height shading.
   const terrain = new THREE.MeshStandardMaterial({ map: feltN.map, normalMap: feltN.normal, normalScale: new THREE.Vector2(0.6, 0.6), vertexColors: true, roughness: 0.95 });
   addContourLines(terrain);
   const boardEdge = new THREE.MeshStandardMaterial({ color: PALETTE.boardEdge, roughness: 0.9 });
-  const wall = new THREE.MeshStandardMaterial({ map: woodT.map, normalMap: woodT.normal, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.62 });
-  const block = new THREE.MeshStandardMaterial({ map: woodT.map, normalMap: woodT.normal, normalScale: new THREE.Vector2(0.4, 0.4), color: 0xfff6ea, roughness: 0.5 });
+  const wall = new Wood({ map: woodT.map, normalMap: woodT.normal, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.62 });
+  const block = new Wood({ map: woodT.map, normalMap: woodT.normal, normalScale: new THREE.Vector2(0.4, 0.4), color: 0xfff6ea, roughness: 0.5 });
   const ramp = new THREE.MeshStandardMaterial({ map: rampT.map, normalMap: rampT.normal, roughness: 0.7, vertexColors: true });
   const contact = new THREE.MeshBasicMaterial({
     // No polygonOffset: at the camera's slant it would lift decals over the zone slabs above them.
     color: 0x1f2d25, vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide,
   });
   const groove = new THREE.MeshStandardMaterial({ color: 0x9dbba6, roughness: 1 });
-  const frame = new THREE.MeshStandardMaterial({ map: woodT.map, color: 0xe2c29a, roughness: 0.6 });
+  const frame = new Wood({ map: woodT.map, color: 0xe2c29a, roughness: 0.6 });
   const holeWall = new THREE.MeshStandardMaterial({ color: 0x3a4640, roughness: 1, side: THREE.BackSide });
   const holeBottom = new THREE.MeshBasicMaterial({ color: 0x14181c });
   const dome = physical

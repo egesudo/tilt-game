@@ -3,7 +3,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { CONFIG } from '../config';
 import type { LevelData } from '../level/schema';
 import { TextureLibrary } from '../look/library';
-import { roundedBox, worldUV } from '../look/shapes';
+import { roundedBox } from '../look/shapes';
+import { applyWood, grainUV, loadWood, type WoodTextures } from '../look/wood';
 import { createMaterials, createObjectView, type Materials, type ObjectView } from '../objects';
 import { createView as createHoleView } from '../objects/hole';
 import { PALETTE } from '../objects/materials';
@@ -50,6 +51,8 @@ export class Renderer implements FeelFx {
   private level: LevelData | null = null;
   private size = { w: 1, h: 1 };
   private readonly axis = new THREE.Vector3();
+  private wood: WoodTextures | null = null;
+  private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, opts: { tier?: Tier } = {}) {
     this.tier = opts.tier ?? 'high';
@@ -68,6 +71,7 @@ export class Renderer implements FeelFx {
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = L.envIntensity;
     pmrem.dispose();
+    this.startWood();
 
     // Warm, slightly low sun for long soft shadows; sky/ground fill keeps shadowed sides pastel.
     this.scene.add(new THREE.HemisphereLight(L.hemiSky, L.hemiGround, L.hemiIntensity));
@@ -92,6 +96,27 @@ export class Renderer implements FeelFx {
   }
 
   /** Switches tier and/or pixel-ratio cap; a tier change rebuilds materials and the board. */
+  /**
+   * Loads the scanned wood once, at the tier the game starts on; until it arrives (or if it never
+   * does) the board keeps its drawn surfaces and stays playable.
+   */
+  private startWood(): void {
+    if (typeof document === 'undefined') return;
+    const loader = new THREE.TextureLoader();
+    const aniso = Math.min(8, this.gl.capabilities.getMaxAnisotropy());
+    loadWood(this.tier, (u) => loader.loadAsync(u), import.meta.env.BASE_URL)
+      .then((w) => {
+        if (this.disposed) {
+          for (const t of Object.values(w)) t.dispose();
+          return;
+        }
+        for (const t of Object.values(w)) t.anisotropy = aniso;
+        this.wood = w;
+        applyWood(this.mats, w);
+      })
+      .catch(() => {});
+  }
+
   setQuality(tier: Tier, dprCap: number): void {
     this.dprCap = dprCap;
     if (tier !== this.tier) {
@@ -100,6 +125,7 @@ export class Renderer implements FeelFx {
       const oldLib = this.lib;
       this.lib = new TextureLibrary({ size: CONFIG.look.tiers[tier].textureSize });
       this.mats = createMaterials(tier, this.lib);
+      if (this.wood) applyWood(this.mats, this.wood);
       if (this.level) this.setLevel(this.level);
       oldMats.dispose();
       oldLib.dispose();
@@ -136,7 +162,7 @@ export class Renderer implements FeelFx {
     // The tray's base sits below the deepest pit and below the holes, so holes are real openings.
     const base = Math.min(minH < 0 ? minH - 0.05 : 0, -CONFIG.look.holeDepth - 0.05);
     const floorGeo = new THREE.BoxGeometry(w + 2 * t, 0.5, d + 2 * t);
-    worldUV(floorGeo, CONFIG.look.tileUnits);
+    grainUV(floorGeo);
     const floor = new THREE.Mesh(floorGeo, this.mats.felt);
     floor.position.y = base - 0.25;
     floor.receiveShadow = true;
@@ -150,6 +176,7 @@ export class Renderer implements FeelFx {
       top.geometry.dispose();
       top.geometry = cut;
     }
+    grainUV(top.geometry);
     top.receiveShadow = true;
     top.castShadow = true;
     this.boardGroup.add(top);
@@ -163,7 +190,7 @@ export class Renderer implements FeelFx {
     for (const [x, z, sx, sz] of rim) {
       // Wooden tray rim: rounded, grain in world units so every side reads the same.
       const geo = roundedBox(sx, h - base, sz);
-      worldUV(geo, CONFIG.look.tileUnits);
+      grainUV(geo);
       const m = new THREE.Mesh(geo, this.mats.wood);
       m.position.set(x, (h + base) / 2, z);
       m.castShadow = true;
@@ -294,6 +321,8 @@ export class Renderer implements FeelFx {
   }
 
   dispose(): void {
+    this.disposed = true;
+    if (this.wood) for (const t of Object.values(this.wood)) t.dispose();
     this.clearBoard();
     this.burstFx.dispose();
     this.ballGeo.dispose();

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { CONFIG } from '../config';
 import { contactShadow } from '../look/contact';
-import { roundedBox, worldUV } from '../look/shapes';
+import { roundedBox } from '../look/shapes';
+import { grainUV } from '../look/wood';
 import type { SurfaceMaterial } from '../level/schema';
 import type { PhysicsWorld } from '../physics/world';
 import type { Vec2 } from '../types';
@@ -38,7 +38,7 @@ export function createBoxMesh(pos: Vec2, size: Vec2, rotDeg: number, height: num
   group.position.set(pos[0], 0, -pos[1]);
   group.rotation.y = deg2rad(rotDeg);
   const geo = roundedBox(size[0], height, size[1]);
-  worldUV(geo, CONFIG.look.tileUnits);
+  grainUV(geo);
   const body = new THREE.Mesh(geo, material);
   body.position.y = height / 2;
   body.castShadow = true;

@@ -4,6 +4,7 @@ import type { ZoneObject } from '../level/schema';
 import { contactShadow } from '../look/contact';
 import { gridWithoutHoles, type HoleCut } from './board';
 import { worldUV } from '../look/shapes';
+import { grainUV } from '../look/wood';
 import type { Materials } from './materials';
 import type { ObjectView } from './view';
 
@@ -147,7 +148,7 @@ export function createView(
         const geo = new THREE.BoxGeometry(alongX ? a1 - a0 : f, SAND_FRAME_H, alongX ? f : a1 - a0);
         const [cx, cz] = at((a0 + a1) / 2, 0);
         geo.translate(cx, SAND_FRAME_H / 2, cz);
-        worldUV(geo, CONFIG.look.tileUnits);
+        grainUV(geo);
         const bar = new THREE.Mesh(geo, mats.frame);
         bar.castShadow = true;
         bar.receiveShadow = true;
