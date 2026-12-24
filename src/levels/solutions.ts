@@ -8,6 +8,8 @@ export interface SolutionEntry {
   moves: number;
   /** Base64 of `encodeGhost(recording of keys)`. */
   ghost: string;
+  /** World levels: share of 50 human-like perturbed replays that still win (`npm run solve`). */
+  tolerance?: number;
 }
 
 export type Solutions = Record<string, SolutionEntry>;

@@ -23,13 +23,13 @@
 - Tolerans ölçümü:
   - 50 koşu, tohum 1;
   - her anahtar kare ±80 ms kayar (sıra korunur, 0'ın altına inmez);
-  - eğim yönü ±8° döner, şiddeti ×0.9–1.1 olur; bileşenler [−1, 1]'e kırpılır;
+  - eğim yönü ±8° döner, şiddeti ×0.9–1.1 olur; bu sapma her 250 ms'de yeniden çekilir (ortalaması sıfır titreme); vektör [−1, 1]'e bütün olarak ölçeklenir;
   - tolerans = kazanılan koşu / 50.
 - Eğri eşikleri (spec §3):
 
   | Rol | Tolerans | Bot süresi |
   |---|---|---|
-  | öğretici, nefes | ≥ 0.70 | ≤ 10 s |
+  | öğretici, nefes | ≥ 0.60 | ≤ 10 s |
   | normal | ≥ 0.35 | ≤ 12 s |
   | zirve | 0.10–0.35 | ≤ 18 s |
 

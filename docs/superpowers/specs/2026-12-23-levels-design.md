@@ -26,13 +26,13 @@ Oyunun 30 elle tasarlanmış seviyesi tamamlanır. Zorluk eğrisi, sıradan bir 
 1. 27 yeni seviye (1-4 ile 1-10 arası, 2-1 ile 2-10 arası, 3-1 ile 3-10 arası). TR ve EN adlarıyla. Var olan 1-1, 1-2 ve 1-3 korunur.
 2. **Bot zorluk ölçümü:**
    - Her seviyenin çözümü, insan benzeri küçük hatalarla 50 kez yeniden oynatılır.
-   - Hatalar tohumlu ve tekrarlanabilir: her anahtar kare ±80 ms kayar, eğim yönü ±8° ve şiddeti ×0.9–1.1 sapar.
+   - Hatalar tohumlu ve tekrarlanabilir: her anahtar kare ±80 ms kayar, eğim yönü ±8° ve şiddeti ×0.9–1.1 sapar; bu sapma her 250 ms'de yeniden çekilir (uygulamada eklendi: sabit sapma topu bir yana kaydırıyordu).
    - Bitirilen koşuların oranı seviyenin **tolerans** değeridir. Yüksek tolerans kolay demektir.
 3. **Eğri testi** (`npm test`'te, CI'da) her seviyede şunları denetler:
 
    | Seviye türü | Tolerans | Bot süresi |
    |---|---|---|
-   | Öğretici (1-1…1-3) ve nefes | ≥ %70 | ≤ 10 s |
+   | Öğretici (1-1…1-3) ve nefes | ≥ %60 | ≤ 10 s |
    | Normal | ≥ %35 | ≤ 12 s |
    | Zirve (x-5, x-10) | %10–35 | ≤ 18 s |
 

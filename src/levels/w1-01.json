@@ -7,6 +7,6 @@
   "holes": [{ "id": "goal", "pos": [0, 7.2], "radius": 0.6, "kind": "goal" }],
   "objects": [],
   "goal": { "type": "allBallsInGoals" },
-  "par": { "moves": 1, "timeSec": 4 },
+  "par": { "moves": 2, "timeSec": 5 },
   "hint": { "tr": "Masayı ileri eğ, top deliğe yuvarlansın.", "en": "Tilt the board forward to roll the ball home." }
 }
