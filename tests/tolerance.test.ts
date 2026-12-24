@@ -6,6 +6,7 @@ import solutions from '../src/levels/solutions.json';
 import type { Keyframes, Solutions } from '../src/levels/solutions';
 import { validateLevel } from '../src/game/level/validate';
 import { centre, measureTolerance, perturb } from '../solver/tolerance';
+import { verdict } from '../solver/solve';
 
 beforeAll(() => initPhysics());
 const SOL = solutions as unknown as Solutions;
@@ -69,3 +70,10 @@ test('centring moves a late or early turn to the middle of its window', () => {
 test('a centred solution tolerates more than one on the edge of its window', () => {
   expect(measureTolerance(SNAKE, centre(SNAKE, EDGE))).toBeGreaterThan(measureTolerance(SNAKE, EDGE) + 0.2);
 }, 30_000);
+
+test('a replay ends lost when a ball leaves the board, won on a win, and goes on otherwise', () => {
+  expect(verdict([{ type: 'autoRestart' }])).toBe('failed');
+  expect(verdict([{ type: 'levelWon', timeMs: 1, moves: 1 }])).toBe('won');
+  expect(verdict([{ type: 'levelFailed', reason: 'trap', timeMs: 1, moves: 1 }])).toBe('failed');
+  expect(verdict([])).toBeNull();
+});

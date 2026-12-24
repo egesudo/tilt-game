@@ -2,7 +2,7 @@ import type { LevelData } from '../src/game/level/schema';
 import { rng } from '../src/game/look/noise';
 import { GhostRecorder } from '../src/game/replay/recorder';
 import type { Ghost } from '../src/game/replay/ghost';
-import { Simulation } from '../src/game/sim/simulation';
+import { Simulation, type SimEvent } from '../src/game/sim/simulation';
 import type { Keyframes } from '../src/levels/solutions';
 import { inputAt } from '../src/game/replay/autopilot';
 
@@ -14,6 +14,17 @@ const MAX_KEYS = 6;
 
 
 /** Plays a keyframe script headless and records its ghost (null unless won). */
+/**
+ * How one step's events end a scripted replay. A ball off the board counts as a loss: the game
+ * restarts the level and its autopilot from zero, so a script that only wins after a fall would
+ * loop that fall on screen.
+ */
+export function verdict(ev: SimEvent[]): 'won' | 'failed' | null {
+  if (ev.some((e) => e.type === 'levelWon')) return 'won';
+  if (ev.some((e) => e.type === 'levelFailed' || e.type === 'autoRestart')) return 'failed';
+  return null;
+}
+
 export function playKeys(
   level: LevelData,
   keys: Keyframes,
@@ -29,8 +40,8 @@ export function playKeys(
       const ev = sim.step(inputAt(keys, ms));
       ms += STEP_MS;
       rec.sample(sim, ms);
-      if (ev.some((e) => e.type === 'levelWon')) { result = 'won'; break; }
-      if (ev.some((e) => e.type === 'levelFailed')) { result = 'failed'; break; }
+      const v = verdict(ev);
+      if (v) { result = v; break; }
     }
     return { result, timeMs: sim.timeMs, moves: sim.moves, ghost: rec.finish(sim) };
   } finally {

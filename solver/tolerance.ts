@@ -2,6 +2,7 @@ import type { LevelData } from '../src/game/level/schema';
 import { rng } from '../src/game/look/noise';
 import { inputAt } from '../src/game/replay/autopilot';
 import { Simulation } from '../src/game/sim/simulation';
+import { verdict } from './solve';
 import type { Keyframes } from '../src/levels/solutions';
 
 const STEP_MS = 1000 / 120;
@@ -50,10 +51,9 @@ function wins(level: LevelData, keys: Keyframes, maxMs: number): { won: boolean;
   let ms = 0;
   try {
     while (ms < maxMs) {
-      sim.step(inputAt(keys, ms));
+      const v = verdict(sim.step(inputAt(keys, ms)));
       ms += STEP_MS;
-      if (sim.status === 'won') return { won: true, ms };
-      if (sim.status === 'failed') return { won: false, ms };
+      if (v) return { won: v === 'won', ms };
     }
     return { won: false, ms };
   } finally {

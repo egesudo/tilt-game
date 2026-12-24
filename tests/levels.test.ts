@@ -12,13 +12,18 @@ import { levelKey } from '../src/game/replay/key';
 
 beforeAll(() => initPhysics());
 
-const ALL: LevelData[] = [...WORLD1, ...LAB];
+const ALL: LevelData[] = [...WORLDS.flatMap((w) => w.levels), ...LAB];
 const SOLUTIONS = solutionsJson as unknown as Solutions;
 const keysOf = (id: string) => SOLUTIONS[id].keys;
 
 function play(level: number | LevelData, keys: Keyframes, maxSec: number) {
   return playKeys(typeof level === 'number' ? WORLD1[level] : level, keys, maxSec).result;
 }
+
+test('replay checks cover every world level and the lab', () => {
+  const ids = new Set(ALL.map((l) => l.id));
+  for (const l of [...WORLDS.flatMap((w) => w.levels), ...LAB]) expect(ids.has(l.id), l.id).toBe(true);
+});
 
 describe('solutions', () => {
   test('solution ghosts decode without DecompressionStream (older browsers)', async () => {
