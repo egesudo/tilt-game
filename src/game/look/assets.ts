@@ -23,21 +23,24 @@ export const ASSETS: { wood: AssetSet; places: Partial<Record<PlaceId, AssetSet>
         path: `assets/places/sky/sky_${res}.webp`,
         source: 'https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky',
         license: 'CC0' as const,
-      })),
+      }))
+        .concat({ path: 'assets/places/sky/thumb.webp', source: 'https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky', license: 'CC0' }),
     },
     mountain: {
       files: ['4k', '2k'].map((res) => ({
         path: `assets/places/mountain/mountain_${res}.webp`,
         source: 'https://polyhaven.com/a/kiara_8_sunset',
         license: 'CC0' as const,
-      })),
+      }))
+        .concat({ path: 'assets/places/mountain/thumb.webp', source: 'https://polyhaven.com/a/kiara_8_sunset', license: 'CC0' }),
     },
     space: {
       files: ['4k', '2k'].map((res) => ({
         path: `assets/places/space/space_${res}.webp`,
         source: 'https://polyhaven.com/a/rogland_clear_night',
         license: 'CC0' as const,
-      })),
+      }))
+        .concat({ path: 'assets/places/space/thumb.webp', source: 'https://polyhaven.com/a/rogland_clear_night', license: 'CC0' }),
     },
   },
 };

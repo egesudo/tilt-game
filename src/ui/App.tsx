@@ -12,13 +12,14 @@ import { loadSettings, saveSettings, type Settings } from '../game/store/setting
 import { addFailure, clearFailures, countsAsFailure, loadFailures } from '../game/store/failures';
 import { GhostStore, idbBackend } from '../game/store/ghosts';
 import { safeStorage } from '../game/store/safe-storage';
-import { loadPlace } from '../game/store/place';
+import { loadPlace, savePlace } from '../game/store/place';
+import { newlyUnlocked, type PlaceId } from '../game/places/places';
 import { decodeGhost, fromBase64 } from '../game/replay/codec';
 import { loadSolutions } from '../levels/solutions';
 import { LAB, WORLDS } from '../levels';
 import { demoItems, runDemo } from './demo';
 import { colourHintText } from './format';
-import { pick, setLang, t } from '../i18n';
+import { pick, setLang, t, type Key } from '../i18n';
 import { ancestors, initialRoute, type ShellCtx } from './router';
 import { levelTiles, worldCards } from './select';
 import { useRoute } from './useRoute';
@@ -31,6 +32,7 @@ import { TopBar } from './hud/TopBar';
 import { GoalPanel } from './hud/GoalPanel';
 import { LevelGrid } from './screens/LevelGrid';
 import { Menu } from './screens/Menu';
+import { PlacePicker } from './screens/PlacePicker';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { WorldSelect, worldName } from './screens/WorldSelect';
 import './hud/hud.css';
@@ -76,6 +78,7 @@ export function App() {
   const hintTimer = useRef(0);
   const [progress, setProgress] = useState<Progress>(() => loadProgress(storage));
   const progressRef = useRef(progress);
+  const [place, setPlace] = useState<PlaceId>(() => loadPlace(storage, totalStars(progress)));
   const ctx = (): ShellCtx => ({ worlds: SHELL_WORLDS, progress: progressRef.current, lab: LAB_MODE });
   const [boot] = useState(() => {
     const initial = initialRoute({ ...ctx(), hash: location.hash, levelParam: params.get('level') });
@@ -116,6 +119,13 @@ export function App() {
   const canAdvance = !!nextEntry && !nextLocked;
   const onLevel = route.name === 'level';
 
+  /** Puts the toy in a place and remembers it. */
+  const choosePlace = (id: PlaceId) => {
+    savePlace(storage, id);
+    setPlace(id);
+    game?.setPlace(id);
+  };
+
   const showHint = (text: () => string, ms: number) => {
     hint.value = text;
     clearTimeout(hintTimer.current);
@@ -125,7 +135,7 @@ export function App() {
   useEffect(() => {
     const g = new Game(canvasRef.current!, rootRef.current!, settings);
     g.inputManager.onPermissionNeeded(() => (askMotion.value = true));
-    g.setPlace(loadPlace(storage, totalStars(progress)));
+    g.setPlace(place);
     if (DEBUG) {
       const w = window as unknown as { __tilt: Game; __tiltLevels: LevelData[]; __tiltAudio: Game['audio']; __tiltFeelLog: string[] };
       w.__tilt = g;
@@ -215,11 +225,19 @@ export function App() {
           return;
         }
         const before = progressRef.current.levels[level.id]?.bestTimeMs;
+        const starsBefore = totalStars(progressRef.current);
         const r = recordResult(progressRef.current, level.id, { timeMs: e.timeMs, moves: e.moves, stars });
         // The record run only answers a stored best time beaten (not a first clear, not moves alone).
         if (before !== undefined && e.timeMs < before) game.feel.record();
         progressRef.current = r.progress;
         saveProgress(storage, r.progress);
+        // A new place opened: celebrate it and move the toy there (the player can switch back any time).
+        const opened = newlyUnlocked(starsBefore, totalStars(r.progress));
+        if (opened.length) {
+          const id = opened[opened.length - 1];
+          choosePlace(id);
+          showHint(() => t('place.new', { name: t(`place.${id}` as Key) }), CONFIG.ui.placeToastMs);
+        }
         setProgress(r.progress);
         setResult({
           stars,
@@ -379,7 +397,11 @@ export function App() {
       </div>
 
       {route.name === 'menu' && (
-        <Menu onPlay={() => navigate({ name: 'play' })} onSettings={() => navigate({ name: 'settings' })} />
+        <Menu
+          onPlay={() => navigate({ name: 'play' })}
+          onPlaces={() => navigate({ name: 'places' })}
+          onSettings={() => navigate({ name: 'settings' })}
+        />
       )}
       {route.name === 'settings' && (
         <SettingsScreen
@@ -390,6 +412,9 @@ export function App() {
           canVibrate={canVibrate()}
           onPreviewSound={() => game?.feel.preview()}
         />
+      )}
+      {route.name === 'places' && (
+        <PlacePicker chosen={place} stars={totalStars(progress)} onPick={choosePlace} onBack={back} />
       )}
       {route.name === 'play' && (
         <WorldSelect

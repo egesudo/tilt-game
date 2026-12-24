@@ -311,6 +311,7 @@ export class Game {
   /** Puts the toy in a place (its panorama loads in the background; play never waits for it). */
   setPlace(id: PlaceId): void {
     this.renderer.setPlace(id);
+    this.feel.setPlace(id);
   }
 
   /** The place on screen, or null while the flat backdrop shows. */

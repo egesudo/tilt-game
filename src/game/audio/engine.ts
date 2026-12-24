@@ -3,6 +3,8 @@ import type { Cue } from '../feel/reactions';
 import type { RollFloor } from '../sim/hits';
 import { VoiceLimiter } from './limiter';
 import { m1 } from './music';
+import { ambienceSpec, startAmbience } from './ambience';
+import type { PlaceId } from '../places/places';
 import { makeRoll, type RollVoice } from './rolling';
 import { fadeIn } from './fade';
 import { cueLength, cuePriority, playCue } from './sfx';
@@ -55,7 +57,8 @@ export class AudioEngine {
   private readonly limiter = new VoiceLimiter(CONFIG.audio.voices);
   private rolls: RollVoice[] = [];
   private lastRoll = 0;
-  private music: { bus: GainNode; timer: ReturnType<typeof setInterval> } | null = null;
+  private music: { bus: GainNode; timer: ReturnType<typeof setInterval>; stopAmb: (() => void) | null } | null = null;
+  private place: PlaceId | null = null;
 
   private get ctx(): AudioContext | null {
     return (this.g?.ctx as AudioContext | undefined) ?? null;
@@ -121,6 +124,16 @@ export class AudioEngine {
     this.rolls.forEach((r, i) => r.set(voices[i]?.floor ?? 'felt', i < n ? voices[i].level : 0, dt));
   }
 
+  /** Changes the place's sound bed; while music plays the old bed fades out and the new one in. */
+  setAmbience(id: PlaceId): void {
+    if (id === this.place) return;
+    this.place = id;
+    const ctx = this.ctx;
+    if (!ctx || !this.music) return;
+    this.music.stopAmb?.();
+    this.music.stopAmb = startAmbience(ctx, this.music.bus, ambienceSpec(id));
+  }
+
   setMusic(on: boolean): void {
     const ctx = this.ctx;
     if (!ctx || !this.g) return;
@@ -130,11 +143,12 @@ export class AudioEngine {
       bus.connect(this.g.mus);
       const m = m1(ctx, bus);
       m.tick();
-      this.music = { bus, timer: setInterval(() => m.tick(), 250) };
+      this.music = { bus, timer: setInterval(() => m.tick(), 250), stopAmb: this.place ? startAmbience(ctx, bus, ambienceSpec(this.place)) : null };
     } else if (!on && this.music) {
-      const { bus, timer } = this.music;
+      const { bus, timer, stopAmb } = this.music;
       this.music = null;
       clearInterval(timer);
+      stopAmb?.();
       const t = ctx.currentTime;
       bus.gain.cancelScheduledValues(t);
       bus.gain.setValueAtTime(bus.gain.value, t);

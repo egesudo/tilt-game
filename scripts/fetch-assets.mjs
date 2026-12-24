@@ -108,6 +108,9 @@ function deepSpace(data, W) {
   return o;
 }
 
+/** [place folder, unused, horizontal centre (0..1) of the picker picture] */
+const THUMBS = [['places/sky', 0, 0.42], ['places/mountain', 0, 0.42], ['places/space', 0, 0.62]];
+
 const PLACE_JOBS = [
   // [output, source url, width, quality, build]
   ...[['4k', 4096], ['2k', 2048]].map(([res, w]) => [
@@ -160,4 +163,15 @@ for (const [out, url, width, quality, build] of PLACE_JOBS) {
   await mkdir(dirname(join(ROOT, out)), { recursive: true });
   await writeFile(join(ROOT, out), buf);
   console.log(out, (buf.length / 1024).toFixed(0), 'KB');
+  if (width === 4096) {
+    // The picker's picture: a band around the horizon, the view the level intro shows.
+    const [, , thumbU] = THUMBS.find(([p]) => out.includes(p));
+    const thumb = await sharp(build(raw, width), { raw: { width, height: width / 2, channels: 3 } })
+      .extract({ left: Math.round(thumbU * width - 768), top: 640, width: 1536, height: 576 })
+      .resize(480, 180)
+      .webp({ quality: 78 })
+      .toBuffer();
+    await writeFile(join(dirname(join(ROOT, out)), 'thumb.webp'), thumb);
+    console.log(join(dirname(out), 'thumb.webp'), (thumb.length / 1024).toFixed(0), 'KB');
+  }
 }

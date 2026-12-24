@@ -11,6 +11,7 @@ const SAMPLES: [string, Route][] = [
   ['#/world/2', { name: 'world', world: 2 }],
   ['#/level/w1-03', { name: 'level', id: 'w1-03' }],
   ['#/settings', { name: 'settings' }],
+  ['#/places', { name: 'places' }],
 ];
 
 test('parseHash reads every route and rejects junk', () => {
@@ -69,6 +70,7 @@ test('ancestors climb one screen at a time', () => {
   const ctx = real();
   expect(ancestors({ name: 'level', id: 'w1-02' }, ctx)).toEqual([MENU, PLAY, { name: 'world', world: 1 }]);
   expect(ancestors({ name: 'world', world: 1 }, ctx)).toEqual([MENU, PLAY]);
+  expect(ancestors({ name: 'places' }, ctx)).toEqual([MENU]);
   expect(ancestors(PLAY, ctx)).toEqual([MENU]);
   expect(ancestors({ name: 'settings' }, ctx)).toEqual([MENU]);
   expect(ancestors(MENU, ctx)).toEqual([]);

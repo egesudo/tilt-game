@@ -5,6 +5,7 @@ import type { BallFeel, SimEvent } from '../sim/simulation';
 import { defaultSettings, type Settings } from '../store/settings';
 import { rollLevel } from './levels';
 import { type Cue, react } from './reactions';
+import type { PlaceId } from '../places/places';
 
 export interface FeelOut {
   unlock(): void;
@@ -14,6 +15,8 @@ export interface FeelOut {
   play(c: Cue): void;
   roll(v: { floor: RollFloor; level: number }[]): void;
   setMusic(on: boolean): void;
+  /** The place's sound bed; it plays on the music bus, so it follows the music rule. */
+  setAmbience(id: PlaceId): void;
   readonly state: string;
 }
 
@@ -88,6 +91,11 @@ export class FeelDirector {
 
   preview(): void {
     this.play({ kind: 'knock', surface: 'wood', strength: 0.55 });
+  }
+
+  /** The place the toy is in: its ambience plays whenever music may. */
+  setPlace(id: PlaceId): void {
+    this.out.setAmbience(id);
   }
 
   unlock(): void {
