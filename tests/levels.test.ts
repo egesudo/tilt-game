@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { initPhysics } from '../src/game/physics/world';
 import { Simulation } from '../src/game/sim/simulation';
-import { LAB, WORLD1 } from '../src/levels';
+import { LAB, WORLD1, WORLDS } from '../src/levels';
 import { validateLevel } from '../src/game/level/validate';
 import type { LevelData } from '../src/game/level/schema';
 import solutionsJson from '../src/levels/solutions.json';
@@ -73,6 +73,14 @@ describe('world 1', () => {
     expect(new Set(WORLD1.map((l) => l.name.en)).size).toBe(10);
     expect(names.every((n) => n.trim().length > 0)).toBe(true);
     expect(WORLD1.every((l) => l.board.width < l.board.depth)).toBe(true);
+  });
+
+  test.each([1, 2])('world %i has ten levels', (n) => {
+    const levels = WORLDS[n - 1].levels;
+    expect(levels.map((l) => l.id)).toEqual(Array.from({ length: 10 }, (_, i) => `w${n}-${String(i + 1).padStart(2, '0')}`));
+    expect(new Set(levels.map((l) => l.name.tr)).size).toBe(10);
+    expect(new Set(levels.map((l) => l.name.en)).size).toBe(10);
+    expect(levels.every((l) => l.board.width < l.board.depth)).toBe(true);
   });
 
   test('starts with the three tutorial levels in order', () => {

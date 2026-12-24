@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "id": "w2-08",
+  "name": {
+    "tr": "Kapı ve koridor",
+    "en": "Gate and path"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3.5,
+        -6.5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        0,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "w1",
+      "type": "wall",
+      "pos": [
+        -2.85,
+        -3
+      ],
+      "size": [
+        4.3,
+        0.4
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "w2",
+      "type": "wall",
+      "pos": [
+        2.85,
+        -3
+      ],
+      "size": [
+        4.3,
+        0.4
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "w3",
+      "type": "wall",
+      "pos": [
+        -0.7,
+        0.5
+      ],
+      "size": [
+        0.4,
+        7
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "w4",
+      "type": "wall",
+      "pos": [
+        0.7,
+        0.5
+      ],
+      "size": [
+        0.4,
+        7
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "m1",
+      "type": "mover",
+      "from": [
+        -2,
+        5
+      ],
+      "to": [
+        2,
+        5
+      ],
+      "size": [
+        1.6,
+        0.5
+      ],
+      "rotDeg": 0,
+      "periodSec": 3
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": { "moves": 2, "timeSec": 5 }
+}

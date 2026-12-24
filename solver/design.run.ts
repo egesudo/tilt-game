@@ -22,7 +22,7 @@ test.skipIf(!process.env.LEVELS && !process.env.LEVEL)('design', () => {
       console.log(`DESIGN ${id}: INVALID ${r.errors.map((e) => `${e.path}: ${e.message}`).join('; ')}`);
       continue;
     }
-    const found = searchSolution(r.level, { seed: 1, tries: Number(process.env.TRIES ?? 400), start: (solutions as unknown as Record<string, { keys: Keyframes }>)[id]?.keys ?? (starts as unknown as Record<string, Keyframes>)[id] });
+    const found = searchSolution(r.level, { seed: 1, tries: Number(process.env.TRIES ?? 400), start: (starts as unknown as Record<string, Keyframes>)[id] ?? (solutions as unknown as Record<string, { keys: Keyframes }>)[id]?.keys });
     if (!found) {
       console.log(`DESIGN ${id}: NO SOLUTION`);
       continue;

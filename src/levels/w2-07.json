@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "w2-07",
+  "name": {
+    "tr": "Pervane",
+    "en": "Propeller"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -6.5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "w1",
+      "type": "wall",
+      "pos": [
+        -3.5,
+        1
+      ],
+      "size": [
+        3,
+        0.4
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "w2",
+      "type": "wall",
+      "pos": [
+        3.5,
+        1
+      ],
+      "size": [
+        3,
+        0.4
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "s1",
+      "type": "spinner",
+      "pos": [
+        0,
+        1
+      ],
+      "length": 3.8,
+      "speedDeg": 60
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": { "moves": 2, "timeSec": 8 }
+}

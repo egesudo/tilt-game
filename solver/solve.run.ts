@@ -27,7 +27,10 @@ test('solve every level and record its solution ghost', async () => {
   const failed: string[] = [];
   const worldIds = new Set(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
   for (const level of [...WORLDS.flatMap((w) => w.levels), ...LAB]) {
-    const found = searchSolution(level, { seed: SEED, tries: TRIES, start: current[level.id]?.keys ?? (starts as unknown as Record<string, Keyframes>)[level.id] });
+    // A stored solution that no longer wins (the level changed) gives way to the designer's start keys.
+    const prev = current[level.id]?.keys;
+    const start = prev && playKeys(level, prev).result === 'won' ? prev : (starts as unknown as Record<string, Keyframes>)[level.id];
+    const found = searchSolution(level, { seed: SEED, tries: TRIES, start });
     if (!found) {
       failed.push(level.id);
       console.log(`${level.id}: NO SOLUTION`);

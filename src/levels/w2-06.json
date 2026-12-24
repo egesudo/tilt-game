@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "id": "w2-06",
+  "name": {
+    "tr": "Kayan kapı",
+    "en": "Sliding gate"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -6.5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "m1",
+      "type": "mover",
+      "from": [
+        -3,
+        0
+      ],
+      "to": [
+        3,
+        0
+      ],
+      "size": [
+        2.4,
+        0.5
+      ],
+      "rotDeg": 0,
+      "periodSec": 4
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": { "moves": 2, "timeSec": 6 }
+}

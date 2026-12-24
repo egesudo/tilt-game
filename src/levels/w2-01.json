@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "id": "w2-01",
+  "name": {
+    "tr": "Zıplatan",
+    "en": "Bumper"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "bp1",
+      "type": "bumper",
+      "pos": [
+        2.2,
+        -2.5
+      ],
+      "radius": 0.6
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": { "moves": 2, "timeSec": 5 }
+}

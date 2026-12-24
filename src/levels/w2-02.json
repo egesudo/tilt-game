@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "id": "w2-02",
+  "name": {
+    "tr": "Rampa",
+    "en": "Ramp"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -6.5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "ramp",
+      "type": "ramp",
+      "pos": [
+        0,
+        -1.5
+      ],
+      "size": [
+        3,
+        3
+      ],
+      "rotDeg": 0,
+      "height": 0.45
+    },
+    {
+      "id": "low",
+      "type": "wall",
+      "pos": [
+        0,
+        0.15
+      ],
+      "size": [
+        10,
+        0.3
+      ],
+      "rotDeg": 0,
+      "height": 0.4
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": { "moves": 2, "timeSec": 5 }
+}

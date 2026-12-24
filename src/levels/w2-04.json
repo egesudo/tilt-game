@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "id": "w2-04",
+  "name": {
+    "tr": "Sekme",
+    "en": "Rebound"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    },
+    {
+      "id": "t1",
+      "pos": [
+        -4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "trap"
+    },
+    {
+      "id": "t2",
+      "pos": [
+        4.3,
+        -1
+      ],
+      "radius": 0.6,
+      "kind": "trap"
+    }
+  ],
+  "objects": [
+    {
+      "id": "bp1",
+      "type": "bumper",
+      "pos": [
+        0,
+        -1
+      ],
+      "radius": 0.7
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": { "moves": 2, "timeSec": 5 }
+}
