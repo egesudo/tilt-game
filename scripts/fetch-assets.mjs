@@ -61,6 +61,16 @@ for (let y = H / 2; y < H; y++) {
     for (let j = 0; j < 3; j++) o[i + j] = Math.round(mix(mix(G[j], C[j], m) * (m > 0.1 ? tex : 1), hz[j], haze));
   }
 }
+  // Soften the photo's grey horizon band into the same haze, so sky and sea meet without a seam.
+  const band = Math.round(H * 0.05);
+  for (let y = H / 2 - band; y < H / 2; y++) {
+    const t = Math.pow((y - (H / 2 - band)) / band, 2);
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 3;
+      const hz = [230, 237, 246];
+      for (let j = 0; j < 3; j++) o[i + j] = Math.round(mix(o[i + j], hz[j], t));
+    }
+  }
   return o;
 }
 

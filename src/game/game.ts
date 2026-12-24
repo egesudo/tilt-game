@@ -120,6 +120,8 @@ export class Game {
     this.recorder?.sample(this.sim, 0);
     this.won = null;
     this.renderer.setLevel(level);
+    // A level the player opens flies in from the place; the demo and still boards do not.
+    this.renderer.startCameraMove(this.autopilot || opts.still ? 'restart' : 'open', this.reduced);
     this.setGhost(null, 'record');
     this.input.setMaxTiltDeg(level.board.maxTiltDeg);
     this.input.calibrate();
@@ -150,6 +152,7 @@ export class Game {
   restart(): void {
     if (!this.sim) return;
     this.sim.restart();
+    this.renderer.startCameraMove('restart', this.reduced);
     this.recorder?.reset();
     this.boardClock = 0;
     this.recorder?.sample(this.sim, 0);
@@ -224,12 +227,17 @@ export class Game {
     const sim = this.sim;
     if (!sim) return;
     const before = sim.status;
-    const events = sim.step(this.autopilot ? inputAt(this.autopilot, this.boardClock) : this.input.read(dt));
+    const input = this.autopilot ? inputAt(this.autopilot, this.boardClock) : this.input.read(dt);
+    if (!this.autopilot && input.engaged) this.renderer.cameraInput();
+    const events = sim.step(input);
     // The board clock stands still once the run is over, like the sim's own.
     if (events.some((e) => e.type === 'autoRestart')) this.boardClock = 0;
     else if (before !== 'won' && before !== 'failed') this.boardClock += dt * 1000;
     this.recorder?.sample(sim, this.boardClock);
-    if (events.some((e) => e.type === 'levelWon')) this.won = this.recorder?.finish(sim) ?? null;
+    if (events.some((e) => e.type === 'levelWon')) {
+      this.won = this.recorder?.finish(sim) ?? null;
+      if (!this.autopilot) this.renderer.startCameraMove('won', this.reduced);
+    }
     this.feel.onStep(events);
     for (const e of events) for (const l of this.listeners) l(e);
     if (sim.status !== before) this.pushHud();

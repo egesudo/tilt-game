@@ -8,6 +8,7 @@ import { applyWood, grainUV, loadWood, type WoodTextures } from '../look/wood';
 import type { PlaceId } from '../places/places';
 import { PLACE_SCENES, type PlaceScene } from '../places/scenes';
 import { PlaceLoader } from './placeLoader';
+import { CameraDirector, type MoveReason, type Pose } from './intro';
 import { createMaterials, createObjectView, type Materials, type ObjectView } from '../objects';
 import { createView as createHoleView } from '../objects/hole';
 import { PALETTE } from '../objects/materials';
@@ -57,6 +58,8 @@ export class Renderer implements FeelFx {
   private wood: WoodTextures | null = null;
   private readonly hemi: THREE.HemisphereLight;
   private readonly ground: THREE.Mesh;
+  private readonly cameraMoves = new CameraDirector();
+  private playPose: Pose = { pos: [0, 20, 20], target: [0, 0, 0] };
   private placeScene: PlaceScene | null = null;
   /** Called when a place's panorama is put on screen. */
   onPlaceShown: (() => void) | null = null;
@@ -134,7 +137,17 @@ export class Renderer implements FeelFx {
       .catch(() => {});
   }
 
-/** Puts the toy in a place; until its panorama arrives (or if it never does) the flat backdrop stays. */
+  /** Starts (or, for a restart, cancels) a camera move: the intro on level open, the pull-back on a win. */
+  startCameraMove(reason: MoveReason, reducedEffects: boolean): void {
+    this.cameraMoves.start(reason, reducedEffects, performance.now());
+  }
+
+  /** The player acted: an intro ends at once. */
+  cameraInput(): void {
+    this.cameraMoves.input();
+  }
+
+  /** Puts the toy in a place; until its panorama arrives (or if it never does) the flat backdrop stays. */
   setPlace(id: PlaceId): void {
     this.places.choose(id);
   }
@@ -327,6 +340,9 @@ export class Renderer implements FeelFx {
     const r = visualRotation(sim.tilt, CONFIG.visualTiltFactor);
     this.axis.set(r.axis.x, r.axis.y, r.axis.z);
     this.boardGroup.quaternion.setFromAxisAngle(this.axis, r.angle);
+    const pose = this.cameraMoves.pose(this.playPose, now);
+    this.camera.position.set(pose.pos[0], pose.pos[1], pose.pos[2]);
+    this.camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
     const sc = this.placeScene;
     if (sc && sc.driftDegPerSec && this.tier === 'high') {
       this.scene.backgroundRotation.y = THREE.MathUtils.degToRad(sc.rotationDeg + (now / 1000) * sc.driftDegPerSec);
@@ -380,6 +396,8 @@ export class Renderer implements FeelFx {
       margin: 0.04,
       tiltDeg: this.level.board.maxTiltDeg * CONFIG.visualTiltFactor,
     });
+    const p = this.camera.position;
+    this.playPose = { pos: [p.x, p.y, p.z], target: [0, 0, 0] };
   }
 
   /** Goal particle ring at a hole (level coordinates). */
