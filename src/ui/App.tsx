@@ -244,7 +244,13 @@ export function App() {
     hint.value = null;
   };
   const next = () => {
-    if (nextEntry) navigate({ name: 'level', id: nextEntry.level.id }, { replace: true });
+    if (!nextEntry) return;
+    if (nextEntry.world === entry.world) navigate({ name: 'level', id: nextEntry.level.id }, { replace: true });
+    else {
+      // Into the next world: its level grid takes this world's place, so "Seviyeler" and "Çık" lead there.
+      navigate({ name: 'world', world: nextEntry.world + 1 }, { replace: true });
+      navigate({ name: 'level', id: nextEntry.level.id });
+    }
   };
   const changeSettings = (s: Settings) => {
     const ghostChanged = s.ghost !== settingsRef.current.ghost;

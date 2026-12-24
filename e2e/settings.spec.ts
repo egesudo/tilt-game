@@ -68,7 +68,7 @@ test('Çık and Seviyeler lead to the level grid', async ({ page }) => {
   await startAndPause(page);
   await page.getByRole('button', { name: 'Çık' }).click();
   await expect(page.getByRole('heading', { name: 'Başlangıç' })).toBeVisible();
-  await page.getByRole('button', { name: /1-1/ }).click();
+  await page.getByRole('button', { name: /^1-1(?!\d)/ }).click();
   await expect(page.locator('.level-name')).toHaveText('Eğ');
   await page.waitForTimeout(400);
   await page.keyboard.down('ArrowUp');
@@ -76,7 +76,7 @@ test('Çık and Seviyeler lead to the level grid', async ({ page }) => {
   await page.keyboard.up('ArrowUp');
   await page.getByRole('button', { name: 'Seviyeler' }).click();
   await expect(page.getByRole('heading', { name: 'Başlangıç' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /1-1/ }).getByRole('img', { name: /\/ 3 yıldız/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^1-1(?!\d)/ }).getByRole('img', { name: /\/ 3 yıldız/ })).toBeVisible();
 });
 
 test('the keyboard reaches the menu', async ({ page }) => {

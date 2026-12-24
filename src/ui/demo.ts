@@ -21,8 +21,9 @@ export function demoItems(levels: LevelData[], sol: Solutions): DemoItem[] {
 }
 
 /**
- * Plays the items one after another behind the menu, looping. A win rests `pauseMs`; a failure
- * or a run past `maxMs` (the script drifted on this device) skips on at once. `still` shows the
+ * Plays the items one after another behind the menu, looping. A win rests `pauseMs`; a failure,
+ * an autoRestart (a ball fell off the board) or a run past `maxMs` (the script drifted on this
+ * device) skips on at once. `still` shows the
  * first board without playing. The returned stop() cancels everything, including a load that is
  * still waiting for `items`.
  */
@@ -56,7 +57,8 @@ export function runDemo(
     if (opts.still) return;
     off = host.on((e) => {
       if (e.type === 'levelWon' && !pending) pending = setTimeout(next, opts.pauseMs);
-      else if (e.type === 'levelFailed') next();
+      // A ball off the board restarts the level: in the demo that means the script drifted, so move on.
+      else if (e.type === 'levelFailed' || e.type === 'autoRestart') next();
     });
     watchdog = setInterval(() => {
       if (!pending && host.timeMs() > opts.maxMs) next();

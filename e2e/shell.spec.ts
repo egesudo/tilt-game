@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 type TiltWindow = Window & {
   __tilt?: {
@@ -142,4 +143,29 @@ test('blocked site storage still opens level 1', async ({ page }) => {
   });
   await page.goto('./?debug');
   await expect(page.locator('.level-name')).toHaveText('Eğ');
+});
+
+test('next from the last level of a world lands in the next world', async ({ page }) => {
+  const sols = JSON.parse(readFileSync('src/levels/solutions.json', 'utf8')) as Record<string, { keys: number[][] }>;
+  const ids = Array.from({ length: 10 }, (_, i) => `w1-${String(i + 1).padStart(2, '0')}`);
+  const done = Object.fromEntries(ids.slice(0, 9).map((id) => [id, { stars: 1, bestTimeMs: 9000, bestMoves: 3 }]));
+  await page.addInitScript((p) => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('tilt.progress.v1', p);
+      sessionStorage.setItem('seeded', '1');
+    }
+  }, JSON.stringify({ v: 1, levels: done }));
+  await page.goto('./?debug#/level/w1-10');
+  await ready(page);
+  await expect(page.locator('.level-name')).toHaveText('Büyük labirent');
+  // The bot's solution as autopilot: a sure win of the peak.
+  await page.evaluate((keys) => {
+    const w = window as unknown as { __tilt: { loadLevel(l: unknown, o: unknown): void }; __tiltLevels: { id: string }[] };
+    w.__tilt.loadLevel(w.__tiltLevels.find((l) => l.id === 'w1-10'), { autopilot: keys });
+  }, sols['w1-10'].keys);
+  await expect(page.getByRole('heading', { name: 'Harika!' })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Sonraki' }).click();
+  await expect(page.locator('.level-name')).toHaveText('Zıplatan');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Hareket' })).toBeVisible();
 });

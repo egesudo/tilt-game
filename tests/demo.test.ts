@@ -112,3 +112,11 @@ test('no items: nothing is loaded', async () => {
   await vi.advanceTimersByTimeAsync(5000);
   expect(h.calls).toHaveLength(0);
 });
+
+test('an autoRestart moves the demo on', async () => {
+  const h = host();
+  runDemo(h, Promise.resolve(ITEMS), OPTS);
+  await vi.advanceTimersByTimeAsync(0);
+  h.emit({ type: 'autoRestart' });
+  expect(h.calls[1][0]).toBe(L2);
+});
