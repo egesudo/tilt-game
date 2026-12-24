@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "id": "w3-02",
+  "name": {
+    "tr": "Kum ve lastik",
+    "en": "Sand and rubber"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3.5,
+        -6.5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    },
+    {
+      "id": "t1",
+      "pos": [
+        4.3,
+        -1
+      ],
+      "radius": 0.6,
+      "kind": "trap"
+    }
+  ],
+  "objects": [
+    {
+      "id": "sand",
+      "type": "zone",
+      "material": "sand",
+      "pos": [
+        0,
+        -2
+      ],
+      "size": [
+        10,
+        3
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "rub",
+      "type": "zone",
+      "material": "rubber",
+      "pos": [
+        -2,
+        3.5
+      ],
+      "size": [
+        6,
+        3
+      ],
+      "rotDeg": 0
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": { "moves": 2, "timeSec": 7 }
+}

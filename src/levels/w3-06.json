@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "id": "w3-06",
+  "name": {
+    "tr": "Renkler",
+    "en": "Colours"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "coral",
+      "pos": [
+        -3,
+        -6
+      ],
+      "color": "coral"
+    },
+    {
+      "id": "blue",
+      "pos": [
+        3,
+        -6
+      ],
+      "color": "blue"
+    }
+  ],
+  "holes": [
+    {
+      "id": "gc",
+      "pos": [
+        -4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal",
+      "color": "coral"
+    },
+    {
+      "id": "gb",
+      "pos": [
+        4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal",
+      "color": "blue"
+    }
+  ],
+  "objects": [],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": { "moves": 2, "timeSec": 9 }
+}

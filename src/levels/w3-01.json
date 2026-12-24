@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "id": "w3-01",
+  "name": {
+    "tr": "Buz",
+    "en": "Ice"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "ice",
+      "type": "zone",
+      "material": "ice",
+      "pos": [
+        0,
+        0
+      ],
+      "size": [
+        10,
+        6
+      ],
+      "rotDeg": 0
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": { "moves": 2, "timeSec": 5 }
+}

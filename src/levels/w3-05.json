@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "id": "w3-05",
+  "name": {
+    "tr": "Buzda iki top",
+    "en": "Two on ice"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3.5,
+        -6.5
+      ]
+    },
+    {
+      "id": "b2",
+      "pos": [
+        -1.5,
+        -6.5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        0,
+        7.2
+      ],
+      "radius": 0.8,
+      "kind": "goal"
+    },
+    {
+      "id": "t1",
+      "pos": [
+        -2.4,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "trap"
+    },
+    {
+      "id": "t2",
+      "pos": [
+        2.4,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "trap"
+    }
+  ],
+  "objects": [
+    {
+      "id": "top",
+      "type": "wall",
+      "pos": [
+        1,
+        6.3
+      ],
+      "size": [
+        8,
+        0.4
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "ice",
+      "type": "zone",
+      "material": "ice",
+      "pos": [
+        0,
+        7.15
+      ],
+      "size": [
+        10,
+        1.7
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "ice2",
+      "type": "zone",
+      "material": "ice",
+      "pos": [
+        0,
+        -2
+      ],
+      "size": [
+        10,
+        4
+      ],
+      "rotDeg": 0
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": { "moves": 2, "timeSec": 8 }
+}

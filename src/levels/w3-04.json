@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "id": "w3-04",
+  "name": {
+    "tr": "İki top",
+    "en": "Two balls"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3,
+        -6
+      ]
+    },
+    {
+      "id": "b2",
+      "pos": [
+        3,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "g1",
+      "pos": [
+        -4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    },
+    {
+      "id": "g2",
+      "pos": [
+        4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": { "moves": 2, "timeSec": 5 }
+}

@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "id": "w3-10",
+  "name": {
+    "tr": "Usta",
+    "en": "Master"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "coral",
+      "pos": [
+        -3.5,
+        -6.5
+      ],
+      "color": "coral"
+    },
+    {
+      "id": "blue",
+      "pos": [
+        -1.5,
+        -6.5
+      ],
+      "color": "blue"
+    }
+  ],
+  "holes": [
+    {
+      "id": "gc",
+      "pos": [
+        0,
+        7.3
+      ],
+      "radius": 0.7,
+      "kind": "goal",
+      "color": "coral"
+    },
+    {
+      "id": "gb",
+      "pos": [
+        4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal",
+      "color": "blue"
+    },
+    {
+      "id": "t1",
+      "pos": [
+        -2.1,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "trap"
+    }
+  ],
+  "objects": [
+    {
+      "id": "top",
+      "type": "wall",
+      "pos": [
+        1,
+        6.3
+      ],
+      "size": [
+        8,
+        0.4
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "ice",
+      "type": "zone",
+      "material": "ice",
+      "pos": [
+        0,
+        7.15
+      ],
+      "size": [
+        10,
+        1.7
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "sand",
+      "type": "zone",
+      "material": "sand",
+      "pos": [
+        0,
+        -5
+      ],
+      "size": [
+        10,
+        3
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "cp1",
+      "type": "checkpoint",
+      "pos": [
+        -4.1,
+        1
+      ],
+      "radius": 0.8
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals",
+    "checkpoints": [
+      "cp1"
+    ]
+  },
+  "par": { "moves": 2, "timeSec": 17 }
+}

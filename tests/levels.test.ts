@@ -75,7 +75,7 @@ describe('world 1', () => {
     expect(WORLD1.every((l) => l.board.width < l.board.depth)).toBe(true);
   });
 
-  test.each([1, 2])('world %i has ten levels', (n) => {
+  test.each([1, 2, 3])('world %i has ten levels', (n) => {
     const levels = WORLDS[n - 1].levels;
     expect(levels.map((l) => l.id)).toEqual(Array.from({ length: 10 }, (_, i) => `w${n}-${String(i + 1).padStart(2, '0')}`));
     expect(new Set(levels.map((l) => l.name.tr)).size).toBe(10);

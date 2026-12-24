@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "w3-07",
+  "name": {
+    "tr": "Kontrol noktaları",
+    "en": "Checkpoints"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "cp1",
+      "type": "checkpoint",
+      "pos": [
+        -4.1,
+        -1
+      ],
+      "radius": 0.8
+    },
+    {
+      "id": "cp2",
+      "type": "checkpoint",
+      "pos": [
+        -4.1,
+        7.1
+      ],
+      "radius": 0.8
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals",
+    "checkpoints": [
+      "cp1",
+      "cp2"
+    ]
+  },
+  "par": { "moves": 2, "timeSec": 7 }
+}

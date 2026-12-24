@@ -21,6 +21,16 @@ import m07 from './w2-07.json';
 import m08 from './w2-08.json';
 import m09 from './w2-09.json';
 import m10 from './w2-10.json';
+import n01 from './w3-01.json';
+import n02 from './w3-02.json';
+import n03 from './w3-03.json';
+import n04 from './w3-04.json';
+import n05 from './w3-05.json';
+import n06 from './w3-06.json';
+import n07 from './w3-07.json';
+import n08 from './w3-08.json';
+import n09 from './w3-09.json';
+import n10 from './w3-10.json';
 import lab01 from './lab/lab-01.json';
 import lab02 from './lab/lab-02.json';
 import lab03 from './lab/lab-03.json';
@@ -41,12 +51,12 @@ function checked(data: unknown): LevelData {
 
 export const WORLD1: LevelData[] = [l01, l02, l03, l04, l05, l06, l07, l08, l09, l10].map(checked);
 export const WORLD2: LevelData[] = [m01, m02, m03, m04, m05, m06, m07, m08, m09, m10].map(checked);
+export const WORLD3: LevelData[] = [n01, n02, n03, n04, n05, n06, n07, n08, n09, n10].map(checked);
 
-/** World 3 is filled by Plan 5. */
 export const WORLDS: World[] = [
   { id: 'w1', levels: WORLD1 },
   { id: 'w2', levels: WORLD2 },
-  { id: 'w3', levels: [] },
+  { id: 'w3', levels: WORLD3 },
 ];
 
 /** One small level per mechanic, opened with `?lab` (filled in Task 12). */

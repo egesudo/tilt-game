@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "id": "w3-08",
+  "name": {
+    "tr": "Renk ve nokta",
+    "en": "Colour and point"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "coral",
+      "pos": [
+        -3,
+        -6
+      ],
+      "color": "coral"
+    },
+    {
+      "id": "blue",
+      "pos": [
+        3,
+        -6
+      ],
+      "color": "blue"
+    }
+  ],
+  "holes": [
+    {
+      "id": "gc",
+      "pos": [
+        4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal",
+      "color": "coral"
+    },
+    {
+      "id": "gb",
+      "pos": [
+        -4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal",
+      "color": "blue"
+    }
+  ],
+  "objects": [
+    {
+      "id": "cp1",
+      "type": "checkpoint",
+      "pos": [
+        0,
+        -1
+      ],
+      "radius": 0.8
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals",
+    "checkpoints": [
+      "cp1"
+    ]
+  },
+  "par": { "moves": 2, "timeSec": 8 }
+}

@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "id": "w3-03",
+  "name": {
+    "tr": "Hızlandırıcı",
+    "en": "Booster"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3.5,
+        -6.5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        -4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "boost",
+      "type": "booster",
+      "pos": [
+        -3.5,
+        -2
+      ],
+      "size": [
+        2,
+        3
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "guide",
+      "type": "wall",
+      "pos": [
+        -1.5,
+        2
+      ],
+      "size": [
+        0.4,
+        8
+      ],
+      "rotDeg": 0
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": { "moves": 2, "timeSec": 5 }
+}
