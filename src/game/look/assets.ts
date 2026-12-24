@@ -25,5 +25,19 @@ export const ASSETS: { wood: AssetSet; places: Partial<Record<PlaceId, AssetSet>
         license: 'CC0' as const,
       })),
     },
+    mountain: {
+      files: ['4k', '2k'].map((res) => ({
+        path: `assets/places/mountain/mountain_${res}.webp`,
+        source: 'https://polyhaven.com/a/kiara_8_sunset',
+        license: 'CC0' as const,
+      })),
+    },
+    space: {
+      files: ['4k', '2k'].map((res) => ({
+        path: `assets/places/space/space_${res}.webp`,
+        source: 'https://polyhaven.com/a/rogland_clear_night',
+        license: 'CC0' as const,
+      })),
+    },
   },
 };

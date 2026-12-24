@@ -74,6 +74,40 @@ for (let y = H / 2; y < H; y++) {
   return o;
 }
 
+/** No change: a real mountain-top panorama, ground and all. */
+const asIs = (data) => data;
+
+/**
+ * Deep space from a real night-sky photo: every direction takes stars from above 20° in the photo (no
+ * ground, no glow at the horizon); the lower half is turned half a circle so the Milky Way does not
+ * mirror itself, and the two halves cross-fade at the equator. Sky glow is pulled down to near black.
+ */
+function deepSpace(data, W) {
+  const H = W / 2;
+  const o = Buffer.alloc(data.length);
+  const px = (u, e) => {
+    const x = Math.floor((((u % 1) + 1) % 1) * W);
+    const y = Math.min(H - 1, Math.max(0, Math.floor((0.5 - e / 180) * H)));
+    return (y * W + x) * 3;
+  };
+  const srcElev = (e) => 20 + (Math.abs(e) / 90) * 70;
+  for (let y = 0; y < H; y++) {
+    const e = 90 - ((y + 0.5) / H) * 180;
+    const fade = Math.min(1, Math.abs(e) / 6);
+    for (let x = 0; x < W; x++) {
+      const u = (x + 0.5) / W;
+      const a = px(e >= 0 ? u : u + 0.5, srcElev(e));
+      const b = px(e >= 0 ? u + 0.5 : u, srcElev(e));
+      const i = (y * W + x) * 3;
+      for (let j = 0; j < 3; j++) {
+        const c = data[a + j] * (0.5 + 0.5 * fade) + data[b + j] * (0.5 - 0.5 * fade);
+        o[i + j] = Math.round(Math.min(255, Math.max(0, c - 72) * 2.8 * [0.9, 0.95, 1.1][j]));
+      }
+    }
+  }
+  return o;
+}
+
 const PLACE_JOBS = [
   // [output, source url, width, quality, build]
   ...[['4k', 4096], ['2k', 2048]].map(([res, w]) => [
@@ -82,6 +116,20 @@ const PLACE_JOBS = [
     w,
     80,
     cloudSea,
+  ]),
+  ...[['4k', 4096], ['2k', 2048]].map(([res, w]) => [
+    `assets/places/mountain/mountain_${res}.webp`,
+    `${PH}/HDRIs/extra/Tonemapped%20JPG/kiara_8_sunset.jpg`,
+    w,
+    78,
+    asIs,
+  ]),
+  ...[['4k', 4096], ['2k', 2048]].map(([res, w]) => [
+    `assets/places/space/space_${res}.webp`,
+    `${PH}/HDRIs/extra/Tonemapped%20JPG/rogland_clear_night.jpg`,
+    w,
+    72,
+    deepSpace,
   ]),
 ];
 
