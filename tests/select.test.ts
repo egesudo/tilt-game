@@ -1,13 +1,13 @@
+import { WORLDS } from '../src/levels';
 import { expect, test } from 'vitest';
 import { emptyProgress } from '../src/game/store/progress';
 import { levelTiles, worldCards } from '../src/ui/select';
 import { done, fake, lab, real } from './shell-fixtures';
 
-test('world cards: world 1 open with its stars; empty worlds are soon', () => {
+test('world cards: world 1 open with its stars; later worlds locked, or soon while empty', () => {
   expect(worldCards(real(done(emptyProgress(), ['w1-01', 2])))).toEqual([
-    { world: 1, state: 'open', stars: 2, maxStars: 9 },
-    { world: 2, state: 'soon', stars: 0, maxStars: 0 },
-    { world: 3, state: 'soon', stars: 0, maxStars: 0 },
+    { world: 1, state: 'open', stars: 2, maxStars: WORLDS[0].levels.length * 3 },
+    ...[1, 2].map((i) => ({ world: i + 1, state: WORLDS[i].levels.length ? 'locked' : 'soon', stars: 0, maxStars: WORLDS[i].levels.length * 3 })),
   ]);
 });
 
@@ -18,8 +18,9 @@ test('world 2 is locked until world 1 is finished', () => {
 
 test('level tiles: done with stars, next open, the rest locked', () => {
   const tiles = levelTiles(1, real(done(emptyProgress(), ['w1-01', 3])));
-  expect(tiles.map((t) => t.state)).toEqual(['done', 'open', 'locked']);
-  expect(tiles.map((t) => t.code)).toEqual(['1-1', '1-2', '1-3']);
+  const n = WORLDS[0].levels.length;
+  expect(tiles.map((t) => t.state)).toEqual(['done', 'open', ...Array(n - 2).fill('locked')]);
+  expect(tiles.map((t) => t.code)).toEqual(Array.from({ length: n }, (_, i) => `1-${i + 1}`));
   expect(tiles[0].stars).toBe(3);
   expect(tiles[1].stars).toBeUndefined();
   expect(tiles[0].name).toEqual({ tr: 'Eğ', en: 'Tilt' });

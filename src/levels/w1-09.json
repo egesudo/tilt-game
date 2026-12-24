@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "id": "w1-09",
+  "name": {
+    "tr": "Koridor ve tuzak",
+    "en": "Path and trap"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 45
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3.5,
+        -6.5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        -4.3,
+        7.3
+      ],
+      "radius": 0.6,
+      "kind": "goal"
+    },
+    {
+      "id": "t1",
+      "pos": [
+        0,
+        7.2
+      ],
+      "radius": 0.7,
+      "kind": "trap"
+    }
+  ],
+  "objects": [
+    {
+      "id": "w1",
+      "type": "wall",
+      "pos": [
+        -2.85,
+        -3
+      ],
+      "size": [
+        4.3,
+        0.4
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "w2",
+      "type": "wall",
+      "pos": [
+        2.85,
+        -3
+      ],
+      "size": [
+        4.3,
+        0.4
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "w3",
+      "type": "wall",
+      "pos": [
+        -0.7,
+        0.5
+      ],
+      "size": [
+        0.4,
+        7
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "w4",
+      "type": "wall",
+      "pos": [
+        0.7,
+        0.5
+      ],
+      "size": [
+        0.4,
+        7
+      ],
+      "rotDeg": 0
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": { "moves": 2, "timeSec": 7 }
+}

@@ -22,7 +22,8 @@
 - Her seviyenin TR ve EN adı var; adlar birbirinden farklı.
 - Tolerans ölçümü:
   - 50 koşu, tohum 1;
-  - her anahtar kare ±80 ms kayar (sıra korunur, 0'ın altına inmez);
+  - her anahtar kare ±200 ms kayar (sıra korunur, 0'ın altına inmez);
+  - ölçümden önce her geçiş, kazanan zaman penceresinin ortasına taşınır (`centre`);
   - eğim yönü ±8° döner, şiddeti ×0.9–1.1 olur; bu sapma her 250 ms'de yeniden çekilir (ortalaması sıfır titreme); vektör [−1, 1]'e bütün olarak ölçeklenir;
   - tolerans = kazanılan koşu / 50.
 - Eğri eşikleri (spec §3):

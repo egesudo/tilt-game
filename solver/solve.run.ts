@@ -4,7 +4,9 @@ import { beforeAll, test } from 'vitest';
 import { initPhysics } from '../src/game/physics/world';
 import { encodeGhost, toBase64 } from '../src/game/replay/codec';
 import { LAB, WORLDS } from '../src/levels';
-import { measureTolerance } from './tolerance';
+import type { Keyframes } from '../src/levels/solutions';
+import { centre, measureTolerance } from './tolerance';
+import starts from './starts.json';
 import type { Solutions } from '../src/levels/solutions';
 import { playKeys, searchSolution, suggestPar } from './solve';
 
@@ -25,7 +27,7 @@ test('solve every level and record its solution ghost', async () => {
   const failed: string[] = [];
   const worldIds = new Set(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
   for (const level of [...WORLDS.flatMap((w) => w.levels), ...LAB]) {
-    const found = searchSolution(level, { seed: SEED, tries: TRIES, start: current[level.id]?.keys });
+    const found = searchSolution(level, { seed: SEED, tries: TRIES, start: current[level.id]?.keys ?? (starts as unknown as Record<string, Keyframes>)[level.id] });
     if (!found) {
       failed.push(level.id);
       console.log(`${level.id}: NO SOLUTION`);
@@ -33,7 +35,7 @@ test('solve every level and record its solution ghost', async () => {
     }
     const run = playKeys(level, found.keys);
     out[level.id] = { keys: found.keys, timeMs: run.timeMs, moves: run.moves, ghost: toBase64(await encodeGhost(run.ghost!, { compress: false })) };
-    if (worldIds.has(level.id)) out[level.id].tolerance = measureTolerance(level, found.keys);
+    if (worldIds.has(level.id)) out[level.id].tolerance = measureTolerance(level, centre(level, found.keys));
     const par = suggestPar(run.timeMs, run.moves);
     console.log(
       `${level.id}: ${(run.timeMs / 1000).toFixed(2)} s, ${run.moves} moves, tolerance ${out[level.id].tolerance ?? '-'} — suggested par ${par.timeSec} s / ${par.moves}` +

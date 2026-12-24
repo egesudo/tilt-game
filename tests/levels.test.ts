@@ -66,8 +66,17 @@ describe('solutions', () => {
 });
 
 describe('world 1', () => {
-  test('has the three tutorial levels in order', () => {
-    expect(WORLD1.map((l) => l.id)).toEqual(['w1-01', 'w1-02', 'w1-03']);
+  test('world 1 has ten levels', () => {
+    expect(WORLD1.map((l) => l.id)).toEqual(Array.from({ length: 10 }, (_, i) => `w1-${String(i + 1).padStart(2, '0')}`));
+    const names = WORLD1.flatMap((l) => [l.name.tr, l.name.en]);
+    expect(new Set(WORLD1.map((l) => l.name.tr)).size).toBe(10);
+    expect(new Set(WORLD1.map((l) => l.name.en)).size).toBe(10);
+    expect(names.every((n) => n.trim().length > 0)).toBe(true);
+    expect(WORLD1.every((l) => l.board.width < l.board.depth)).toBe(true);
+  });
+
+  test('starts with the three tutorial levels in order', () => {
+    expect(WORLD1.slice(0, 3).map((l) => l.id)).toEqual(['w1-01', 'w1-02', 'w1-03']);
   });
 
   test.each(WORLD1.map((l, i) => [l.id, i] as const))('%s is solvable by its scripted input', (id, i) => {
