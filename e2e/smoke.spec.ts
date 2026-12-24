@@ -128,12 +128,14 @@ test.describe('lab', () => {
   });
 
   test('portrait screenshot of every lab level', async ({ browser }) => {
+    // Software GL in CI uploads the 4k panorama and 2k wood slowly; a phone GPU does it in a frame.
+    test.setTimeout(240_000);
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     const page = await ctx.newPage();
     for (let i = 1; i <= 10; i++) {
       const id = `lab-${String(i).padStart(2, '0')}`;
       await page.goto(`./?lab&level=${id}`);
-      await expect(page.locator('.level-code')).toHaveText(`L-${i}`);
+      await expect(page.locator('.level-code')).toHaveText(`L-${i}`, { timeout: 15_000 });
       await page.waitForTimeout(1200);
       await page.screenshot({ path: `e2e/__shots__/${id}.png` });
     }
