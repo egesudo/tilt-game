@@ -1,6 +1,6 @@
 # Parkur — havada duran dar yol (tasarım)
 
-Tarih: 2026-12-25. Durum: kullanıcının onayını bekliyor.
+Tarih: 2026-12-25. Durum: kullanıcı onayladı ("Tasarımı onaylıyorum").
 
 ## 1. Amaç ve neden
 
@@ -61,7 +61,7 @@ Kullanıcı esin kaynağı olarak dar yol oyunlarından birini (ZigZag) gösterd
 
 1. **Şema:**
    - `BoardSpec` isteğe bağlı `floor: 'board' | 'path'` alır; varsayılan `'board'`, eski bölümler değişmez.
-   - Yol parçaları yeni nesne türüdür: `{ type: 'path', id, pos, size, rotDeg }`, duvar ve bölge gibi döndürülmüş dikdörtgen. Dönemeçler, üst üste binen dikdörtgenlerle kurulur.
+   - Yol parçaları yeni nesne türüdür: `{ type: 'path', id, pos, size }`, eksene hizalı dikdörtgen. Dönemeçler, kenardan kenara değen (üst üste binmeyen) dikdörtgenlerle, merdiven gibi kurulur; böylece köşelerde keçe yüzeyler çakışıp titremez. (Plan aşamasında netleşti.)
    - `board.width/depth` yolun kapladığı alanı verir; kamera buna göre sığdırır.
 2. **Doğrulama:**
    - `floor: 'path'` bölümünde en az bir yol parçası bulunur.
@@ -73,7 +73,7 @@ Kullanıcı esin kaynağı olarak dar yol oyunlarından birini (ZigZag) gösterd
    - Delikler, üstünde durdukları parçaya oyulur (zemindeki delik kesme mantığıyla aynı).
    - Dış duvar ve zemin yaratılmaz.
 4. **Düşme kuralı:**
-   - Topun merkezi yol üstünün `CONFIG.path.fallDepth` (öneri 1,5) kadar altına inince top "düştü" sayılır ve bölüm anında yeniden başlar. Bu süre doğal düşüşte yaklaşık 0,5 s'dir; yani düşüş kısaca görünür.
+   - Topun merkezi yol üstünün `CONFIG.path.fallDepth` (öneri 1,5) kadar altına inince top "düştü" sayılır. Sonrası tuzakla birebir aynıdır: başarısız paneli ve tek dokunuşla "Tekrar dene" (oyundaki tuzak bugün böyle çalışır). Bu süre doğal düşüşte yaklaşık 0,5 s'dir; yani düşüş kısaca görünür.
    - Geri bildirim tuzağınkiyle aynı ses ve titreşim ailesinden, ama kendi kısa "düşüş" sesi.
    - Mevcut "tahta dışı" yedek kontrolü, yol bölümlerinde bu kuralla değiştirilir.
 5. **Görünüm:**
