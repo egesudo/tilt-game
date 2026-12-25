@@ -31,6 +31,16 @@ import n07 from './w3-07.json';
 import n08 from './w3-08.json';
 import n09 from './w3-09.json';
 import n10 from './w3-10.json';
+import k01 from './w4-01.json';
+import k02 from './w4-02.json';
+import k03 from './w4-03.json';
+import k04 from './w4-04.json';
+import k05 from './w4-05.json';
+import k06 from './w4-06.json';
+import k07 from './w4-07.json';
+import k08 from './w4-08.json';
+import k09 from './w4-09.json';
+import k10 from './w4-10.json';
 import lab01 from './lab/lab-01.json';
 import lab02 from './lab/lab-02.json';
 import lab03 from './lab/lab-03.json';
@@ -52,11 +62,14 @@ function checked(data: unknown): LevelData {
 export const WORLD1: LevelData[] = [l01, l02, l03, l04, l05, l06, l07, l08, l09, l10].map(checked);
 export const WORLD2: LevelData[] = [m01, m02, m03, m04, m05, m06, m07, m08, m09, m10].map(checked);
 export const WORLD3: LevelData[] = [n01, n02, n03, n04, n05, n06, n07, n08, n09, n10].map(checked);
+/** Parkur: a floating path with no rails, open from the start. */
+export const WORLD4: LevelData[] = [k01, k02, k03, k04, k05, k06, k07, k08, k09, k10].map(checked);
 
 export const WORLDS: World[] = [
   { id: 'w1', levels: WORLD1 },
   { id: 'w2', levels: WORLD2 },
   { id: 'w3', levels: WORLD3 },
+  { id: 'w4', levels: WORLD4, open: true },
 ];
 
 /** One small level per mechanic, opened with `?lab` (filled in Task 12). */

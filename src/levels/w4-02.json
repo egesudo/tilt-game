@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "id": "w4-02",
+  "name": {
+    "tr": "Dönemeç",
+    "en": "The bend"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 30,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -2,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        2,
+        5
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        -2,
+        -3.0
+      ],
+      "size": [
+        2.2,
+        8.2
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        1.1,
+        0
+      ],
+      "size": [
+        4.0,
+        2.2
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "path",
+      "pos": [
+        2,
+        3.6
+      ],
+      "size": [
+        2.2,
+        5.0
+      ]
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 4,
+    "timeSec": 12
+  },
+  "hint": {
+    "tr": "Köşeye gelmeden yavaşla, sonra yana dön.",
+    "en": "Slow down before the corner, then turn."
+  }
+}

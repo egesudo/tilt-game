@@ -4,10 +4,11 @@ import { emptyProgress } from '../src/game/store/progress';
 import { levelTiles, worldCards } from '../src/ui/select';
 import { done, fake, lab, real } from './shell-fixtures';
 
-test('world cards: world 1 open with its stars; later worlds locked, or soon while empty', () => {
+test('world cards: world 1 and Parkur open; the worlds between locked, or soon while empty', () => {
   expect(worldCards(real(done(emptyProgress(), ['w1-01', 2])))).toEqual([
     { world: 1, state: 'open', stars: 2, maxStars: WORLDS[0].levels.length * 3 },
     ...[1, 2].map((i) => ({ world: i + 1, state: WORLDS[i].levels.length ? 'locked' : 'soon', stars: 0, maxStars: WORLDS[i].levels.length * 3 })),
+    { world: 4, state: 'open', stars: 0, maxStars: 30 },
   ]);
 });
 

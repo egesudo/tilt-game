@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "id": "w4-09",
+  "name": {
+    "tr": "Geri dönüş",
+    "en": "Double back"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 30,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        2.5,
+        -4
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        -3,
+        3.5
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        2.5,
+        -1.25
+      ],
+      "size": [
+        1.5,
+        7.0
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        0.25,
+        1.5
+      ],
+      "size": [
+        3.0,
+        1.5
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "path",
+      "pos": [
+        -0.5,
+        -1.0
+      ],
+      "size": [
+        1.5,
+        3.5
+      ]
+    },
+    {
+      "id": "p4",
+      "type": "path",
+      "pos": [
+        -2.5,
+        -2
+      ],
+      "size": [
+        2.5,
+        1.5
+      ]
+    },
+    {
+      "id": "p5",
+      "type": "path",
+      "pos": [
+        -3,
+        1.5
+      ],
+      "size": [
+        1.5,
+        5.5
+      ]
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 6,
+    "timeSec": 18
+  },
+  "hint": {
+    "tr": "Yukarı çık, geri dön, yine çık.",
+    "en": "Up, turn back, then up again."
+  }
+}

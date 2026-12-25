@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "id": "w4-06",
+  "name": {
+    "tr": "Geniş meydan",
+    "en": "Wide square"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 30,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -2,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        2,
+        5
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        -2,
+        -3.5
+      ],
+      "size": [
+        2.6,
+        7.6
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        1.3,
+        -1
+      ],
+      "size": [
+        4.0,
+        2.6
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "path",
+      "pos": [
+        2,
+        3.3
+      ],
+      "size": [
+        2.6,
+        6.0
+      ]
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 4,
+    "timeSec": 13
+  },
+  "hint": {
+    "tr": "Rahat bir nefes: yol geniş.",
+    "en": "A breather: the path is wide."
+  }
+}

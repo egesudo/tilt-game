@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "id": "w4-05",
+  "name": {
+    "tr": "Tuzaklı köprü",
+    "en": "Trap bridge"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 33,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        -2,
+        6
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    },
+    {
+      "id": "t1",
+      "pos": [
+        -3.45,
+        -1.45
+      ],
+      "radius": 0.4,
+      "kind": "trap"
+    },
+    {
+      "id": "t2",
+      "pos": [
+        3.45,
+        2.45
+      ],
+      "radius": 0.4,
+      "kind": "trap"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        -3,
+        -4.0
+      ],
+      "size": [
+        2.0,
+        6.0
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        0.8,
+        -2
+      ],
+      "size": [
+        5.6,
+        1.2
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "path",
+      "pos": [
+        3,
+        0.8
+      ],
+      "size": [
+        2.0,
+        4.4
+      ]
+    },
+    {
+      "id": "p4",
+      "type": "path",
+      "pos": [
+        -0.3,
+        2
+      ],
+      "size": [
+        4.6,
+        1.2
+      ]
+    },
+    {
+      "id": "p5",
+      "type": "path",
+      "pos": [
+        -2,
+        4.7
+      ],
+      "size": [
+        1.6,
+        4.2
+      ]
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 2,
+    "timeSec": 21
+  },
+  "hint": {
+    "tr": "Geniş köşelerde tuzak var; köprüde dümdüz git.",
+    "en": "The wide corners hide traps; go straight on the bridges."
+  }
+}

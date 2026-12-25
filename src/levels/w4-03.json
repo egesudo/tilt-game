@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "id": "w4-03",
+  "name": {
+    "tr": "Merdiven",
+    "en": "Stairs"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 30,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        3,
+        5
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        -3,
+        -4.5
+      ],
+      "size": [
+        2.0,
+        5.0
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        -0.5,
+        -3
+      ],
+      "size": [
+        3.0,
+        2.0
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "path",
+      "pos": [
+        0,
+        0.0
+      ],
+      "size": [
+        2.0,
+        4.0
+      ]
+    },
+    {
+      "id": "p4",
+      "type": "path",
+      "pos": [
+        2.5,
+        1
+      ],
+      "size": [
+        3.0,
+        2.0
+      ]
+    },
+    {
+      "id": "p5",
+      "type": "path",
+      "pos": [
+        3,
+        4.0
+      ],
+      "size": [
+        2.0,
+        4.0
+      ]
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 3,
+    "timeSec": 16
+  },
+  "hint": {
+    "tr": "Kısa adımlar: yukarı, yana, yukarı.",
+    "en": "Short steps: up, across, up."
+  }
+}

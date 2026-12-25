@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "id": "w4-10",
+  "name": {
+    "tr": "Son köprü",
+    "en": "Last bridge"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 30,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3.5,
+        -6.5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        -1.5,
+        5
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    },
+    {
+      "id": "t1",
+      "pos": [
+        -3.95,
+        -2.55
+      ],
+      "radius": 0.4,
+      "kind": "trap"
+    },
+    {
+      "id": "t2",
+      "pos": [
+        3.45,
+        1.45
+      ],
+      "radius": 0.4,
+      "kind": "trap"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        -3.5,
+        -4.75
+      ],
+      "size": [
+        1.8,
+        5.3
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        0.45,
+        -3
+      ],
+      "size": [
+        6.1,
+        1.0
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "path",
+      "pos": [
+        3,
+        -0.3
+      ],
+      "size": [
+        1.8,
+        4.4
+      ]
+    },
+    {
+      "id": "p4",
+      "type": "path",
+      "pos": [
+        0.05,
+        1
+      ],
+      "size": [
+        4.1,
+        1.0
+      ]
+    },
+    {
+      "id": "p5",
+      "type": "path",
+      "pos": [
+        -1.5,
+        3.6
+      ],
+      "size": [
+        1.4,
+        4.2
+      ]
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 2,
+    "timeSec": 20
+  },
+  "hint": {
+    "tr": "En ince köprü: neredeyse hiç eğme.",
+    "en": "The thinnest bridge: barely tilt at all."
+  }
+}

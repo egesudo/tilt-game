@@ -2,15 +2,17 @@ import type { LevelData } from '../level/schema';
 import type { Progress } from '../store/progress';
 
 export interface World {
-  id: 'w1' | 'w2' | 'w3';
+  id: 'w1' | 'w2' | 'w3' | 'w4';
   levels: LevelData[];
+  /** Open from the start, whatever came before (Parkur). */
+  open?: true;
 }
 
 const finished = (p: Progress, id: string) => p.levels[id] !== undefined;
 
-/** World 1 is always open; any other opens once every level of the world before it is finished. */
+/** World 1 and any `open` world are always open; any other opens once every level of the world before it is finished. */
 export function isWorldUnlocked(worlds: readonly World[], worldIndex: number, p: Progress): boolean {
-  if (worldIndex <= 0) return true;
+  if (worldIndex <= 0 || worlds[worldIndex]?.open) return true;
   return worlds[worldIndex - 1].levels.every((l) => finished(p, l.id));
 }
 

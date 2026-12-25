@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "id": "w4-01",
+  "name": {
+    "tr": "İlk adım",
+    "en": "First step"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 30,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        0,
+        5
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        0,
+        -0.5
+      ],
+      "size": [
+        2.4,
+        13.4
+      ]
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "par": {
+    "moves": 4,
+    "timeSec": 8
+  },
+  "hint": {
+    "tr": "Kenarı yok: hafif eğ, top yolda kalsın.",
+    "en": "No rails here: tilt gently and keep the ball on the path."
+  }
+}
