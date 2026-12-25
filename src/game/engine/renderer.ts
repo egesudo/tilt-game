@@ -24,6 +24,7 @@ import { GhostView, type GhostKind } from './ghostView';
 import type { Ghost } from '../replay/ghost';
 import type { GhostPose } from '../replay/pose';
 import { needsFxaa, type Tier } from './quality';
+import type { Dir } from '../places/plate';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -173,6 +174,20 @@ export class Renderer implements FeelFx {
   /** Starts (or, for a restart, cancels) a camera move: the intro on level open, the pull-back on a win. */
   startCameraMove(reason: MoveReason, reducedEffects: boolean): void {
     this.cameraMoves.start(reason, reducedEffects, performance.now());
+  }
+
+  /**
+   * Debug (plate measuring): the camera's view rays in world space as last drawn — the four
+   * corners and four edge midpoints of the screen.
+   */
+  viewCorners(): Dir[] {
+    this.camera.updateMatrixWorld();
+    const out: Dir[] = [];
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      const p = new THREE.Vector3(x, y, 0.5).unproject(this.camera).sub(this.camera.position).normalize();
+      out.push([p.x, p.y, p.z]);
+    }
+    return out;
   }
 
   /** The player acted: an intro ends at once. */
