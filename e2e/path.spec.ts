@@ -96,3 +96,18 @@ test('Parkur 2 is locked until Parkur is finished', async ({ page }) => {
   await expect(tiles.first()).not.toHaveAttribute('aria-disabled', 'true');
   await expect(tiles.nth(1)).toHaveAttribute('aria-disabled', 'true');
 });
+
+test('in 5-7 the moving block can push the ball off the path, and that fails the run', async ({ page }) => {
+  await page.goto('./?debug&level=w5-07');
+  await ready(page);
+  await expect(page.locator('.level-code')).toHaveText('5-7');
+  // Stand the ball on the crossing, in the block's lane, and keep the board flat.
+  await page.evaluate(() => {
+    const w = window as unknown as { __tilt: { loadLevel(l: unknown): void }; __tiltLevels: { id: string; balls: { pos: number[] }[] }[] };
+    const l = structuredClone(w.__tiltLevels.find((x) => x.id === 'w5-07')!);
+    l.balls[0]!.pos = [2.8, 0];
+    w.__tilt.loadLevel(l);
+  });
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('heading', { name: 'Yoldan düştü' })).toBeVisible({ timeout: 15000 });
+});
