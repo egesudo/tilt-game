@@ -39,7 +39,7 @@ Oyuncu Parkur'u oynadı ve beğendi: "gayet zevkli, zorluk katman katman artıyo
 - Analitik yok, sunucu yok.
 - Alıntılanan oyunun kopyası yok: onun adı, paleti, mücevherleri, kendi kendine koşan topu, düşen karoları veya parkurları kullanılmıyor. Bölüm başına renk ve yumuşak geçiş genel bir tekniktir.
 - Göz yoran, doygun ya da yazıyı okunmaz yapan renk yok.
-- Eski 40 bölümün (dünya 1–4) ve çözümlerinin davranışı değişmiyor.
+- Dünya 1–3'ün 30 bölümü ve lab'in çözümleri değişmiyor. Dünya 4'ün bölüm tasarımı değişmiyor. Yalnız bölüm 6.4'teki yan duvarlar yüzünden kayıtlı çözümleri ve toleransları yeniden ölçülebilir (bkz. 6.4).
 
 ## 3. Kısıtlar
 
@@ -48,7 +48,7 @@ Oyuncu Parkur'u oynadı ve beğendi: "gayet zevkli, zorluk katman katman artıyo
   - tuzak ya da düşüş: başarısız paneli ve tek dokunuşla "Tekrar";
   - yıldızlar kozmetik.
 - `main`'e doğrudan gönderim, pull request yok. Test önce yazılır. Her karar deftere yazılır.
-- Hareketi azalt ayarı açıksa ve sistem "azaltılmış hareket" istiyorsa renk geçişi anında olur.
+- Oyunun "hareketi azalt" ayarı açıksa **veya** sistem azaltılmış hareket istiyorsa renk geçişi anında olur. Bu, mevcut yardımcıyla (`look/motion.ts`) aynı kuraldır *(builder'ın kararı)*.
 - Okunabilirlik:
   - koyu arayüz metni (`--text` #1F2328) her arka plan renginde en az 4,5:1 kontrastla okunmalı;
   - tepsi ve yol kendi zeminlerinden açıkça ayrılmalı.
@@ -184,6 +184,11 @@ Plan 7c'de ertelenen bir görüntü hatası burada önem kazanıyor: sektirici t
 
 **Düzeltme:** her parçanın dış kenarları boyunca ince statik yan kutular eklenir. Kutular kiriş altından üst yüzeyin hemen altına kadar uzanır (y −0,6 ile −0,02 arası); üst yüzeye değmez. Böylece birleşim yerinde top yine zıplamaz.
 
+**Kapsam:** yan duvarlar bütün yol tahtalarına, yani dünya 4'e de uygulanır, çünkü aynı görüntü hatası orada da var *(builder'ın kararı)*. Duvarlar üst yüzeyin altında kaldığı için yolda yuvarlanan topa değmez; temiz çözümlerin değişmesi beklenmez. Yine de dünya 4 `ONLY=w4-` ile yeniden çözülür ve ölçülür:
+- bölüm dosyaları değişmez;
+- toleranslar bantlarında kalmalıdır;
+- kalmazsa önce yan duvarın üst sınırı ayarlanır, bölümler değil.
+
 Testler:
 - 7c'deki birleşim yeri testi yeşil kalmalı;
 - yeni bir test: hızlı bir top boşluğa düştüğünde karşı kirişin içinden geçmemeli.
@@ -196,7 +201,7 @@ Plan 7c'deki kapalı döngü pilot (`solver/pilot.ts`) kullanılır: rota `solve
 
 Bant ve süre kuralları bugünküyle aynıdır (mola ≥ 0,6 ve ≤ 10 s; normal ≥ 0,35 ve ≤ 12 s; zirve 0,1–0,35 ve ≤ 18 s). Eğim 25–35°.
 
-Eski 40 çözüm değişmez: `ONLY=w5-` ile yalnız yeni bölümler çözülür.
+Dünya 1–3 ve lab çözümleri değişmez: `ONLY=w5-` ile yeni bölümler çözülür, dünya 4 ise bölüm 6.4'teki gibi `ONLY=w4-` ile yeniden ölçülür.
 
 ## 7. Metinler
 
