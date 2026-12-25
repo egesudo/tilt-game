@@ -1,12 +1,10 @@
 import { CONFIG } from '../config';
 import type { LevelData } from '../level/schema';
-import type { LifeEventKind } from '../places/life/life';
 import type { RollFloor } from '../sim/hits';
 import type { BallFeel, SimEvent } from '../sim/simulation';
 import { defaultSettings, type Settings } from '../store/settings';
 import { rollLevel } from './levels';
 import { type Cue, react } from './reactions';
-import type { Backdrop, PlaceId } from '../places/places';
 
 export interface FeelOut {
   unlock(): void;
@@ -16,11 +14,6 @@ export interface FeelOut {
   play(c: Cue): void;
   roll(v: { floor: RollFloor; level: number }[]): void;
   setMusic(on: boolean): void;
-  /** The place's sound bed; it plays on the music bus, so it follows the music rule. */
-  /** null: no ambience (the plain backdrop). */
-  setAmbience(id: PlaceId | null): void;
-  /** A faint distant sound for a place's life event, on the music bus. */
-  ambienceCue(kind: LifeEventKind): void;
   readonly state: string;
 }
 
@@ -95,17 +88,6 @@ export class FeelDirector {
 
   preview(): void {
     this.play({ kind: 'knock', surface: 'wood', strength: 0.55 });
-  }
-
-  /** The place the toy is in: its ambience plays whenever music may; the plain backdrop has none. */
-  setPlace(id: Backdrop): void {
-    this.out.setAmbience(id === 'plain' ? null : id);
-  }
-
-  /** A place's life event: heard only while music may play, and never a rock (too far). */
-  ambienceCue(kind: LifeEventKind): void {
-    if (!this.musicOn || kind === 'rock') return;
-    this.out.ambienceCue(kind);
   }
 
   unlock(): void {

@@ -5,9 +5,6 @@ import type { LevelData } from '../level/schema';
 import { TextureLibrary } from '../look/library';
 import { roundedBox } from '../look/shapes';
 import { applyWood, grainUV, loadWood, type WoodTextures } from '../look/wood';
-import type { Backdrop, PlaceId } from '../places/places';
-import { PLACE_SCENES, type PlaceScene } from '../places/scenes';
-import { PlaceLoader } from './placeLoader';
 import { CameraDirector, type MoveReason, type Pose } from './intro';
 import { createMaterials, createObjectView, type Materials, type ObjectView } from '../objects';
 import { createView as createHoleView } from '../objects/hole';
@@ -25,13 +22,6 @@ import { GhostView, type GhostKind } from './ghostView';
 import type { Ghost } from '../replay/ghost';
 import type { GhostPose } from '../replay/pose';
 import { needsFxaa, type Tier } from './quality';
-import { panoYawDeg, type Dir, type PlateView } from '../places/plate';
-import PLATE_VIEWS from '../places/plate-views.json';
-import { Backplate, placeYawDeg } from './backplate';
-import { LifeHost } from './lifeHost';
-import '../places/life/all';
-import { PLATE_HOOK } from '../places/life/common';
-import type { LifeEventKind } from '../places/life/life';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { visualRotation } from './tilt';
@@ -75,33 +65,10 @@ export class Renderer implements FeelFx {
   private readonly axis = new THREE.Vector3();
   private wood: WoodTextures | null = null;
   private readonly hemi: THREE.HemisphereLight;
-  private readonly ground: THREE.Mesh;
   private readonly cameraMoves = new CameraDirector();
   private playPose: Pose = { pos: [0, 20, 20], target: [0, 0, 0] };
-  private placeScene: PlaceScene | null = null;
-  /** When the current place went on screen (its sway counts from here). */
-  private placeShownAt = 0;
-  /** The sharp plates of the place on screen, once both have loaded (Plan 7a). */
-  private plates: Backplate[] = [];
-  /** Bumped on every place change and on dispose: a plate load that comes back late is dropped. */
-  private plateToken = 0;
-  private platesVisible = true;
-  /** The place's living layers (Plan 7a), between the board and the plates. */
-  private readonly life = new LifeHost();
-  private reducedEffects = false;
-  /** Heard life events (a flock, an eagle, a meteor) for the game to pass on to sound. */
-  onLifeEvent: ((kind: LifeEventKind) => void) | null = null;
-  /** Called when a place's panorama is put on screen. */
-  onPlaceShown: (() => void) | null = null;
-  private placeBg: THREE.Texture | null = null;
-  private placeEnv: THREE.WebGLRenderTarget | null = null;
-  /** The soft studio light the flat backdrop uses; kept so the plain backdrop can return to it. */
+  /** The soft studio light (the only light: the game is always plain). */
   private roomEnv: THREE.Texture | null = null;
-  private readonly places = new PlaceLoader<THREE.Texture>(
-    (id) => this.loadPlace(id),
-    (id, tex) => this.showPlace(id, tex),
-    (tex) => tex.dispose(),
-  );
   private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, opts: { tier?: Tier } = {}) {
@@ -136,13 +103,11 @@ export class Renderer implements FeelFx {
     this.applyShadowTier();
 
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: 0.1 }));
-    this.ground = ground;
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -1.6;
     ground.receiveShadow = true;
     this.scene.add(ground);
     this.scene.add(this.boardGroup);
-    this.scene.add(this.life.object);
   }
 
   get quality(): RenderQuality {
@@ -210,96 +175,6 @@ export class Renderer implements FeelFx {
   }
 
   /**
-   * Debug (plate measuring): the camera's view rays in world space as last drawn — the four
-   * corners and four edge midpoints of the screen.
-   */
-  viewCorners(): Dir[] {
-    this.camera.updateMatrixWorld();
-    const out: Dir[] = [];
-    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]]) {
-      const p = new THREE.Vector3(x, y, 0.5).unproject(this.camera).sub(this.camera.position).normalize();
-      out.push([p.x, p.y, p.z]);
-    }
-    return out;
-  }
-
-  /**
-   * Loads the place's two sharp plates behind the panorama. Both must arrive (and the place must still
-   * be the one on screen) before either shows; a failed load simply leaves the panorama.
-   */
-  private loadPlates(sc: PlaceScene): void {
-    const token = ++this.plateToken;
-    this.clearPlates();
-    if (typeof document === 'undefined') return;
-    const loader = new THREE.TextureLoader();
-    const base = import.meta.env.BASE_URL;
-    Promise.allSettled([loader.loadAsync(base + sc.plates.play), loader.loadAsync(base + sc.plates.far)]).then((r) => {
-      const texs = r.flatMap((x) => (x.status === 'fulfilled' ? [x.value] : []));
-      if (token !== this.plateToken || this.disposed || texs.length < 2) {
-        for (const t of texs) t.dispose();
-        return;
-      }
-      const views = PLATE_VIEWS as Record<'play' | 'far', PlateView>;
-      this.plates = (['play', 'far'] as const).map((k, i) => {
-        const t = texs[i];
-        t.colorSpace = THREE.SRGBColorSpace;
-        t.anisotropy = Math.min(8, this.gl.capabilities.getMaxAnisotropy());
-        // Cut in the panorama's own frame, at the yaw the background shows the measured view at.
-        const p = new Backplate({ ...views[k], yawDeg: panoYawDeg(views[k].yawDeg, sc.rotationDeg) }, t);
-        p.object.visible = this.platesVisible;
-        this.scene.add(p.object);
-        return p;
-      });
-      const far = this.plates[1]!;
-      PLATE_HOOK.far = { setSway: (a, t) => far.setSway(a, t), width: (texs[1]!.image as { width: number }).width };
-    });
-  }
-
-  private clearPlates(): void {
-    PLATE_HOOK.far = null;
-    for (const p of this.plates) p.dispose();
-    this.plates = [];
-  }
-
-  /** "Reduce effects": no life at all (spec §4.3). */
-  setReducedEffects(on: boolean): void {
-    if (on === this.reducedEffects) return;
-    this.reducedEffects = on;
-    this.life.setPlace(this.placeScene ? this.places.shown : null, this.tier, on);
-  }
-
-  /** The board's bounding radius about its centre (the origin), walls and tilt included. */
-  private boardRadius(): number {
-    const b = this.level?.board;
-    return b ? Math.hypot(b.width / 2 + CONFIG.wallThickness, b.depth / 2 + CONFIG.wallThickness, b.wallHeight + 1) + 1 : 20;
-  }
-
-  /** Debug: the life layers of the place on screen. */
-  lifeLayers(): string[] {
-    return this.life.ids();
-  }
-
-  /** Debug: how many things in a life layer are moving now. */
-  lifeActive(id: string): number {
-    return this.life.active(id);
-  }
-
-  /** Debug: start one occurrence of a life event now. */
-  triggerLife(id: string): void {
-    this.life.trigger(id, performance.now());
-  }
-
-  /** Debug: hide or show every life layer. */
-  setLifeVisible(on: boolean): void {
-    this.life.object.visible = on;
-  }
-
-  /** Debug: hold life at time `ms` (null resumes). */
-  freezeLife(ms: number | null): void {
-    this.life.freeze(ms);
-  }
-
-  /**
    * Debug: a rectangle on the page that shows only the board (CSS pixels): the largest upright rectangle
    * inside the board floor's projected outline, so every pixel in it is the board or something on it.
    */
@@ -321,108 +196,9 @@ export class Renderer implements FeelFx {
     return { x: c.left + x0, y: c.top + y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
   }
 
-  /** Debug: how many sharp plates are on screen. */
-  platesShown(): number {
-    return this.plates.length;
-  }
-
-  /** Debug: hide or show the sharp plates (alignment checks). */
-  setPlatesVisible(on: boolean): void {
-    this.platesVisible = on;
-    for (const p of this.plates) p.object.visible = on;
-  }
-
   /** The player acted: an intro ends at once. */
   cameraInput(): void {
     this.cameraMoves.input();
-  }
-
-  /**
-   * Puts the toy in a place; until its panorama arrives (or if it never does) the flat backdrop stays.
-   * 'plain' goes back to the flat cream backdrop and studio light, with no photo, plates or life.
-   */
-  setPlace(id: Backdrop): void {
-    if (id !== 'plain') return this.places.choose(id);
-    this.places.clear();
-    this.showFlat();
-  }
-
-  private showFlat(): void {
-    if (!this.placeScene && !this.placeBg) return;
-    const L = CONFIG.look.light;
-    this.clearPlates();
-    this.life.setPlace(null, this.tier, this.reducedEffects);
-    this.placeScene = null;
-    this.placeBg?.dispose();
-    this.placeEnv?.dispose();
-    this.placeBg = null;
-    this.placeEnv = null;
-    this.scene.background = new THREE.Color(PALETTE.bg);
-    this.scene.environment = this.roomEnv;
-    this.scene.environmentIntensity = L.envIntensity;
-    this.scene.backgroundRotation.set(0, 0, 0);
-    this.scene.environmentRotation.set(0, 0, 0);
-    this.ground.visible = true;
-    this.gl.toneMappingExposure = L.exposure;
-    this.sun.color.setHex(L.sunColor);
-    this.sun.intensity = L.sunIntensity;
-    this.hemi.color.setHex(L.hemiSky);
-    this.hemi.groundColor.setHex(L.hemiGround);
-    this.hemi.intensity = L.hemiIntensity;
-    this.onPlaceShown?.();
-  }
-
-  /** The place on screen, or null while the flat backdrop shows. */
-  get placeShown(): PlaceId | null {
-    return this.places.shown;
-  }
-
-  private loadPlace(id: PlaceId): Promise<THREE.Texture> {
-    const sc = PLACE_SCENES[id];
-    if (!sc || typeof document === 'undefined') return Promise.reject(new Error(`no scene for ${id}`));
-    return new THREE.TextureLoader().loadAsync(import.meta.env.BASE_URL + sc.file(this.tier));
-  }
-
-  private showPlace(id: PlaceId, tex: THREE.Texture): void {
-    const sc = PLACE_SCENES[id]!;
-    tex.mapping = THREE.EquirectangularReflectionMapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    // Light and reflections come from a 1k copy: the generator sizes its cube from the source width,
-    // and a 4k source would cost a phone a long first frame for no visible gain in soft light.
-    const small = document.createElement('canvas');
-    small.width = 1024;
-    small.height = 512;
-    small.getContext('2d')!.drawImage(tex.image as CanvasImageSource, 0, 0, 1024, 512);
-    const envSrc = new THREE.CanvasTexture(small);
-    envSrc.mapping = THREE.EquirectangularReflectionMapping;
-    envSrc.colorSpace = THREE.SRGBColorSpace;
-    const pmrem = new THREE.PMREMGenerator(this.gl);
-    const env = pmrem.fromEquirectangular(envSrc);
-    pmrem.dispose();
-    envSrc.dispose();
-    this.placeBg?.dispose();
-    this.placeEnv?.dispose();
-    this.placeBg = tex;
-    this.placeEnv = env;
-    this.placeScene = sc;
-    this.placeShownAt = performance.now();
-    this.loadPlates(sc);
-    this.life.setPlace(id, this.tier, this.reducedEffects);
-    const rot = THREE.MathUtils.degToRad(sc.rotationDeg);
-    this.scene.background = tex;
-    // The toy floats in a place: no table under it to catch a shadow.
-    this.ground.visible = false;
-    this.scene.environment = env.texture;
-    this.scene.backgroundRotation.set(0, rot, 0);
-    this.scene.environmentRotation.set(0, rot, 0);
-    this.scene.environmentIntensity = sc.envIntensity;
-    this.gl.toneMappingExposure = sc.exposure;
-    this.sun.color.setHex(sc.sunColor);
-    this.sun.intensity = sc.sunIntensity;
-    this.hemi.color.setHex(sc.hemiSky);
-    this.hemi.groundColor.setHex(sc.hemiGround);
-    this.hemi.intensity = sc.hemiIntensity;
-    this.onPlaceShown?.();
   }
 
   setQuality(tier: Tier, dprCap: number): void {
@@ -437,7 +213,6 @@ export class Renderer implements FeelFx {
       if (this.level) this.setLevel(this.level);
       oldMats.dispose();
       oldLib.dispose();
-      if (this.placeScene) this.life.setPlace(this.places.shown, tier, this.reducedEffects);
       this.applyShadowTier();
     }
     this.resize(this.size.w, this.size.h, this.deviceDpr);
@@ -588,22 +363,6 @@ export class Renderer implements FeelFx {
     const pose = this.cameraMoves.pose(this.playPose, now);
     this.camera.position.set(pose.pos[0], pose.pos[1], pose.pos[2]);
     this.camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
-    const sc = this.placeScene;
-    if (sc) {
-      const yaw = placeYawDeg(sc, this.placeShownAt, now, this.tier);
-      this.scene.backgroundRotation.y = THREE.MathUtils.degToRad(yaw);
-      // Life lives just behind the board; the far plane (and with it the plates) is pushed beyond it.
-      const behindBoard = this.camera.position.length() + this.boardRadius();
-      const needFar = LifeHost.reach(behindBoard) * 1.4;
-      if (this.camera.far < needFar) {
-        this.camera.far = needFar;
-        this.camera.updateProjectionMatrix();
-      }
-      for (const p of this.plates) p.update(this.camera.position, yaw, this.camera.far);
-      const halfH = this.camera.fov / 2;
-      const halfW = THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(halfH)) * this.camera.aspect));
-      for (const k of this.life.update(now, this.camera.position, yaw, behindBoard, { halfW, halfH })) this.onLifeEvent?.(k);
-    }
 
     const states = sim.objectStates();
     for (const [id, view] of this.views) view.update?.(states.get(id), now);
@@ -686,12 +445,7 @@ export class Renderer implements FeelFx {
     this.fxaa?.tex.dispose();
     this.fxaa?.mat.dispose();
     this.fxaa?.quad.dispose();
-    this.plateToken++;
-    this.clearPlates();
-    this.life.dispose();
-    this.places.dispose();
-    this.placeBg?.dispose();
-    this.placeEnv?.dispose();
+    this.roomEnv?.dispose();
     if (this.wood) for (const t of Object.values(this.wood)) t.dispose();
     this.clearBoard();
     this.burstFx.dispose();

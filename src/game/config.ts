@@ -117,7 +117,6 @@ export const CONFIG = {
   },
   ui: {
     /** How long "New place: …!" stays on screen after a win opens a place. */
-    placeToastMs: 2500,
     /** Menu demo: rest after a win before the next level. */
     demoPauseMs: 1500,
     /** Menu demo: a level still running after this (the script drifted on this device) is skipped. */

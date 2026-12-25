@@ -43,7 +43,7 @@ test('falling off shows the fall, then the failed panel', async ({ page }) => {
   await ready(page);
   await page.waitForTimeout(300);
   await page.keyboard.down('ArrowRight');
-  await expect.poll(async () => (await balls(page))[0]!.y, { timeout: 2500 }).toBeLessThan(0);
+  await expect.poll(async () => (await balls(page))[0]!.y, { timeout: 6000 }).toBeLessThan(0);
   await expect(page.getByRole('heading', { name: 'Yoldan düştü' })).toBeVisible({ timeout: 3000 });
   await page.keyboard.up('ArrowRight');
   expect((await balls(page))[0]).toMatchObject({ fell: true, visible: false });

@@ -8,7 +8,6 @@ export type Route =
   | { name: 'world'; world: number }
   | { name: 'level'; id: string }
   | { name: 'settings' }
-  | { name: 'places' };
 
 export interface ShellCtx {
   worlds: readonly World[];
@@ -25,7 +24,6 @@ export function parseHash(hash: string): Route | null {
   if (hash === '#/') return MENU;
   if (hash === '#/play') return PLAY;
   if (hash === '#/settings') return { name: 'settings' };
-  if (hash === '#/places') return { name: 'places' };
   const world = /^#\/world\/([1-9]\d{0,2})$/.exec(hash);
   if (world) return { name: 'world', world: Number(world[1]) };
   const level = /^#\/level\/([^/]+)$/.exec(hash);
@@ -44,7 +42,6 @@ export function routeHash(r: Route): string {
     case 'menu': return '#/';
     case 'play': return '#/play';
     case 'settings': return '#/settings';
-    case 'places': return '#/places';
     case 'world': return `#/world/${r.world}`;
     case 'level': return `#/level/${encodeURIComponent(r.id)}`;
   }
@@ -91,7 +88,6 @@ export function ancestors(r: Route, ctx: ShellCtx): Route[] {
   switch (r.name) {
     case 'menu': return [];
     case 'play':
-    case 'places':
     case 'settings': return [MENU];
     case 'world': return [MENU, PLAY];
     case 'level': {

@@ -4,7 +4,6 @@ import { isLevelUnlocked, isWorldUnlocked, totalStars } from '../src/game/rules/
 import { emptyProgress, recordResult } from '../src/game/store/progress';
 import { isPathBoard } from '../src/game/level/path';
 import { validateLevel } from '../src/game/level/validate';
-import { unlockedPlaces } from '../src/game/places/places';
 
 test('world 4 is open on a fresh save, its levels in order', () => {
   const fresh = emptyProgress();
@@ -29,11 +28,10 @@ test('world 4 has ten path levels', () => {
   }
 });
 
-test('path stars count toward the total and place locks', () => {
+test('path stars count toward the total', () => {
   let p = emptyProgress();
   for (const id of ['w4-01', 'w4-02', 'w4-03', 'w4-04', 'w4-05']) p = recordResult(p, id, { timeMs: 9000, moves: 3, stars: 3 }).progress;
   expect(totalStars(p)).toBe(15);
-  expect(unlockedPlaces(totalStars(p))).toContain('mountain');
 });
 
 test('Next from 3-10 leads into Parkur', () => {

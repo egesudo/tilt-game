@@ -108,7 +108,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 22px; height: 22px;
   font-size: var(--fs-5); font-weight: 500; text-align: center; animation: fade-in 200ms ease-out; pointer-events: none; z-index: 5;
 }
 
-/* A new place is the moment to celebrate: its line sits above the result panel (z 10). */
+/* A hint shown over the result panel sits above it (z 10). */
 .hint.over-result { z-index: 11; }
 
 .joy-ring, .joy-knob { position: fixed; border-radius: 50%; pointer-events: none; z-index: 4; }

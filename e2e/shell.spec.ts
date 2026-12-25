@@ -169,3 +169,16 @@ test('next from the last level of a world lands in the next world', async ({ pag
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Hareket' })).toBeVisible();
 });
+
+test('the menu has no place button, and an old saved place is cleared', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('tilt.progress.v1', JSON.stringify({ v: 1, levels: { 'w1-01': { stars: 3, bestTimeMs: 3000, bestMoves: 1 } } }));
+    localStorage.setItem('tilt.place.v1', '"space"');
+  });
+  await page.goto('./?debug');
+  await expect(page.getByRole('button', { name: 'Oyna' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Mekân/ })).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('tilt.place.v1'))).toBeNull();
+});

@@ -1,4 +1,3 @@
-import type { Backdrop, PlaceId } from './places/places';
 import { signal } from '@preact/signals';
 import { CONFIG } from './config';
 import { Loop } from './engine/loop';
@@ -84,12 +83,6 @@ export class Game {
     setReducedEffects(settings.reducedEffects);
     const tier = startTier(forced, settings.reducedEffects);
     this.renderer = new Renderer(canvas, { tier });
-    // A place arriving while the loop is idle (paused, won) still shows at once.
-    this.renderer.setReducedEffects(settings.reducedEffects);
-    this.renderer.onLifeEvent = (k) => this.feel.ambienceCue(k);
-    this.renderer.onPlaceShown = () => {
-      if (this.sim && !this.loop.running) this.renderer.render(this.sim, performance.now(), this.ghostPose());
-    };
     this.feel = new FeelDirector(this.audio, this.renderer, (p) => vibrate(p));
     this.feel.setSettings(settings);
     // Sound may only start on a gesture: the first tap or key anywhere (menu buttons, the motion card, the board).
@@ -214,7 +207,6 @@ export class Game {
     this.reduced = s.reducedEffects;
     // Board animations read this when a board is built, so they follow from the next level.
     setReducedEffects(s.reducedEffects);
-    this.renderer.setReducedEffects(s.reducedEffects);
     if (this.forcedTier) return;
     const tier = startTier(null, s.reducedEffects);
     this.governor = new QualityGovernor(tier, window.devicePixelRatio || 1);
@@ -314,17 +306,6 @@ export class Game {
     this.renderer.resize(r.width, r.height, window.devicePixelRatio || 1);
     this.hud.quality.value = this.renderer.quality; // the DPR in use is known only once sized
     if (this.sim && !this.loop.running) this.renderer.render(this.sim, performance.now(), this.ghostPose());
-  }
-
-  /** Puts the toy in a place (its panorama loads in the background; play never waits for it). */
-  setPlace(id: Backdrop): void {
-    this.renderer.setPlace(id);
-    this.feel.setPlace(id);
-  }
-
-  /** The place on screen, or null while the flat backdrop shows. */
-  placeShown(): PlaceId | null {
-    return this.renderer.placeShown;
   }
 
   /** Live GPU resource counts (debug: the memory e2e test checks they stay flat across level loads). */

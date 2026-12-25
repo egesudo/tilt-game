@@ -10,7 +10,7 @@
     "test": "vitest run",
     "e2e": "playwright test --trace off",
     "solve": "vitest run --config solver/vitest.config.ts",
-    "assets": "node --experimental-strip-types --max-old-space-size=8192 scripts/fetch-assets.mjs"
+    "assets": "node scripts/fetch-assets.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
