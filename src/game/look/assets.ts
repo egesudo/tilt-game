@@ -59,6 +59,8 @@ export const ASSETS: { wood: AssetSet; places: Partial<Record<PlaceId, AssetSet>
         license: 'CC0' as const,
       }))
         .concat({ path: 'assets/places/space/thumb.webp', source: 'https://polyhaven.com/a/rogland_clear_night', license: 'CC0' })
+        // Plan 7a: the brightest stars on the space plates, for the twinkle.
+        .concat({ path: 'assets/places/space/stars.json', source: 'https://polyhaven.com/a/rogland_clear_night', license: 'CC0' })
         // Plan 7a: sharp plates for the play and far views, cut from the 16k HDR.
         .concat(
           (['play', 'far'] as const).map((k) => ({

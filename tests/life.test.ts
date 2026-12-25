@@ -112,3 +112,33 @@ describe('mountain life', () => {
     }
   });
 });
+
+describe('space life', () => {
+  it('space has twinkling stars, meteors, a planet and asteroids', async () => {
+    expect(lifeFor('space', 'high', false)).toEqual([
+      { id: 'twinkle', count: 160 },
+      { id: 'meteor', everySec: [10, 25] },
+      { id: 'planet', count: 1 },
+      { id: 'asteroids', count: 6 },
+    ]);
+    await import('../src/game/places/life/all');
+    const { lifeFactory } = await import('../src/game/places/life/layer');
+    for (const id of ['twinkle', 'meteor', 'planet', 'asteroids']) expect(lifeFactory('space', id), id).toBeTypeOf('function');
+  });
+
+  it('star points are listed and within the plates', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { ASSETS } = await import('../src/game/look/assets');
+    const stars = JSON.parse(readFileSync('public/assets/places/space/stars.json', 'utf8')) as number[][];
+    expect(stars.length).toBeGreaterThanOrEqual(160);
+    for (const [u, v, b] of stars) {
+      expect(u).toBeGreaterThanOrEqual(0);
+      expect(u).toBeLessThanOrEqual(1);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(1);
+      expect(b).toBeGreaterThan(0);
+      expect(b).toBeLessThanOrEqual(1);
+    }
+    expect(ASSETS.places.space!.files.map((f) => f.path)).toContain('assets/places/space/stars.json');
+  });
+});

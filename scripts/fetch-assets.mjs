@@ -381,3 +381,45 @@ if (!only || only === 'clouds') {
   await writeFile(join(ROOT, out), buf);
   console.log(out, (buf.length / 1024).toFixed(0), 'KB', 'cloudiness', picked.map((p) => p.s.toFixed(0)).join(' '));
 }
+
+// ---- Plan 7a Task 8: the brightest stars on the space plates, as panorama directions [u, v, brightness] ----
+if (!only || only === 'stars') {
+  const out = [];
+  for (const k of ['play', 'far']) {
+    const img = await sharp(join(ROOT, `assets/places/space/space_plate_${k}.webp`)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const { width: w, height: h } = img.info;
+    const lum = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) lum[i] = (img.data[i * 3] * 0.3 + img.data[i * 3 + 1] * 0.59 + img.data[i * 3 + 2] * 0.11) / 255;
+    // A star: the brightest pixel within 8 px, standing well above its surroundings 6–10 px out.
+    const R = 8;
+    const peaks = [];
+    for (let y = R + 2; y < h - R - 2; y++) {
+      for (let x = R + 2; x < w - R - 2; x++) {
+        const c = lum[y * w + x];
+        if (c < 0.45) continue;
+        let max = true;
+        for (let dy = -R; dy <= R && max; dy++) for (let dx = -R; dx <= R; dx++) if (lum[(y + dy) * w + x + dx] > c || (lum[(y + dy) * w + x + dx] === c && (dy < 0 || (dy === 0 && dx < 0)))) { max = false; break; }
+        if (!max) continue;
+        let ring = 0;
+        let n = 0;
+        for (let a = 0; a < 16; a++) {
+          const rx = Math.round(x + 8 * Math.cos((a / 16) * 2 * Math.PI));
+          const ry = Math.round(y + 8 * Math.sin((a / 16) * 2 * Math.PI));
+          ring += lum[ry * w + rx];
+          n++;
+        }
+        const contrast = c - ring / n;
+        if (contrast > 0.2) peaks.push({ x, y, c, contrast });
+      }
+    }
+    peaks.sort((a, b) => b.contrast - a.contrast);
+    const view = { ...PLATE_VIEWS[k], yawDeg: panoYawDeg(PLATE_VIEWS[k].yawDeg, PLACE_SCENES.space.rotationDeg) };
+    for (const p of peaks.slice(0, 80)) {
+      const [u, v] = equirectUv(platePixelDir(view, p.x + 0.5, p.y + 0.5, w, h));
+      out.push([+u.toFixed(6), +v.toFixed(6), +Math.min(1, p.c).toFixed(3)]);
+    }
+    console.log(k, 'plate:', peaks.length, 'stars found, kept', Math.min(80, peaks.length));
+  }
+  await writeFile(join(ROOT, 'assets/places/space/stars.json'), JSON.stringify(out));
+  console.log('assets/places/space/stars.json', out.length, 'stars');
+}

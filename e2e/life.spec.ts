@@ -101,3 +101,31 @@ test('a rock falls with dust', async ({ page }) => {
   await page.waitForTimeout(1000);
   expect(await page.evaluate('window.__tilt.renderer.lifeActive("rocks")')).toBeGreaterThanOrEqual(1);
 });
+
+test('space comes alive', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  await page.goto('./?debug&quality=high#/level/w1-01');
+  await tilt(page);
+  await page.evaluate(() => (window as unknown as TiltWindow).__tilt!.setPlace('space'));
+  await expect.poll(() => shown(page), { timeout: 20000 }).toBe('space');
+  expect(await r(page, (x) => x.lifeLayers())).toEqual(expect.arrayContaining(['twinkle', 'meteor', 'planet', 'asteroids']));
+  await expect.poll(() => page.evaluate('window.__tilt.renderer.lifeActive("twinkle")'), { timeout: 10000 }).toBeGreaterThan(0);
+  // Let the place's fade-in settle before measuring what still moves.
+  await page.waitForTimeout(2500);
+  const change = async (on: boolean) => {
+    await page.evaluate(`window.__tilt.renderer.setLifeVisible(${on})`);
+    await page.waitForTimeout(300);
+    const a = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer();
+    await page.waitForTimeout(1000);
+    const b = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer();
+    let d = 0;
+    for (let i = 0; i < a.length; i++) d += Math.abs(a[i]! - b[i]!);
+    return d / a.length;
+  };
+  const still = await change(false);
+  const alive = await change(true);
+  console.log('space change in 1 s: life off', still.toFixed(3), 'life on', alive.toFixed(3));
+  expect(alive).toBeGreaterThan(still + 0.02);
+  await ctx.close();
+});
