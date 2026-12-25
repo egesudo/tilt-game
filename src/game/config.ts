@@ -16,6 +16,9 @@ export const CONFIG = {
   lidGap: 0.3,
   wallThickness: 0.5,
 
+  // Parkur: a floating path (board.floor = 'path'). A ball this far below the path top has fallen.
+  path: { thickness: 0.6, fallDepth: 1.5, minWidth: 1.0 },
+
   // Tilt
   maxTiltSpeedDeg: 200,
   defaultMaxTiltDeg: 45,

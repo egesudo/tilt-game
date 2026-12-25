@@ -14,6 +14,8 @@ export interface BoardSpec {
   wallHeight: number;
   maxTiltDeg: number;
   gravityScale?: number;
+  /** 'path': no tray, no walls; the only floor is the level's path pieces (Parkur). Default 'board'. */
+  floor?: 'board' | 'path';
 }
 
 export interface BallSpec {
@@ -133,6 +135,14 @@ export interface BoosterObject {
   rotDeg: number;
 }
 
+/** A piece of floating path (axis-aligned, top at y = 0); pieces touch but never overlap. */
+export interface PathObject {
+  id: string;
+  type: 'path';
+  pos: Vec2;
+  size: Vec2;
+}
+
 export interface CheckpointObject {
   id: string;
   type: 'checkpoint';
@@ -151,10 +161,11 @@ export type LevelObject =
   | SpinnerObject
   | ZoneObject
   | BoosterObject
-  | CheckpointObject;
+  | CheckpointObject
+  | PathObject;
 export type ObjectType = LevelObject['type'];
 export const OBJECT_TYPES: readonly ObjectType[] = [
-  'wall', 'block', 'pillar', 'bumper', 'ramp', 'hill', 'mover', 'spinner', 'zone', 'booster', 'checkpoint',
+  'wall', 'block', 'pillar', 'bumper', 'ramp', 'hill', 'mover', 'spinner', 'zone', 'booster', 'checkpoint', 'path',
 ];
 
 /** Forgiving by design (spec 2): no time or move limits, no order or colour losses. */

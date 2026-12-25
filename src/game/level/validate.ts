@@ -1,6 +1,7 @@
 import { CONFIG } from '../config';
 import { terrainHeight } from '../objects/terrain';
 import { BALL_COLORS, OBJECT_TYPES, SURFACE_MATERIALS, ZONE_MATERIALS, type LevelData } from './schema';
+import { pieceHolds } from './path';
 
 /** Upper bounds so a shared level can never exhaust the device. */
 export const LIMITS = { maxObjects: 200, maxBalls: 5, maxHoles: 12 } as const;
@@ -48,6 +49,7 @@ export function validateLevel(data: unknown): ValidationResult {
     if (board.gravityScale !== undefined && (!isNum(board.gravityScale) || board.gravityScale <= 0)) {
       err('board.gravityScale', 'Gravity scale must be > 0');
     }
+    if (board.floor !== undefined && board.floor !== 'board' && board.floor !== 'path') err('board.floor', "Floor must be 'board' or 'path'");
     halfW = isNum(board.width) ? board.width / 2 : 0;
     halfD = isNum(board.depth) ? board.depth / 2 : 0;
   }
@@ -116,6 +118,10 @@ export function validateLevel(data: unknown): ValidationResult {
     });
   };
   const checkpointIds = new Set<string>();
+  const isPath = isObj(board) && board.floor === 'path';
+  /** Parkur: the path pieces, and every other thing that must stand on one: [path, centre, radius]. */
+  const pieces: { i: number; pos: [number, number]; size: [number, number] }[] = [];
+  const onPath: { path: string; pos: [number, number]; r: number }[] = [];
   /** Flat pads that must not sit on a hill: [path, footprint as circle-ish bounds]. */
   const flatPads: { path: string; pos: [number, number]; reach: number }[] = [];
   const range = (o: Obj, key: string, min: number, max: number, path: string, optional = false) => {
@@ -148,6 +154,18 @@ export function validateLevel(data: unknown): ValidationResult {
       const pos = o[posKey];
       if (!isVec2(pos)) return err(`${p}.${posKey}`, 'Position must be [x, y]');
       if (!inside(pos)) return err(`${p}.${posKey}`, 'Object is outside the board');
+      if (o.type === 'path') {
+        if (!isPath) return err(`${p}.type`, "Path pieces need board.floor 'path'");
+        const s = o.size;
+        if (!isVec2(s) || Math.min(s[0], s[1]) < CONFIG.path.minWidth || Math.max(s[0], s[1]) > 40) {
+          return err(`${p}.size`, `Path pieces are at least ${CONFIG.path.minWidth} wide`);
+        }
+        if (!inside([Math.abs(pos[0]) + s[0] / 2, Math.abs(pos[1]) + s[1] / 2])) return err(`${p}.pos`, 'Path piece leaves the board');
+        pieces.push({ i, pos, size: s });
+        return;
+      }
+      if (isPath && o.type === 'hill') return err(`${p}.type`, 'Hills need a floor: not on a path board');
+      if (isPath) onPath.push({ path: `${p}.${posKey}`, pos, r: o.type === 'checkpoint' && isNum(o.radius) ? o.radius : 0 });
       const hasSize = ['wall', 'block', 'ramp', 'mover', 'zone', 'booster'].includes(o.type as string);
       const size = o.size;
       if (hasSize) {
@@ -252,6 +270,25 @@ export function validateLevel(data: unknown): ValidationResult {
     }
   }
 
+  if (isPath) {
+    if (!pieces.length) err('objects', 'A path board needs at least one path piece');
+    // Pieces may touch edge to edge but never overlap (overlapping felt would flicker).
+    pieces.forEach((a, k) => {
+      for (const b of pieces.slice(0, k)) {
+        const ox = Math.min(a.pos[0] + a.size[0] / 2, b.pos[0] + b.size[0] / 2) - Math.max(a.pos[0] - a.size[0] / 2, b.pos[0] - b.size[0] / 2);
+        const oy = Math.min(a.pos[1] + a.size[1] / 2, b.pos[1] + b.size[1] / 2) - Math.max(a.pos[1] - a.size[1] / 2, b.pos[1] - b.size[1] / 2);
+        if (ox > 1e-6 && oy > 1e-6) return err(`objects[${a.i}].pos`, 'Path pieces overlap');
+      }
+    });
+    const held = (q: [number, number], r: number) => pieces.some((pc) => pieceHolds(pc, q[0], q[1], r));
+    balls.forEach((b, i) => {
+      if (!held(b.pos, CONFIG.ballRadius)) err(`balls[${i}].pos`, 'Ball starts off the path');
+    });
+    holes.forEach((h, i) => {
+      if (!held(h.pos, h.r)) err(`holes[${i}].pos`, 'Hole must lie wholly on one path piece');
+    });
+    for (const t of onPath) if (!held(t.pos, t.r)) err(t.path, 'Must stand on the path');
+  }
   balls.forEach((b, i) => {
     const inHole = holes.some((h) => Math.hypot(h.pos[0] - b.pos[0], h.pos[1] - b.pos[1]) < h.r + 0.05);
     if (inHole || solids.some((f) => f(b.pos))) err(`balls[${i}].pos`, 'Ball starts inside a hole or an obstacle');
