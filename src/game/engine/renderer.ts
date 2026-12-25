@@ -29,6 +29,7 @@ import PLATE_VIEWS from '../places/plate-views.json';
 import { Backplate, placeYawDeg } from './backplate';
 import { LifeHost } from './lifeHost';
 import '../places/life/all';
+import { PLATE_HOOK } from '../places/life/common';
 import type { LifeEventKind } from '../places/life/life';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -235,10 +236,13 @@ export class Renderer implements FeelFx {
         this.scene.add(p.object);
         return p;
       });
+      const far = this.plates[1]!;
+      PLATE_HOOK.far = { setSway: (a, t) => far.setSway(a, t), width: (texs[1]!.image as { width: number }).width };
     });
   }
 
   private clearPlates(): void {
+    PLATE_HOOK.far = null;
     for (const p of this.plates) p.dispose();
     this.plates = [];
   }

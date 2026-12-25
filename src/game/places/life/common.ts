@@ -105,6 +105,7 @@ export function viewCardMatrix(
   dist: number,
   w: number,
   h: number,
+  rollDeg = 0,
 ): THREE.Matrix4 {
   vd.copy(b.f)
     .addScaledVector(b.r, Math.tan((xDeg * Math.PI) / 180))
@@ -112,5 +113,11 @@ export function viewCardMatrix(
     .normalize();
   const yaw = (Math.atan2(vd.z, vd.x) * 180) / Math.PI;
   const pitch = (Math.asin(vd.y) * 180) / Math.PI;
-  return cardMatrix(out, yaw, pitch, dist, w, h);
+  return cardMatrix(out, yaw, pitch, dist, w, h, rollDeg);
 }
+
+/**
+ * The far plate on screen, for life that works on the photo itself (the mountain's swaying plants).
+ * The renderer sets it when plates arrive and clears it when they go.
+ */
+export const PLATE_HOOK: { far: { setSway(amp: number, nowMs: number): void; width: number } | null } = { far: null };

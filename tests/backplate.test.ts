@@ -58,3 +58,13 @@ test('a plate cut at a panorama yaw lands where the turned background shows it',
   expect((Math.atan2(c.z, c.x) * 180) / Math.PI).toBeCloseTo(-90, 6);
   p.dispose();
 });
+
+test('a plate can sway its plants, and stops when asked', () => {
+  const p = new Backplate({ yawDeg: 0, pitchDeg: 0, hFovDeg: 30, vFovDeg: 30 }, new THREE.Texture());
+  p.setSway(1.5 / 2469, 1234);
+  expect(p.sway.amp.value).toBeCloseTo(1.5 / 2469, 12);
+  expect(p.sway.time.value).toBeCloseTo(1.234, 9);
+  p.setSway(0, 0);
+  expect(p.sway.amp.value).toBe(0);
+  p.dispose();
+});

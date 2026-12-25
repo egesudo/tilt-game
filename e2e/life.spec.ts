@@ -90,3 +90,14 @@ test('the sky comes alive', async ({ browser }) => {
   expect(alive - still).toBeGreaterThan(0.5);
   await ctx.close();
 });
+
+test('a rock falls with dust', async ({ page }) => {
+  await page.goto('./?debug&quality=high#/level/w1-01');
+  await tilt(page);
+  await page.evaluate(() => (window as unknown as TiltWindow).__tilt!.setPlace('mountain'));
+  await expect.poll(() => shown(page), { timeout: 20000 }).toBe('mountain');
+  expect(await r(page, (x) => x.lifeLayers())).toEqual(expect.arrayContaining(['rocks', 'eagle', 'sway', 'cloudShadows']));
+  await page.evaluate('window.__tilt.renderer.freezeLife(null); window.__tilt.renderer.triggerLife("rocks")');
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate('window.__tilt.renderer.lifeActive("rocks")')).toBeGreaterThanOrEqual(1);
+});

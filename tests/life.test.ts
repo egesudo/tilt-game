@@ -80,3 +80,35 @@ describe('sky life', () => {
     for (const id of ['cloudBanks', 'veil', 'birds', 'sunGlow']) expect(lifeFactory('sky', id), id).toBeTypeOf('function');
   });
 });
+
+describe('mountain life', () => {
+  it('the mountain has rocks, an eagle, swaying plants and cloud shadows', async () => {
+    expect(lifeFor('mountain', 'high', false)).toEqual([
+      { id: 'rocks', everySec: [8, 15] },
+      { id: 'eagle', everySec: [30, 60] },
+      { id: 'sway', count: 1 },
+      { id: 'cloudShadows', count: 3 },
+    ]);
+    await import('../src/game/places/life/all');
+    const { lifeFactory } = await import('../src/game/places/life/layer');
+    for (const id of ['rocks', 'eagle', 'sway', 'cloudShadows']) expect(lifeFactory('mountain', id), id).toBeTypeOf('function');
+  });
+
+  it('every rock path stays on the far plate and runs downhill', async () => {
+    const { default: P } = await import('../src/game/places/life/mountain-paths.json');
+    const sharp = (await import('sharp')).default;
+    const meta = await sharp('public/assets/places/mountain/mountain_plate_far.webp').metadata();
+    expect([P.plate.w, P.plate.h]).toEqual([meta.width, meta.height]);
+    expect(P.paths.length).toBeGreaterThanOrEqual(3);
+    for (const path of P.paths) {
+      expect(path.points.length, path.name).toBeGreaterThanOrEqual(4);
+      path.points.forEach(([x, y], i) => {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x).toBeLessThan(P.plate.w);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y).toBeLessThan(P.plate.h);
+        if (i > 0) expect(y, path.name).toBeGreaterThan(path.points[i - 1]![1]!);
+      });
+    }
+  });
+});

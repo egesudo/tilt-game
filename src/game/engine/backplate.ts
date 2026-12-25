@@ -27,6 +27,8 @@ export function placeYawDeg(scene: PlaceScene, shownAtMs: number, nowMs: number,
 export class Backplate {
   readonly object = new THREE.Group();
   readonly mesh: THREE.Mesh;
+  /** Plants sway (mountain life): amplitude in UV units (0 = still) and time in seconds. */
+  readonly sway = { amp: { value: 0 }, time: { value: 0 } };
   /** Distance from the camera to the plate's farthest corner, at scale 1. */
   private readonly cornerDist: number;
 
@@ -37,9 +39,17 @@ export class Backplate {
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: false });
     // The edges fade so the plate melts into the panorama instead of showing a seam.
     mat.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace(
+      sh.uniforms.uSwayAmp = this.sway.amp;
+      sh.uniforms.uSwayTime = this.sway.time;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSwayAmp;\nuniform float uSwayTime;').replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+        // Green-dominant pixels (plants) sway sideways at 0.4 Hz, a little out of step across the picture.
+        if (uSwayAmp > 0.0) {
+          float green = smoothstep(0.0, 0.05, sampledDiffuseColor.g - max(sampledDiffuseColor.r, sampledDiffuseColor.b));
+          vec2 off = vec2(sin(uSwayTime * 2.513 + vMapUv.y * 160.0 + vMapUv.x * 40.0) * uSwayAmp, 0.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(map, vMapUv + off).rgb, green);
+        }
         vec2 e = min(vMapUv, 1.0 - vMapUv);
         diffuseColor.a *= smoothstep(0.0, ${EDGE_FADE.toFixed(3)}, e.x) * smoothstep(0.0, ${EDGE_FADE.toFixed(3)}, e.y);`,
       );
@@ -68,6 +78,12 @@ export class Backplate {
     // An object's rotation.y = β moves a direction at yaw φ to φ − β; the background at world yaw φ
     // shows panorama yaw φ + yawDeg (panoYawDeg), so a plate cut at panorama yaw P belongs at P − yawDeg.
     this.object.rotation.y = THREE.MathUtils.degToRad(yawDeg);
+  }
+
+  /** `amp` in UV units (0 stops it), `nowMs` the clock. */
+  setSway(amp: number, nowMs: number): void {
+    this.sway.amp.value = amp;
+    this.sway.time.value = nowMs / 1000;
   }
 
   dispose(): void {
