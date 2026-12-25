@@ -187,3 +187,33 @@ test('the plate lines up with the panorama and sharpens it', async ({ browser })
   }
   await ctx.close();
 });
+
+test('the low tier with FXAA shows places in the same colours as the high tier', async ({ browser }) => {
+  test.setTimeout(180_000);
+  // A 1× screen: the low tier runs FXAA there, the high tier does not.
+  const meanTop = async (quality: string, place: string) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await page.goto(`./?debug&quality=${quality}#/level/w1-01`);
+    await tilt(page);
+    await expect.poll(() => shown(page), { timeout: 20000 }).toBe('sky');
+    await page.evaluate((p) => (window as unknown as TiltWindow).__tilt!.setPlace(p), place);
+    await expect.poll(() => shown(page), { timeout: 20000 }).toBe(place);
+    await expect.poll(() => page.evaluate(() => (window as unknown as TiltWindow).__tilt!.renderer.platesShown()), { timeout: 30000 }).toBe(2);
+    await page.evaluate('window.__tilt.renderer.setLifeVisible(false)');
+    await page.waitForTimeout(2500);
+    if (quality === 'low') await expect(page.locator('body')).toContainText('fxaa');
+    // The backdrop above the board: plate and panorama only.
+    const { data, info } = await sharp(await page.screenshot({ clip: { x: 40, y: 90, width: 310, height: 120 } })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const sum = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 3) for (let c = 0; c < 3; c++) sum[c]! += data[i + c]!;
+    await ctx.close();
+    return sum.map((s) => s / (info.width * info.height));
+  };
+  for (const place of ['sky', 'mountain', 'space']) {
+    const high = await meanTop('high', place);
+    const low = await meanTop('low', place);
+    console.log(place, 'backdrop mean high', high.map((x) => x.toFixed(1)).join(','), 'low', low.map((x) => x.toFixed(1)).join(','));
+    for (let c = 0; c < 3; c++) expect(Math.abs(low[c]! - high[c]!), place).toBeLessThan(4);
+  }
+});

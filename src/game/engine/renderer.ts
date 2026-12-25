@@ -31,10 +31,7 @@ import { LifeHost } from './lifeHost';
 import '../places/life/all';
 import { PLATE_HOOK } from '../places/life/common';
 import type { LifeEventKind } from '../places/life/life';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { visualRotation } from './tilt';
 
@@ -149,23 +146,36 @@ export class Renderer implements FeelFx {
     return { tier: this.tier, dprCap: this.dprCap, effectiveDpr, fxaa: needsFxaa(this.tier, effectiveDpr) };
   }
 
-  /** Built the first time FXAA is needed (low tier under 2×), then kept in step with the canvas. */
-  private composer: { c: EffectComposer; fxaa: ShaderPass } | null = null;
+  /**
+   * FXAA on the low tier under 2×. The scene is drawn to the screen exactly as on the high tier
+   * (MSAA, tone mapping, untonemapped backdrop), then the finished frame is copied and smoothed:
+   * drawing into a render target instead lost MSAA and tone-mapped the backdrop a second time.
+   * Built the first time it is needed, then kept in step with the canvas.
+   */
+  private fxaa: { tex: THREE.FramebufferTexture; mat: THREE.ShaderMaterial; quad: FullScreenQuad } | null = null;
 
   private syncFxaa(): void {
     if (!this.quality.fxaa) return;
-    if (!this.composer) {
-      const c = new EffectComposer(this.gl);
-      c.addPass(new RenderPass(this.scene, this.camera));
-      c.addPass(new OutputPass());
-      const fxaa = new ShaderPass(FXAAShader);
-      c.addPass(fxaa);
-      this.composer = { c, fxaa };
-    }
     const dpr = this.quality.effectiveDpr;
-    this.composer.c.setPixelRatio(dpr);
-    this.composer.c.setSize(this.size.w, this.size.h);
-    (this.composer.fxaa.material.uniforms.resolution.value as THREE.Vector2).set(1 / (this.size.w * dpr), 1 / (this.size.h * dpr));
+    const w = Math.max(1, Math.floor(this.size.w * dpr));
+    const h = Math.max(1, Math.floor(this.size.h * dpr));
+    if (this.fxaa && this.fxaa.tex.image.width === w && this.fxaa.tex.image.height === h) return;
+    this.fxaa?.tex.dispose();
+    const tex = new THREE.FramebufferTexture(w, h);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    if (!this.fxaa) {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: THREE.UniformsUtils.clone(FXAAShader.uniforms),
+        vertexShader: FXAAShader.vertexShader,
+        fragmentShader: FXAAShader.fragmentShader,
+        depthTest: false,
+        depthWrite: false,
+      });
+      this.fxaa = { tex, mat, quad: new FullScreenQuad(mat) };
+    } else this.fxaa.tex = tex;
+    this.fxaa.mat.uniforms.tDiffuse!.value = tex;
+    (this.fxaa.mat.uniforms.resolution!.value as THREE.Vector2).set(1 / w, 1 / h);
   }
 
   /** Switches tier and/or pixel-ratio cap; a tier change rebuilds materials and the board. */
@@ -568,8 +578,11 @@ export class Renderer implements FeelFx {
     const o = shakeOffset(this.shakeStrength, now - this.shakeStart);
     this.camera.position.x += o.x;
     this.camera.position.y += o.y;
-    if (this.composer && this.quality.fxaa) this.composer.c.render();
-    else this.gl.render(this.scene, this.camera);
+    this.gl.render(this.scene, this.camera);
+    if (this.fxaa && this.quality.fxaa) {
+      this.gl.copyFramebufferToTexture(this.fxaa.tex);
+      this.fxaa.quad.render(this.gl);
+    }
     this.camera.position.x -= o.x;
     this.camera.position.y -= o.y;
   }
@@ -610,8 +623,9 @@ export class Renderer implements FeelFx {
 
   dispose(): void {
     this.disposed = true;
-    this.composer?.c.dispose();
-    this.composer?.fxaa.material.dispose();
+    this.fxaa?.tex.dispose();
+    this.fxaa?.mat.dispose();
+    this.fxaa?.quad.dispose();
     this.plateToken++;
     this.clearPlates();
     this.life.dispose();
