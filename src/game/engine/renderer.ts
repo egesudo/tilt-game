@@ -28,6 +28,7 @@ import { panoYawDeg, type Dir, type PlateView } from '../places/plate';
 import PLATE_VIEWS from '../places/plate-views.json';
 import { Backplate, placeYawDeg } from './backplate';
 import { LifeHost } from './lifeHost';
+import '../places/life/all';
 import type { LifeEventKind } from '../places/life/life';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -530,7 +531,9 @@ export class Renderer implements FeelFx {
         this.camera.updateProjectionMatrix();
       }
       for (const p of this.plates) p.update(this.camera.position, yaw, this.camera.far);
-      for (const k of this.life.update(now, this.camera.position, yaw, behindBoard)) this.onLifeEvent?.(k);
+      const halfH = this.camera.fov / 2;
+      const halfW = THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(halfH)) * this.camera.aspect));
+      for (const k of this.life.update(now, this.camera.position, yaw, behindBoard, { halfW, halfH })) this.onLifeEvent?.(k);
     }
 
     const states = sim.objectStates();

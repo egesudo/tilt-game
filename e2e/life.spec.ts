@@ -62,3 +62,31 @@ test('switching places leaves no old layers', async ({ page }) => {
   const sky = ['cloudBanks', 'veil', 'birds', 'sunGlow'];
   expect(ids.filter((i) => sky.includes(i))).toEqual([]);
 });
+
+test('the sky comes alive', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  await page.goto('./?debug&quality=high#/level/w1-01');
+  await tilt(page);
+  await expect.poll(() => shown(page), { timeout: 20000 }).toBe('sky');
+  for (const id of ['cloudBanks', 'veil', 'birds', 'sunGlow']) expect(await r(page, (x) => x.lifeLayers())).toContain(id);
+  await page.evaluate('window.__tilt.renderer.startCameraMove("won", false)');
+  await page.waitForTimeout(2500);
+  await expect.poll(() => page.evaluate('window.__tilt.renderer.lifeActive("cloudBanks")'), { timeout: 10000 }).toBeGreaterThan(0);
+  // How much the picture changes in 1 s: with life, more than the sky's slow sway alone moves it.
+  const change = async (on: boolean) => {
+    await page.evaluate(`window.__tilt.renderer.setLifeVisible(${on})`);
+    await page.waitForTimeout(300);
+    const a = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer();
+    await page.waitForTimeout(1000);
+    const b = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer();
+    let d = 0;
+    for (let i = 0; i < a.length; i++) d += Math.abs(a[i]! - b[i]!);
+    return d / a.length;
+  };
+  const still = await change(false);
+  const alive = await change(true);
+  console.log('change in 1 s: life off', still.toFixed(3), 'life on', alive.toFixed(3));
+  expect(alive - still).toBeGreaterThan(0.5);
+  await ctx.close();
+});

@@ -3,6 +3,7 @@ import type { Tier } from './quality';
 import type { PlaceId } from '../places/places';
 import { LifeClock, lifeFor, type LifeEventKind } from '../places/life/life';
 import { lifeFactory, type LifeLayer } from '../places/life/layer';
+import { VIEW } from '../places/life/common';
 
 /** Layers are authored between these distances from the camera (spec §4.3). */
 export const LIFE_NEAR = 60;
@@ -39,7 +40,8 @@ export class LifeHost {
    * `behindBoard` is the distance from the camera beyond which nothing can cover the board; the band
    * [LIFE_NEAR, LIFE_FAR] is scaled to start there. Returns the events that may be heard.
    */
-  update(nowMs: number, camPos: THREE.Vector3, yawDeg: number, behindBoard: number): LifeEventKind[] {
+  update(nowMs: number, camPos: THREE.Vector3, yawDeg: number, behindBoard: number, view?: { halfW: number; halfH: number }): LifeEventKind[] {
+    if (view) Object.assign(VIEW, view);
     this.object.position.copy(camPos);
     this.object.scale.setScalar(behindBoard / LIFE_NEAR);
     const t = this.frozenAt ?? nowMs;

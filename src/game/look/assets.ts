@@ -25,6 +25,8 @@ export const ASSETS: { wood: AssetSet; places: Partial<Record<PlaceId, AssetSet>
         license: 'CC0' as const,
       }))
         .concat({ path: 'assets/places/sky/thumb.webp', source: 'https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky', license: 'CC0' })
+        // Plan 7a: cloud cards for the sky's life, cut from the same photo.
+        .concat({ path: 'assets/places/sky/cloud_atlas.webp', source: 'https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky', license: 'CC0' })
         // Plan 7a: sharp plates for the play and far views, cut from the 16k HDR.
         .concat(
           (['play', 'far'] as const).map((k) => ({

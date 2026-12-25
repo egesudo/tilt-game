@@ -315,3 +315,69 @@ for (const [id, asset, build, pxPerDeg] of PLATE_JOBS) {
     }
   }
 }
+
+// ---- Plan 7a Task 6: cloud cards for the sky's life, cut from the same photo's own clouds ----
+if (!only || only === 'clouds') {
+  const ref = await sharp(await fetchBytes(`${PH}/HDRIs/extra/Tonemapped%20JPG/kloofendal_48d_partly_cloudy_puresky.jpg`))
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const RW = ref.info.width;
+  const RH = ref.info.height;
+  const CW = Math.round(RW / 8); // a crop 45° wide
+  const CH = CW / 2;
+  const mask = (i) => {
+    const r = ref.data[i], g = ref.data[i + 1], b = ref.data[i + 2];
+    const lum = (r + g + b) / 3, sat = Math.max(r, g, b) - Math.min(r, g, b);
+    const m0 = clamp((lum - 140) / 90) * clamp(1 - sat / 100);
+    return m0 * m0 * (3 - 2 * m0);
+  };
+  // Score crops between 40° and 80° from the zenith; keep the four cloudiest that do not overlap.
+  const cands = [];
+  for (let y0 = Math.round(RH * (40 / 180)); y0 + CH <= Math.round(RH * (80 / 180)); y0 += CH / 4) {
+    for (let x0 = 0; x0 + CW <= RW; x0 += CW / 4) {
+      let s = 0;
+      let glare = 0;
+      for (let y = y0; y < y0 + CH; y += 8) {
+        for (let x = x0; x < x0 + CW; x += 8) {
+          const i = (y * RW + x) * 3;
+          s += mask(i);
+          if (ref.data[i] + ref.data[i + 1] + ref.data[i + 2] >= 3 * 250) glare++;
+        }
+      }
+      // The sun's glare is no cloud: a crop that holds it is left out.
+      if (glare < 4) cands.push({ x0, y0, s });
+    }
+  }
+  cands.sort((a, b) => b.s - a.s);
+  const picked = [];
+  for (const c of cands) {
+    if (picked.length === 4) break;
+    if (picked.every((p) => Math.abs(p.x0 - c.x0) >= CW || Math.abs(p.y0 - c.y0) >= CH)) picked.push(c);
+  }
+  const atlas = Buffer.alloc(1024 * 512 * 4);
+  picked.forEach((c, k) => {
+    const ax = (k % 2) * 512;
+    const ay = Math.floor(k / 2) * 256;
+    for (let y = 0; y < 256; y++) {
+      for (let x = 0; x < 512; x++) {
+        const sx = c.x0 + Math.floor((x / 512) * CW);
+        const sy = c.y0 + Math.floor((y / 256) * CH);
+        const i = (sy * RW + sx) * 3;
+        // A soft oval edge, so a card never shows a straight side.
+        const ex = (x + 0.5) / 256 - 1, ey = (y + 0.5) / 128 - 1;
+        const r = Math.hypot(ex, ey);
+        const edge = 1 - clamp((r - 0.55) / 0.42);
+        const o = ((ay + y) * 1024 + ax + x) * 4;
+        atlas[o] = ref.data[i];
+        atlas[o + 1] = ref.data[i + 1];
+        atlas[o + 2] = ref.data[i + 2];
+        atlas[o + 3] = Math.round(255 * mask(i) * edge * edge * (3 - 2 * edge));
+      }
+    }
+  });
+  const out = 'assets/places/sky/cloud_atlas.webp';
+  const buf = await sharp(atlas, { raw: { width: 1024, height: 512, channels: 4 } }).webp({ quality: 80, alphaQuality: 80 }).toBuffer();
+  await writeFile(join(ROOT, out), buf);
+  console.log(out, (buf.length / 1024).toFixed(0), 'KB', 'cloudiness', picked.map((p) => p.s.toFixed(0)).join(' '));
+}

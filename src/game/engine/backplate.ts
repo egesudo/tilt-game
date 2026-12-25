@@ -53,6 +53,8 @@ export class Backplate {
     this.mesh.quaternion.setFromRotationMatrix(basis);
     this.mesh.position.set(f.forward[0], f.forward[1], f.forward[2]).multiplyScalar(PLATE_DISTANCE);
     this.mesh.frustumCulled = false;
+    // Behind everything else that is see-through: life (−5) and the board's own effects (0).
+    this.mesh.renderOrder = -10;
     this.object.add(this.mesh);
   }
 

@@ -66,3 +66,17 @@ describe('life clock', () => {
     expect(c.tick(1000)).toEqual([{ id: 'eagle', kind: 'eagle' }]);
   });
 });
+
+describe('sky life', () => {
+  it('the sky has clouds, a veil, birds and a sun glow', async () => {
+    expect(lifeFor('sky', 'high', false)).toEqual([
+      { id: 'cloudBanks', count: 18 },
+      { id: 'veil', everySec: [25, 45] },
+      { id: 'birds', everySec: [20, 40] },
+      { id: 'sunGlow', count: 1 },
+    ]);
+    await import('../src/game/places/life/all');
+    const { lifeFactory } = await import('../src/game/places/life/layer');
+    for (const id of ['cloudBanks', 'veil', 'birds', 'sunGlow']) expect(lifeFactory('sky', id), id).toBeTypeOf('function');
+  });
+});
