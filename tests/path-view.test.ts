@@ -26,9 +26,12 @@ function upArea(geo: THREE.BufferGeometry): number {
 }
 
 test('a piece is a beam with a felt top cut for its own holes', () => {
-  const g = createPathView(piece, holes, createMaterials());
+  const mats = createMaterials();
+  const g = createPathView(piece, holes, mats);
   const felt = part(g, 'felt');
-  expect(part(g, 'beam')).toBeDefined();
+  expect(part(g, 'beam').material).toBe(mats.pathSide);
+  expect(felt.material).toBe(mats.pathTop);
+  expect((mats.pathTop as THREE.MeshStandardMaterial).map).toBeNull();
   const want = 2 * 6 - Math.PI * 0.6 * 0.6;
   expect(Math.abs(upArea(felt.geometry) - want) / want).toBeLessThan(0.01);
   felt.geometry.computeBoundingBox();

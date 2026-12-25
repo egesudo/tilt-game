@@ -44,7 +44,7 @@ test('plays the first item with its keys', async () => {
   const h = host();
   runDemo(h, Promise.resolve(ITEMS), OPTS);
   await vi.advanceTimersByTimeAsync(0);
-  expect(h.calls).toEqual([[L1, { autopilot: K1, still: false }]]);
+  expect(h.calls).toEqual([[L1, { autopilot: K1, still: false, menu: true }]]);
 });
 
 test('a win waits pauseMs, then plays the next, wrapping around', async () => {
@@ -103,7 +103,7 @@ test('still mode loads the first item still and never advances', async () => {
   h.emit(failed);
   h.time = 99_999;
   await vi.advanceTimersByTimeAsync(10_000);
-  expect(h.calls).toEqual([[L1, { autopilot: K1, still: true }]]);
+  expect(h.calls).toEqual([[L1, { autopilot: K1, still: true, menu: true }]]);
 });
 
 test('no items: nothing is loaded', async () => {

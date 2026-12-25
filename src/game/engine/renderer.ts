@@ -25,6 +25,8 @@ import { needsFxaa, type Tier } from './quality';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { visualRotation } from './tilt';
+import { LookFader } from '../look/fader';
+import type { Look } from '../look/levelLook';
 
 interface BallView {
   mesh: THREE.Mesh;
@@ -70,6 +72,8 @@ export class Renderer implements FeelFx {
   /** The soft studio light (the only light: the game is always plain). */
   private roomEnv: THREE.Texture | null = null;
   private disposed = false;
+  /** Plan 8: the backdrop and path colours, eased on "Sonraki". */
+  private readonly fader = new LookFader();
 
   constructor(canvas: HTMLCanvasElement, opts: { tier?: Tier } = {}) {
     this.tier = opts.tier ?? 'high';
@@ -356,7 +360,29 @@ export class Renderer implements FeelFx {
     this.balls.clear();
   }
 
+  /** Plan 8: the level's look; with `fade` it eases in from the look on screen. */
+  setLook(look: Look, fade: boolean, now: number = performance.now()): void {
+    this.fader.show(look, fade, now);
+  }
+
+  /** The look as drawn at `now` (moving while a fade runs). */
+  lookAt(now: number = performance.now()): Look & { moving: boolean } {
+    return this.fader.at(now);
+  }
+
+  private applyLook(now: number): void {
+    const lk = this.fader.at(now);
+    (this.scene.background as THREE.Color).set(lk.bg);
+    if (lk.path) {
+      this.mats.pathTop.color.set(lk.path);
+      // 25 % darker in sRGB, as the eye reads it.
+      const n = parseInt(lk.path.slice(1), 16);
+      this.mats.pathSide.color.setRGB((((n >> 16) & 255) * 0.75) / 255, (((n >> 8) & 255) * 0.75) / 255, ((n & 255) * 0.75) / 255, THREE.SRGBColorSpace);
+    }
+  }
+
   render(sim: Simulation, now: number = performance.now(), ghostPose: GhostPose | null = null): void {
+    this.applyLook(now);
     const r = visualRotation(sim.tilt, CONFIG.visualTiltFactor);
     this.axis.set(r.axis.x, r.axis.y, r.axis.z);
     this.boardGroup.quaternion.setFromAxisAngle(this.axis, r.angle);

@@ -51,6 +51,10 @@ export interface Materials {
   holeBottom: THREE.Material;
   /** Glossy white bumper dome. */
   dome: THREE.Material;
+  /** Parkur path top: flat matte colour, set per level by the renderer (Plan 8). */
+  pathTop: THREE.MeshStandardMaterial;
+  /** Parkur beam sides: the path colour, darker. */
+  pathSide: THREE.MeshStandardMaterial;
   /** Shared chevron pixels; boosters clone it to flow independently. */
   chevronMap: THREE.Texture;
   /** Top of an ice/sand/rubber floor patch. */
@@ -130,10 +134,12 @@ export function createMaterials(tier: Tier = 'low', lib?: TextureLibrary): Mater
   const EDGE: Record<ZoneMaterial, [number, number]> = { ice: [0xe6f3fa, 0.3], sand: [0xd9c49a, 1], rubber: [0xb9768e, 0.7] };
   const balls = new Map<BallColor, THREE.Material>();
   const textures: THREE.Texture[] = [];
-  const all: THREE.Material[] = [terrain, board, boardEdge, wall, block, ramp, contact, groove, frame, holeWall, holeBottom, dome, goalRing, trapRing, rubber, metal];
+  const pathTop = new THREE.MeshStandardMaterial({ color: 0x5ea7d4, roughness: 0.9, metalness: 0 });
+  const pathSide = new THREE.MeshStandardMaterial({ color: 0x467d9f, roughness: 0.9, metalness: 0 });
+  const all: THREE.Material[] = [pathTop, pathSide, terrain, board, boardEdge, wall, block, ramp, contact, groove, frame, holeWall, holeBottom, dome, goalRing, trapRing, rubber, metal];
   return {
     tier,
-    felt: board, board, terrain, boardEdge, wood: wall, wall, woodBlock: block, block, ramp, contact, groove, frame, holeWall, holeBottom, dome,
+    felt: board, board, terrain, boardEdge, wood: wall, wall, woodBlock: block, block, ramp, contact, groove, frame, holeWall, holeBottom, dome, pathTop, pathSide,
     goalRing, trapRing, rubber, metal,
     chevronMap: tex.get('chevron').map,
     zone(m) {

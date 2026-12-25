@@ -79,6 +79,8 @@ export function App() {
   const [progress, setProgress] = useState<Progress>(() => loadProgress(storage));
   const progressRef = useRef(progress);
   useState(() => clearLegacyPlace(storage));
+  /** "Sonraki" eases the next level's colours in; any other way into a level shows them at once. */
+  const fadeNextRef = useRef(false);
   const ctx = (): ShellCtx => ({ worlds: SHELL_WORLDS, progress: progressRef.current, lab: LAB_MODE });
   const [boot] = useState(() => {
     const initial = initialRoute({ ...ctx(), hash: location.hash, levelParam: params.get('level') });
@@ -186,7 +188,8 @@ export function App() {
     const keep = resumeRef.current === level.id && game.level?.id === level.id && !game.isDemo;
     resumeRef.current = null;
     if (!keep) {
-      game.loadLevel(level);
+      game.loadLevel(level, { fade: fadeNextRef.current });
+      fadeNextRef.current = false;
       setResult(null);
       solvingRef.current = false;
       setSolving(false);
@@ -254,6 +257,7 @@ export function App() {
   };
   const next = () => {
     if (!nextEntry) return;
+    fadeNextRef.current = true;
     if (nextEntry.world === entry.world) navigate({ name: 'level', id: nextEntry.level.id }, { replace: true });
     else {
       // Into the next world: its level grid takes this world's place, so "Seviyeler" and "Çık" lead there.
@@ -312,7 +316,7 @@ export function App() {
 
   return (
     <>
-      <div class="screen play-area" ref={rootRef}>
+      <div class="screen play-area" ref={rootRef} style={hud ? { backgroundColor: hud.bg.value } : undefined}>
         {hud && onLevel && (
           <TopBar code={entry.code} name={pick(level.name)} timeMs={hud.timeMs} onPause={() => game!.pause()}>
             <GoalPanel level={level} bestMs={progress.levels[level.id]?.bestTimeMs} />

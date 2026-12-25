@@ -43,7 +43,7 @@ export function runDemo(
     clearTimeout(pending);
     pending = 0;
     const item = list[index % list.length];
-    host.loadLevel(item.level, { autopilot: item.keys, still: opts.still });
+    host.loadLevel(item.level, { autopilot: item.keys, still: opts.still, menu: true });
   };
   const next = () => {
     index = (index + 1) % list.length;

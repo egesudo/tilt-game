@@ -16,6 +16,7 @@ import { ghostClockMs, ghostPoseAt, type GhostPose } from './replay/pose';
 import { GhostRecorder } from './replay/recorder';
 import { Simulation, type SimEvent, type SimStatus } from './sim/simulation';
 import { setReducedEffects } from './look/motion';
+import { CREAM, CREAM_LOOK, levelLook, type Look } from './look/levelLook';
 import type { Settings } from './store/settings';
 import type { Keyframes } from '../levels/solutions';
 import { ScreenAwake } from './wakeLock';
@@ -44,10 +45,13 @@ export class Game {
     lastDropFps: signal<number | null>(null),
     /** The solution ghost's tilt in degrees (second dot on the gauge); null otherwise. */
     ghostTilt: signal<{ x: number; y: number } | null>(null),
+    /** The backdrop as drawn now (the play screen's page colour follows it). */
+    bg: signal<string>(CREAM),
   };
   readonly joystick = signal<JoystickView>({ active: false });
 
   private readonly renderer: Renderer;
+  private target: Look = CREAM_LOOK;
   /** Live sound synthesis (silent until the first gesture). */
   readonly audio = new AudioEngine();
   /** Events → sound, vibration and effects. */
@@ -117,6 +121,8 @@ export class Game {
     this.recorder?.sample(this.sim, 0);
     this.won = null;
     this.renderer.setLevel(level);
+    this.target = opts.menu ? CREAM_LOOK : levelLook(level.id);
+    this.renderer.setLook(this.target, !!opts.fade);
     // A level the player opens flies in from the place; the demo and still boards do not.
     this.renderer.startCameraMove(this.autopilot || opts.still ? 'restart' : 'open', this.reduced);
     this.setGhost(null, 'record');
@@ -128,6 +134,8 @@ export class Game {
       this.loop.stop();
       this.awake.disable();
       this.renderer.render(this.sim, performance.now(), null);
+      this.syncBg();
+      this.settleLook();
       return;
     }
     this.loop.start();
@@ -187,6 +195,33 @@ export class Game {
     this.loop.stop();
     this.feel.frame(null);
     this.awake.disable();
+    this.settleLook();
+  }
+
+  /** The level's look (where a fade is heading). */
+  get look(): Look {
+    return this.target;
+  }
+
+  /** Debug: the look as drawn now. */
+  debugLook(): Look & { moving: boolean } {
+    return this.renderer.lookAt(performance.now());
+  }
+
+  private syncBg(): void {
+    const bg = this.renderer.lookAt(performance.now()).bg;
+    if (bg !== this.hud.bg.value) this.hud.bg.value = bg;
+  }
+
+  /** A fade still running while the loop is stopped (paused, a still board) is drawn to its end. */
+  private settleLook(): void {
+    const tick = () => {
+      if (!this.sim || this.loop.running) return;
+      this.renderer.render(this.sim, performance.now(), this.ghostPose());
+      this.syncBg();
+      if (this.renderer.lookAt(performance.now()).moving) requestAnimationFrame(tick);
+    };
+    if (this.renderer.lookAt(performance.now()).moving) requestAnimationFrame(tick);
   }
 
   resume(): void {
@@ -293,6 +328,7 @@ export class Game {
     const st = this.sim.status;
     this.feel.frame(this.hud.paused.value || st === 'won' || st === 'failed' ? null : this.sim.feel());
     this.renderer.render(this.sim, now, pose);
+    this.syncBg();
   }
 
   private ghostPose(): GhostPose | null {

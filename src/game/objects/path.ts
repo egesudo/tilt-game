@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { CONFIG } from '../config';
 import type { PathObject } from '../level/schema';
 import { roundedBox } from '../look/shapes';
-import { grainUV } from '../look/wood';
 import { pieceHolds } from '../level/path';
 import { flatWithHoles, type HoleCut } from './board';
 import type { Materials } from './materials';
@@ -27,7 +26,7 @@ function withoutLid(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   return out;
 }
 
-/** One piece of Parkur's floating path: a wooden beam (top at y = 0) with a felt top cut for the holes on it. */
+/** One piece of Parkur's floating path: a beam (top at y = 0) in the level's path colour, its top cut for the holes on it. */
 export function createPathView(piece: PathObject, holes: readonly HoleCut[], mats: Materials): THREE.Group {
   const [x, y] = piece.pos;
   const [w, d] = piece.size;
@@ -35,16 +34,14 @@ export function createPathView(piece: PathObject, holes: readonly HoleCut[], mat
   const g = new THREE.Group();
   g.name = 'path';
   const beamGeo = withoutLid(roundedBox(w, t, d));
-  grainUV(beamGeo);
-  const beam = new THREE.Mesh(beamGeo, mats.wood);
+  const beam = new THREE.Mesh(beamGeo, mats.pathSide);
   beam.name = 'beam';
   beam.position.set(x, -t / 2, y === 0 ? 0 : -y);
   beam.castShadow = true;
   beam.receiveShadow = true;
   const own = holes.filter((h) => pieceHolds(piece, h.pos[0], h.pos[1], h.radius));
   const feltGeo = flatWithHoles(x - w / 2, x + w / 2, y - d / 2, y + d / 2, own);
-  grainUV(feltGeo);
-  const felt = new THREE.Mesh(feltGeo, mats.felt);
+  const felt = new THREE.Mesh(feltGeo, mats.pathTop);
   felt.name = 'felt';
   felt.receiveShadow = true;
   g.add(beam, felt);

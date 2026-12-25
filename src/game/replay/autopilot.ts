@@ -7,6 +7,10 @@ export interface LoadOptions {
   autopilot?: Keyframes;
   /** Draw one frame and do not start the loop. */
   still?: boolean;
+  /** The menu demo: the plain cream look, whatever the level (Plan 8). */
+  menu?: boolean;
+  /** "Sonraki": ease in from the look on screen. */
+  fade?: boolean;
 }
 
 /** The input a keyframe script holds at `ms`: each keyframe lasts until the next. */
