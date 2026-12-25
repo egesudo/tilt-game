@@ -93,3 +93,46 @@ export function startAmbience(ctx: AudioContext, out: AudioNode, spec: AmbienceS
     setTimeout(() => bed.disconnect(), 2500);
   };
 }
+
+/**
+ * A distant life event, heard faintly on the music bus: a few chirps for a flock, a falling cry for the
+ * eagle, a soft whoosh for a meteor. A rock is too far away to hear.
+ */
+export function playLifeCue(ctx: AudioContext, out: AudioNode, kind: 'birds' | 'eagle' | 'meteor' | 'rock'): void {
+  if (kind === 'rock') return;
+  const t = ctx.currentTime + 0.02;
+  const env = (g: GainNode, at: number, peak: number, len: number) => {
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(peak, at + Math.min(0.05, len / 4));
+    g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  };
+  if (kind === 'birds' || kind === 'eagle') {
+    const notes = kind === 'birds' ? [0, 0.14, 0.26, 0.5].map((d, i) => ({ at: t + d, f0: 2600 + i * 220, f1: 3400 + i * 150, len: 0.09, peak: 0.025 })) : [{ at: t, f0: 1900, f1: 1150, len: 0.7, peak: 0.03 }];
+    for (const n of notes) {
+      const o = ctx.createOscillator();
+      o.type = kind === 'eagle' ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(n.f0, n.at);
+      o.frequency.exponentialRampToValueAtTime(n.f1, n.at + n.len);
+      const g = ctx.createGain();
+      env(g, n.at, n.peak, n.len);
+      o.connect(g).connect(out);
+      o.start(n.at);
+      o.stop(n.at + n.len + 0.05);
+      o.onended = () => g.disconnect();
+    }
+    return;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer(ctx);
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 1.2;
+  f.frequency.setValueAtTime(2200, t);
+  f.frequency.exponentialRampToValueAtTime(380, t + 0.9);
+  const g = ctx.createGain();
+  env(g, t, 0.04, 0.9);
+  src.connect(f).connect(g).connect(out);
+  src.start(t);
+  src.stop(t + 1);
+  src.onended = () => g.disconnect();
+}

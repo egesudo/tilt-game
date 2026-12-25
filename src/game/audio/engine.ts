@@ -3,7 +3,8 @@ import type { Cue } from '../feel/reactions';
 import type { RollFloor } from '../sim/hits';
 import { VoiceLimiter } from './limiter';
 import { m1 } from './music';
-import { ambienceSpec, startAmbience } from './ambience';
+import { ambienceSpec, playLifeCue, startAmbience } from './ambience';
+import type { LifeEventKind } from '../places/life/life';
 import type { PlaceId } from '../places/places';
 import { makeRoll, type RollVoice } from './rolling';
 import { fadeIn } from './fade';
@@ -132,6 +133,11 @@ export class AudioEngine {
     if (!ctx || !this.music) return;
     this.music.stopAmb?.();
     this.music.stopAmb = startAmbience(ctx, this.music.bus, ambienceSpec(id));
+  }
+
+  /** A faint sound for a life event; only while the music bus plays (the director checks the music rule too). */
+  ambienceCue(kind: LifeEventKind): void {
+    if (this.ctx && this.music && this.ctx.state === 'running') playLifeCue(this.ctx, this.music.bus, kind);
   }
 
   setMusic(on: boolean): void {

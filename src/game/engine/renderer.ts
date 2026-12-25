@@ -27,6 +27,8 @@ import { needsFxaa, type Tier } from './quality';
 import { panoYawDeg, type Dir, type PlateView } from '../places/plate';
 import PLATE_VIEWS from '../places/plate-views.json';
 import { Backplate, placeYawDeg } from './backplate';
+import { LifeHost } from './lifeHost';
+import type { LifeEventKind } from '../places/life/life';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -84,6 +86,11 @@ export class Renderer implements FeelFx {
   /** Bumped on every place change and on dispose: a plate load that comes back late is dropped. */
   private plateToken = 0;
   private platesVisible = true;
+  /** The place's living layers (Plan 7a), between the board and the plates. */
+  private readonly life = new LifeHost();
+  private reducedEffects = false;
+  /** Heard life events (a flock, an eagle, a meteor) for the game to pass on to sound. */
+  onLifeEvent: ((kind: LifeEventKind) => void) | null = null;
   /** Called when a place's panorama is put on screen. */
   onPlaceShown: (() => void) | null = null;
   private placeBg: THREE.Texture | null = null;
@@ -132,6 +139,7 @@ export class Renderer implements FeelFx {
     ground.receiveShadow = true;
     this.scene.add(ground);
     this.scene.add(this.boardGroup);
+    this.scene.add(this.life.object);
   }
 
   get quality(): RenderQuality {
@@ -234,6 +242,66 @@ export class Renderer implements FeelFx {
     this.plates = [];
   }
 
+  /** "Reduce effects": no life at all (spec §4.3). */
+  setReducedEffects(on: boolean): void {
+    if (on === this.reducedEffects) return;
+    this.reducedEffects = on;
+    this.life.setPlace(this.placeScene ? this.places.shown : null, this.tier, on);
+  }
+
+  /** The board's bounding radius about its centre (the origin), walls and tilt included. */
+  private boardRadius(): number {
+    const b = this.level?.board;
+    return b ? Math.hypot(b.width / 2 + CONFIG.wallThickness, b.depth / 2 + CONFIG.wallThickness, b.wallHeight + 1) + 1 : 20;
+  }
+
+  /** Debug: the life layers of the place on screen. */
+  lifeLayers(): string[] {
+    return this.life.ids();
+  }
+
+  /** Debug: how many things in a life layer are moving now. */
+  lifeActive(id: string): number {
+    return this.life.active(id);
+  }
+
+  /** Debug: start one occurrence of a life event now. */
+  triggerLife(id: string): void {
+    this.life.trigger(id, performance.now());
+  }
+
+  /** Debug: hide or show every life layer. */
+  setLifeVisible(on: boolean): void {
+    this.life.object.visible = on;
+  }
+
+  /** Debug: hold life at time `ms` (null resumes). */
+  freezeLife(ms: number | null): void {
+    this.life.freeze(ms);
+  }
+
+  /**
+   * Debug: a rectangle on the page that shows only the board (CSS pixels): the largest upright rectangle
+   * inside the board floor's projected outline, so every pixel in it is the board or something on it.
+   */
+  boardRect(): { x: number; y: number; w: number; h: number } {
+    const b = this.level?.board;
+    if (!b) return { x: 0, y: 0, w: 0, h: 0 };
+    const v = new THREE.Vector3();
+    const pt = (x: number, z: number) => {
+      v.set(x, 0, z).applyMatrix4(this.boardGroup.matrixWorld).project(this.camera);
+      return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h };
+    };
+    const [fl, fr, nl, nr] = [pt(-b.width / 2, -b.depth / 2), pt(b.width / 2, -b.depth / 2), pt(-b.width / 2, b.depth / 2), pt(b.width / 2, b.depth / 2)];
+    const x0 = Math.max(fl.x, nl.x, 0);
+    const x1 = Math.min(fr.x, nr.x, this.size.w);
+    const y0 = Math.max(fl.y, fr.y, 0);
+    const y1 = Math.min(nl.y, nr.y, this.size.h);
+    // In page CSS pixels, like a screenshot clip: the canvas need not start at the page's corner.
+    const c = this.gl.domElement.getBoundingClientRect();
+    return { x: c.left + x0, y: c.top + y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
+  }
+
   /** Debug: how many sharp plates are on screen. */
   platesShown(): number {
     return this.plates.length;
@@ -290,6 +358,7 @@ export class Renderer implements FeelFx {
     this.placeScene = sc;
     this.placeShownAt = performance.now();
     this.loadPlates(sc);
+    this.life.setPlace(id, this.tier, this.reducedEffects);
     const rot = THREE.MathUtils.degToRad(sc.rotationDeg);
     this.scene.background = tex;
     // The toy floats in a place: no table under it to catch a shadow.
@@ -319,6 +388,7 @@ export class Renderer implements FeelFx {
       if (this.level) this.setLevel(this.level);
       oldMats.dispose();
       oldLib.dispose();
+      if (this.placeScene) this.life.setPlace(this.places.shown, tier, this.reducedEffects);
       this.applyShadowTier();
     }
     this.resize(this.size.w, this.size.h, this.deviceDpr);
@@ -452,7 +522,15 @@ export class Renderer implements FeelFx {
     if (sc) {
       const yaw = placeYawDeg(sc, this.placeShownAt, now, this.tier);
       this.scene.backgroundRotation.y = THREE.MathUtils.degToRad(yaw);
+      // Life lives just behind the board; the far plane (and with it the plates) is pushed beyond it.
+      const behindBoard = this.camera.position.length() + this.boardRadius();
+      const needFar = LifeHost.reach(behindBoard) * 1.4;
+      if (this.camera.far < needFar) {
+        this.camera.far = needFar;
+        this.camera.updateProjectionMatrix();
+      }
       for (const p of this.plates) p.update(this.camera.position, yaw, this.camera.far);
+      for (const k of this.life.update(now, this.camera.position, yaw, behindBoard)) this.onLifeEvent?.(k);
     }
 
     const states = sim.objectStates();
@@ -529,6 +607,7 @@ export class Renderer implements FeelFx {
     this.composer?.fxaa.material.dispose();
     this.plateToken++;
     this.clearPlates();
+    this.life.dispose();
     this.places.dispose();
     this.placeBg?.dispose();
     this.placeEnv?.dispose();

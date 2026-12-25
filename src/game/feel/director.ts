@@ -1,5 +1,6 @@
 import { CONFIG } from '../config';
 import type { LevelData } from '../level/schema';
+import type { LifeEventKind } from '../places/life/life';
 import type { RollFloor } from '../sim/hits';
 import type { BallFeel, SimEvent } from '../sim/simulation';
 import { defaultSettings, type Settings } from '../store/settings';
@@ -17,6 +18,8 @@ export interface FeelOut {
   setMusic(on: boolean): void;
   /** The place's sound bed; it plays on the music bus, so it follows the music rule. */
   setAmbience(id: PlaceId): void;
+  /** A faint distant sound for a place's life event, on the music bus. */
+  ambienceCue(kind: LifeEventKind): void;
   readonly state: string;
 }
 
@@ -96,6 +99,12 @@ export class FeelDirector {
   /** The place the toy is in: its ambience plays whenever music may. */
   setPlace(id: PlaceId): void {
     this.out.setAmbience(id);
+  }
+
+  /** A place's life event: heard only while music may play, and never a rock (too far). */
+  ambienceCue(kind: LifeEventKind): void {
+    if (!this.musicOn || kind === 'rock') return;
+    this.out.ambienceCue(kind);
   }
 
   unlock(): void {

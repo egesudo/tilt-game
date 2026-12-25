@@ -85,6 +85,8 @@ export class Game {
     const tier = startTier(forced, settings.reducedEffects);
     this.renderer = new Renderer(canvas, { tier });
     // A place arriving while the loop is idle (paused, won) still shows at once.
+    this.renderer.setReducedEffects(settings.reducedEffects);
+    this.renderer.onLifeEvent = (k) => this.feel.ambienceCue(k);
     this.renderer.onPlaceShown = () => {
       if (this.sim && !this.loop.running) this.renderer.render(this.sim, performance.now(), this.ghostPose());
     };
@@ -212,6 +214,7 @@ export class Game {
     this.reduced = s.reducedEffects;
     // Board animations read this when a board is built, so they follow from the next level.
     setReducedEffects(s.reducedEffects);
+    this.renderer.setReducedEffects(s.reducedEffects);
     if (this.forcedTier) return;
     const tier = startTier(null, s.reducedEffects);
     this.governor = new QualityGovernor(tier, window.devicePixelRatio || 1);

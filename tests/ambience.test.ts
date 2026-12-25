@@ -23,7 +23,7 @@ describe('place ambience', () => {
     const calls: string[] = [];
     const out: FeelOut = {
       unlock: () => {}, suspend: () => {}, resume: () => {}, setVolumes: () => {}, play: () => {}, roll: () => {},
-      setMusic: (on) => calls.push(`music:${on}`), setAmbience: (id) => calls.push(`amb:${id}`), state: 'running',
+      setMusic: (on) => calls.push(`music:${on}`), setAmbience: (id) => calls.push(`amb:${id}`), ambienceCue: () => {}, state: 'running',
     };
     const d = new FeelDirector(out, { shake: () => {}, burst: () => {} }, () => {});
     d.setSettings({ ...defaultSettings('tr'), musicVolume: 0 });
@@ -36,6 +36,26 @@ describe('place ambience', () => {
     expect(calls).toContain('music:true');
     d.visibility(true);
     expect(calls[calls.length - 1]).toBe('music:false');
+  });
+
+  it('life cues play only while music may', () => {
+    const cues: string[] = [];
+    const out: FeelOut = {
+      unlock: () => {}, suspend: () => {}, resume: () => {}, setVolumes: () => {}, play: () => {}, roll: () => {},
+      setMusic: () => {}, setAmbience: () => {}, ambienceCue: (k) => cues.push(k), state: 'running',
+    };
+    const d = new FeelDirector(out, { shake: () => {}, burst: () => {} }, () => {});
+    d.setSettings({ ...defaultSettings('tr'), musicVolume: 0 });
+    d.unlock();
+    d.ambienceCue('eagle');
+    expect(cues).toEqual([]);
+    d.setSettings({ ...defaultSettings('tr'), musicVolume: 0.4 });
+    d.ambienceCue('eagle');
+    d.ambienceCue('rock');
+    expect(cues).toEqual(['eagle']);
+    d.visibility(true);
+    d.ambienceCue('birds');
+    expect(cues).toEqual(['eagle']);
   });
 
   it('birds stay quiet while the sound is suspended', () => {

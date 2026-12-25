@@ -22,7 +22,7 @@ function rig(settings = defaultSettings('tr')) {
   const out: FeelOut = {
     unlock: () => calls.push('unlock'), suspend: () => calls.push('suspend'), resume: () => calls.push('resume'),
     setVolumes: (s, m) => calls.push(`vol:${s}:${m}`), play: (c) => played.push(c), roll: (v) => rolled.push(v),
-    setMusic: (on) => calls.push(`music:${on}`), setAmbience: (id) => calls.push(`amb:${id}`), state: 'running',
+    setMusic: (on) => calls.push(`music:${on}`), setAmbience: (id) => calls.push(`amb:${id}`), ambienceCue: () => {}, state: 'running',
   };
   const fx = { shakes: [] as number[], bursts: [] as [number, number][] };
   const haptics: number[][] = [];
