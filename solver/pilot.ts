@@ -21,12 +21,23 @@ export interface PilotStyle {
   kp: number;
 }
 /** solver/paths.json: the route, the fastest style whose clean flight wins (the stored solution, so par) and the most tolerant one (the tolerance: a player picks their own pace). */
+/**
+ * A wait (Plan 8): steer to `at` and hold there until the named mover or spinner is farther than `radius`
+ * from `clear` and moving away (as the pilot sees it, late like a player), then go on.
+ */
+export interface WaitStep {
+  at: [number, number];
+  until: { object: string; clear: [number, number]; radius: number };
+}
+export type RouteStep = [number, number] | WaitStep;
+const pointOf = (s: RouteStep): [number, number] => (Array.isArray(s) ? s : s.at);
+
 export interface PathPlan {
-  route: [number, number][];
+  route: RouteStep[];
   fast: PilotStyle;
   steady: PilotStyle;
 }
-type Flight = PilotStyle & { route: [number, number][] };
+type Flight = PilotStyle & { route: RouteStep[] };
 
 const GRID = [-1, -0.6, -0.3, 0, 0.3, 0.6, 1];
 const snap = (v: number) => GRID.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
@@ -54,7 +65,26 @@ export function fly(level: LevelData, plan: Flight, r?: () => number, maxSec = 6
   const errY = u() * human.seeErr;
   const lag = r ? Math.round(human.delayMs / STEP_MS) : 0;
   const every = Math.max(1, Math.round(plan.period / STEP_MS));
-  const route = plan.route;
+  const route = plan.route.map(pointOf);
+  const waits = plan.route.map((s) => (Array.isArray(s) ? null : s.until));
+  /** Per step: whether each wait's obstacle is clear (seen later, with the lag). */
+  const clearSeen: boolean[] = [];
+  let lastDist = Infinity;
+  const obstacleDist = (u: WaitStep['until']): number => {
+    const st = sim.objectStates().get(u.object);
+    const o = level.objects.find((x) => x.id === u.object);
+    if (!st || !o) return Infinity;
+    if (o.type === 'spinner') {
+      // Distance from `clear` to the arm: a segment through the hub, `length` long, at its angle.
+      const a = ((st.rotDeg ?? 0) * Math.PI) / 180;
+      const [hx, hy] = o.pos;
+      const [dx, dy] = [Math.cos(a), Math.sin(a)];
+      const t = Math.max(-o.length / 2, Math.min(o.length / 2, (u.clear[0] - hx) * dx + (u.clear[1] - hy) * dy));
+      return Math.hypot(u.clear[0] - (hx + t * dx), u.clear[1] - (hy + t * dy));
+    }
+    const p = st.pos ?? (o.type === 'mover' ? o.from : [Infinity, Infinity]);
+    return Math.hypot(p[0] - u.clear[0], p[1] - u.clear[1]);
+  };
   let wp = 1;
   let ms = 0;
   let input = { x: 0, y: 0, engaged: true };
@@ -62,6 +92,15 @@ export function fly(level: LevelData, plan: Flight, r?: () => number, maxSec = 6
     for (let i = 0; i < maxSec * 120; i++) {
       const b = sim.physics.getBall(level.balls[0]!.id);
       if (b) seen.push({ x: b.pos.x, y: -b.pos.z, vx: b.vel.x, vy: -b.vel.z });
+      const w = waits[wp];
+      if (w) {
+        const d = obstacleDist(w);
+        clearSeen.push(d > w.radius && d >= lastDist);
+        lastDist = d;
+      } else {
+        clearSeen.push(true);
+        lastDist = Infinity;
+      }
       if (i % every === 0 && seen.length) {
         const s = seen[Math.max(0, seen.length - 1 - lag)]!;
         const x = s.x + errX;
@@ -89,7 +128,11 @@ export function fly(level: LevelData, plan: Flight, r?: () => number, maxSec = 6
           const prev = keys[keys.length - 1];
           if (!prev || prev[1] !== k[1] || prev[2] !== k[2]) keys.push(k);
         }
-        if (!last && Math.abs(along) < 0.35) wp++;
+        const go = !waits[wp] || clearSeen[Math.max(0, clearSeen.length - 1 - lag)]!;
+        if (!last && Math.abs(along) < 0.35 && go) {
+          wp++;
+          lastDist = Infinity;
+        }
       }
       const ev = sim.step(r ? input : inputAt(keys, ms));
       ms += STEP_MS;
@@ -113,7 +156,7 @@ export function pathTolerance(level: LevelData, plan: Flight, runs = 50, seed = 
 export const STYLES: PilotStyle[] = [0.8, 1.2, 1.6, 2.2, 3].flatMap((vmax) => [250, 400].flatMap((period) => [0.8, 1.5].map((kp) => ({ vmax, period, kp }))));
 
 /** The design loop's pick (see PathPlan); null when no style's clean flight wins. */
-export function pickStyles(level: LevelData, route: [number, number][], runs = 20): { fast: PilotStyle; steady: PilotStyle; timeMs: number; tolerance: number } | null {
+export function pickStyles(level: LevelData, route: RouteStep[], runs = 20): { fast: PilotStyle; steady: PilotStyle; timeMs: number; tolerance: number } | null {
   let fast: { style: PilotStyle; timeMs: number } | null = null;
   let steady: { style: PilotStyle; tolerance: number } | null = null;
   for (const style of STYLES) {
