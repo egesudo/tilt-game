@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "id": "w5-03",
+  "name": {
+    "tr": "Kum",
+    "en": "Sand"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 30,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -4.5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        1,
+        5
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        0,
+        -2.25
+      ],
+      "size": [
+        2.0,
+        6.5
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        -2.4,
+        0
+      ],
+      "size": [
+        2.8,
+        1.6
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "path",
+      "pos": [
+        -3,
+        2.3
+      ],
+      "size": [
+        1.6,
+        3.0
+      ]
+    },
+    {
+      "id": "p4",
+      "type": "path",
+      "pos": [
+        -0.2,
+        3
+      ],
+      "size": [
+        4.0,
+        1.6
+      ]
+    },
+    {
+      "id": "p5",
+      "type": "path",
+      "pos": [
+        1,
+        4.8
+      ],
+      "size": [
+        1.6,
+        2.0
+      ]
+    },
+    {
+      "id": "s1",
+      "type": "zone",
+      "material": "sand",
+      "pos": [
+        0,
+        -2.3
+      ],
+      "size": [
+        1.8,
+        2.4
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "s2",
+      "type": "zone",
+      "material": "sand",
+      "pos": [
+        -3,
+        1.2
+      ],
+      "size": [
+        1.4,
+        1.4
+      ],
+      "rotDeg": 0
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "hint": {
+    "tr": "Kum yavaşlatır; çıkınca top birden hızlanır.",
+    "en": "Sand slows you down; the ball speeds up as it leaves."
+  },
+  "par": {
+    "moves": 3,
+    "timeSec": 18
+  }
+}

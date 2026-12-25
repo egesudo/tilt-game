@@ -9,6 +9,7 @@ test('world cards: world 1 and Parkur open; the worlds between locked, or soon w
     { world: 1, state: 'open', stars: 2, maxStars: WORLDS[0].levels.length * 3 },
     ...[1, 2].map((i) => ({ world: i + 1, state: WORLDS[i].levels.length ? 'locked' : 'soon', stars: 0, maxStars: WORLDS[i].levels.length * 3 })),
     { world: 4, state: 'open', stars: 0, maxStars: 30 },
+    { world: 5, state: 'locked', stars: 0, maxStars: 30 },
   ]);
 });
 

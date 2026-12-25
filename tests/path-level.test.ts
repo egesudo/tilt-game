@@ -89,7 +89,7 @@ describe('path levels', () => {
   });
 
   it('old levels still validate', () => {
-    for (const l of [...WORLDS.filter((w) => w.id !== 'w4').flatMap((w) => w.levels), ...LAB]) {
+    for (const l of [...WORLDS.filter((w) => w.id !== 'w4' && w.id !== 'w5').flatMap((w) => w.levels), ...LAB]) {
       expect(validateLevel(JSON.parse(JSON.stringify(l))).ok, l.id).toBe(true);
       expect(isPathBoard(l), l.id).toBe(false);
     }

@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "id": "w5-10",
+  "name": {
+    "tr": "Son sınav",
+    "en": "Final test"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 33,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3.5,
+        -6.5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        -1.5,
+        6
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    },
+    {
+      "id": "t1",
+      "pos": [
+        -3.95,
+        -2.6
+      ],
+      "radius": 0.35,
+      "kind": "trap"
+    },
+    {
+      "id": "t2",
+      "pos": [
+        3.45,
+        1.45
+      ],
+      "radius": 0.35,
+      "kind": "trap"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        -3.5,
+        -4.75
+      ],
+      "size": [
+        1.8,
+        5.3
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        0.45,
+        -3
+      ],
+      "size": [
+        6.1,
+        1.0
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "path",
+      "pos": [
+        3,
+        -0.3
+      ],
+      "size": [
+        1.8,
+        4.4
+      ]
+    },
+    {
+      "id": "p4",
+      "type": "path",
+      "pos": [
+        0.05,
+        1
+      ],
+      "size": [
+        4.1,
+        1.0
+      ]
+    },
+    {
+      "id": "p5",
+      "type": "path",
+      "pos": [
+        -1.5,
+        4.1
+      ],
+      "size": [
+        1.4,
+        5.2
+      ]
+    },
+    {
+      "id": "i1",
+      "type": "zone",
+      "material": "ice",
+      "pos": [
+        0,
+        -3
+      ],
+      "size": [
+        1.6,
+        0.9
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "s1",
+      "type": "zone",
+      "material": "sand",
+      "pos": [
+        3,
+        -1
+      ],
+      "size": [
+        1.6,
+        1.6
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "u1",
+      "type": "bumper",
+      "pos": [
+        2.45,
+        -0.3
+      ],
+      "radius": 0.3
+    },
+    {
+      "id": "i2",
+      "type": "zone",
+      "material": "ice",
+      "pos": [
+        -1.5,
+        3.5
+      ],
+      "size": [
+        1.2,
+        2
+      ],
+      "rotDeg": 0
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "hint": {
+    "tr": "İnce köprü, buz, kum: sakin ve küçük eğimler.",
+    "en": "Thin bridges, ice and sand: stay calm, tilt small."
+  },
+  "par": {
+    "moves": 4,
+    "timeSec": 20
+  }
+}

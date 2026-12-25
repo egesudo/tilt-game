@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "id": "w5-02",
+  "name": {
+    "tr": "Buz",
+    "en": "Ice"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 30,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -2.5,
+        -5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        2.5,
+        4.5
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        -2.5,
+        -3.0
+      ],
+      "size": [
+        2.0,
+        6.0
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        1.0,
+        -1
+      ],
+      "size": [
+        5.0,
+        2.0
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "path",
+      "pos": [
+        2.5,
+        2.75
+      ],
+      "size": [
+        2.0,
+        5.5
+      ]
+    },
+    {
+      "id": "i1",
+      "type": "zone",
+      "material": "ice",
+      "pos": [
+        -2.5,
+        -3.2
+      ],
+      "size": [
+        1.8,
+        2.6
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "i2",
+      "type": "zone",
+      "material": "ice",
+      "pos": [
+        0,
+        -1
+      ],
+      "size": [
+        3,
+        1.8
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "i3",
+      "type": "zone",
+      "material": "ice",
+      "pos": [
+        2.5,
+        1.8
+      ],
+      "size": [
+        1.8,
+        2.6
+      ],
+      "rotDeg": 0
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "hint": {
+    "tr": "Buz kaygandır: köşeden önce eğimi erken bırak.",
+    "en": "Ice is slippery: ease off early before a corner."
+  },
+  "par": {
+    "moves": 2,
+    "timeSec": 12
+  }
+}

@@ -5,7 +5,7 @@ test('the world list shows Parkur open', async ({ page }) => {
   await page.getByRole('button', { name: 'Oyna' }).click();
   await expect(page.getByRole('heading', { name: 'Dünyalar' })).toBeVisible();
   const cards = page.locator('.world-card');
-  await expect(cards).toHaveCount(4);
+  await expect(cards).toHaveCount(5);
   const parkur = cards.nth(3);
   await expect(parkur).toContainText('Parkur');
   await expect(parkur).not.toHaveAttribute('aria-disabled', 'true');
@@ -74,4 +74,25 @@ test('pausing mid-fall fails once', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Yoldan düştü' })).toHaveCount(1);
   const fails = await page.evaluate(() => JSON.parse(localStorage.getItem('tilt.fails.v1') ?? '{}') as Record<string, number>);
   expect(fails['w4-01']).toBe(1);
+});
+
+test('Parkur 2 is locked until Parkur is finished', async ({ page }) => {
+  await page.goto('./#/');
+  await page.getByRole('button', { name: 'Oyna' }).click();
+  const cards = page.locator('.world-card');
+  await expect(cards).toHaveCount(5);
+  await expect(cards.nth(4)).toContainText('Parkur 2');
+  await expect(cards.nth(4)).toHaveAttribute('aria-disabled', 'true');
+  const levels = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`w4-${String(i + 1).padStart(2, '0')}`, { stars: 1, bestTimeMs: 9000, bestMoves: 3 }]));
+  await page.evaluate((l) => localStorage.setItem('tilt.progress.v1', JSON.stringify({ v: 1, levels: l })), levels);
+  await page.goto('./#/');
+  await page.reload();
+  await page.getByRole('button', { name: 'Oyna' }).click();
+  await expect(cards.nth(4)).not.toHaveAttribute('aria-disabled', 'true');
+  await cards.nth(4).click();
+  await expect(page.getByRole('heading', { name: 'Parkur 2' })).toBeVisible();
+  const tiles = page.locator('.level-tile');
+  await expect(tiles).toHaveCount(10);
+  await expect(tiles.first()).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(tiles.nth(1)).toHaveAttribute('aria-disabled', 'true');
 });

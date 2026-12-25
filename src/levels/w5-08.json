@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "id": "w5-08",
+  "name": {
+    "tr": "Pervane",
+    "en": "Propeller"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 30,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -5.5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        -3,
+        5.5
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        0,
+        -1.35
+      ],
+      "size": [
+        2.0,
+        10.3
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        -2.45,
+        2.8
+      ],
+      "size": [
+        2.9,
+        1.8
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "path",
+      "pos": [
+        -3,
+        5.05
+      ],
+      "size": [
+        1.8,
+        2.7
+      ]
+    },
+    {
+      "id": "p4",
+      "type": "path",
+      "pos": [
+        1.9,
+        0
+      ],
+      "size": [
+        1.8,
+        2
+      ]
+    },
+    {
+      "id": "s1",
+      "type": "spinner",
+      "pos": [
+        2,
+        0
+      ],
+      "length": 4.4,
+      "speedDeg": 50
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "hint": {
+    "tr": "Kol uzaklaşınca hızla geç.",
+    "en": "When the arm swings away, go quickly."
+  },
+  "par": {
+    "moves": 4,
+    "timeSec": 16
+  }
+}

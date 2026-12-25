@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "id": "w5-07",
+  "name": {
+    "tr": "Geçit",
+    "en": "Crossing"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 30,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        -3,
+        6.3
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        0,
+        -3.75
+      ],
+      "size": [
+        2,
+        6.5
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        0,
+        0
+      ],
+      "size": [
+        9,
+        1
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "path",
+      "pos": [
+        0,
+        2.2
+      ],
+      "size": [
+        2,
+        3.4
+      ]
+    },
+    {
+      "id": "p4",
+      "type": "path",
+      "pos": [
+        -2.45,
+        3
+      ],
+      "size": [
+        2.9,
+        1.8
+      ]
+    },
+    {
+      "id": "p5",
+      "type": "path",
+      "pos": [
+        -3,
+        5.45
+      ],
+      "size": [
+        1.8,
+        3.1
+      ]
+    },
+    {
+      "id": "m1",
+      "type": "mover",
+      "from": [
+        -3.8,
+        0
+      ],
+      "to": [
+        3.8,
+        0
+      ],
+      "size": [
+        1.2,
+        0.8
+      ],
+      "rotDeg": 0,
+      "periodSec": 7
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "hint": {
+    "tr": "Blok geçip uzaklaşınca karşıya geç.",
+    "en": "Wait for the block to pass and move away, then cross."
+  },
+  "par": {
+    "moves": 8,
+    "timeSec": 15
+  }
+}

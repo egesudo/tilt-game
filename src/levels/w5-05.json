@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "id": "w5-05",
+  "name": {
+    "tr": "Buzlu köprü",
+    "en": "Icy bridge"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 30,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3,
+        -6.5
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        -2,
+        6.5
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    },
+    {
+      "id": "t1",
+      "pos": [
+        -3.45,
+        -1.85
+      ],
+      "radius": 0.35,
+      "kind": "trap"
+    },
+    {
+      "id": "t2",
+      "pos": [
+        3.45,
+        2.15
+      ],
+      "radius": 0.35,
+      "kind": "trap"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        -3,
+        -4.25
+      ],
+      "size": [
+        1.8,
+        6.3
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        0.75,
+        -2
+      ],
+      "size": [
+        5.7,
+        1.2
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "path",
+      "pos": [
+        3,
+        0.75
+      ],
+      "size": [
+        1.8,
+        4.3
+      ]
+    },
+    {
+      "id": "p4",
+      "type": "path",
+      "pos": [
+        -0.25,
+        2
+      ],
+      "size": [
+        4.7,
+        1.2
+      ]
+    },
+    {
+      "id": "p5",
+      "type": "path",
+      "pos": [
+        -2,
+        4.95
+      ],
+      "size": [
+        1.6,
+        4.7
+      ]
+    },
+    {
+      "id": "i1",
+      "type": "zone",
+      "material": "ice",
+      "pos": [
+        0,
+        -2
+      ],
+      "size": [
+        2.4,
+        1.0
+      ],
+      "rotDeg": 0
+    },
+    {
+      "id": "i2",
+      "type": "zone",
+      "material": "ice",
+      "pos": [
+        0.5,
+        2
+      ],
+      "size": [
+        2.2,
+        1.0
+      ],
+      "rotDeg": 0
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "hint": {
+    "tr": "Köprüler buzlu: çok az eğ, köşede tuzağa dikkat.",
+    "en": "The bridges are icy: tilt very little and mind the traps in the corners."
+  },
+  "par": {
+    "moves": 6,
+    "timeSec": 20
+  }
+}

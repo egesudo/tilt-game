@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "id": "w5-04",
+  "name": {
+    "tr": "Sektirici",
+    "en": "Bumper"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 30,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        -3,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        3,
+        6
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        -3,
+        -3.0
+      ],
+      "size": [
+        2.2,
+        8.2
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        1.1,
+        0
+      ],
+      "size": [
+        6.0,
+        2.2
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "path",
+      "pos": [
+        3,
+        4.1
+      ],
+      "size": [
+        2.2,
+        6.0
+      ]
+    },
+    {
+      "id": "u1",
+      "type": "bumper",
+      "pos": [
+        -3.65,
+        -3
+      ],
+      "radius": 0.4
+    },
+    {
+      "id": "u2",
+      "type": "bumper",
+      "pos": [
+        0,
+        0.65
+      ],
+      "radius": 0.4
+    },
+    {
+      "id": "u3",
+      "type": "bumper",
+      "pos": [
+        3.65,
+        3
+      ],
+      "radius": 0.4
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals"
+  },
+  "hint": {
+    "tr": "Sektiriciye değme: seni yoldan atar.",
+    "en": "Keep off the bumpers: they throw you off the path."
+  },
+  "par": {
+    "moves": 8,
+    "timeSec": 15
+  }
+}

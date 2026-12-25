@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "id": "w5-01",
+  "name": {
+    "tr": "Durak",
+    "en": "Stop"
+  },
+  "board": {
+    "width": 10,
+    "depth": 16,
+    "wallHeight": 1,
+    "maxTiltDeg": 30,
+    "floor": "path"
+  },
+  "balls": [
+    {
+      "id": "b1",
+      "pos": [
+        0,
+        -6
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "goal",
+      "pos": [
+        0,
+        5
+      ],
+      "radius": 0.55,
+      "kind": "goal"
+    }
+  ],
+  "objects": [
+    {
+      "id": "p1",
+      "type": "path",
+      "pos": [
+        0,
+        -0.5
+      ],
+      "size": [
+        2.4,
+        13
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "path",
+      "pos": [
+        2.7,
+        -2
+      ],
+      "size": [
+        3,
+        2.4
+      ]
+    },
+    {
+      "id": "c1",
+      "type": "checkpoint",
+      "pos": [
+        3.2,
+        -2
+      ],
+      "radius": 0.6
+    }
+  ],
+  "goal": {
+    "type": "allBallsInGoals",
+    "checkpoints": [
+      "c1"
+    ]
+  },
+  "hint": {
+    "tr": "Önce yandaki halkadan geç, sonra deliğe git.",
+    "en": "Roll through the ring on the side first, then to the hole."
+  },
+  "par": {
+    "moves": 3,
+    "timeSec": 15
+  }
+}

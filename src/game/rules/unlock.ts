@@ -2,7 +2,7 @@ import type { LevelData } from '../level/schema';
 import type { Progress } from '../store/progress';
 
 export interface World {
-  id: 'w1' | 'w2' | 'w3' | 'w4';
+  id: 'w1' | 'w2' | 'w3' | 'w4' | 'w5';
   levels: LevelData[];
   /** Open from the start, whatever came before (Parkur). */
   open?: true;

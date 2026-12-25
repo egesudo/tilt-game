@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, test } from 'vitest';
 import { initPhysics } from '../src/game/physics/world';
 import { validateLevel } from '../src/game/level/validate';
-import { fly, pathTolerance, pickStyles, type PathPlan } from './pilot';
+import { fly, pathTolerance, pickStyles, type PathPlan, type RouteStep } from './pilot';
 import { suggestPar } from './solve';
 
 /**
@@ -13,7 +13,7 @@ import { suggestPar } from './solve';
 const FILE = fileURLToPath(new URL('./paths.json', import.meta.url));
 beforeAll(() => initPhysics());
 test.skipIf(!process.env.LEVELS)('pilot design', () => {
-  const paths = JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, Partial<PathPlan> & { route: [number, number][] }>;
+  const paths = JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, Partial<PathPlan> & { route: RouteStep[] }>;
   for (const id of process.env.LEVELS!.split(',').filter(Boolean)) {
     const r = validateLevel(JSON.parse(readFileSync(fileURLToPath(new URL(`../src/levels/${id}.json`, import.meta.url)), 'utf8')));
     if (!r.ok) {
