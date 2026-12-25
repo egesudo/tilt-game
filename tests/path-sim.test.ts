@@ -166,4 +166,25 @@ describe('a floating path', () => {
     expect(r.cues).toEqual([{ kind: 'fall' }]);
     expect(r.haptic).toEqual([60, 40, 60]);
   });
+  it('a fast ball dropping into a gap does not pass through the next beam', () => {
+    for (const speed of [3, 4, 5, 6]) {
+      const sim = new Simulation(
+        lvl((d) => {
+          const o = d.objects as Record<string, unknown>[];
+          o[1] = { id: 'p2', type: 'path', pos: [0, 3.5], size: [2, 5] };
+          d.balls = [{ id: 'b1', pos: [0, -0.5] }];
+        }),
+      );
+      physics(sim).setBallVelocity('b1', { x: 0, y: 0, z: -speed });
+      for (let i = 0; i < 240; i++) {
+        sim.step(IDLE);
+        const t = physics(sim).getBall('b1')?.pos;
+        if (!t) break;
+        const ly = -t.z;
+        // Over the far piece the ball is on top of it, never inside its wood.
+        // (Below the beam, under -0.6 - r, it has simply fallen.)
+        if (ly > 1.05 && ly < 6) expect(t.y > -0.6 - 0.25 && t.y < 0.2, `speed ${speed} step ${i}: y ${t.y}`).toBe(false);
+      }
+    }
+  });
 });

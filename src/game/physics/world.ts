@@ -155,6 +155,27 @@ export class PhysicsWorld {
     }
     const desc = RAPIER.ColliderDesc.trimesh(new Float32Array(verts), new Uint32Array(tris), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setRestitution(0.1);
     this.tag(this.world.createCollider(desc), 'floor');
+    // The beams' outer sides (Plan 8): a ball falling into a gap meets wood, not the inside of the next
+    // beam. They stop just under the top, so a ball rolling over an edge or a seam never touches them.
+    const T = 0.025;
+    const top = -0.02;
+    const bottom = -CONFIG.path.thickness;
+    const hy = (top - bottom) / 2;
+    const cy = (top + bottom) / 2;
+    const cell = (i: number, j: number) =>
+      i >= 0 && j >= 0 && i + 1 < xs.length && j + 1 < ys.length && inside((xs[i]! + xs[i + 1]!) / 2, (ys[j]! + ys[j + 1]!) / 2);
+    const side = (x: number, y: number, hx: number, hz: number) => this.addStaticBox({ x, y: cy, z: y === 0 ? 0 : -y }, { x: hx, y: hy, z: hz }, 0);
+    for (let j = 0; j + 1 < ys.length; j++) {
+      for (let i = 0; i + 1 < xs.length; i++) {
+        if (!cell(i, j)) continue;
+        const [x0, x1, y0, y1] = [xs[i]!, xs[i + 1]!, ys[j]!, ys[j + 1]!];
+        const [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2];
+        if (!cell(i - 1, j)) side(x0, my, T, (y1 - y0) / 2);
+        if (!cell(i + 1, j)) side(x1, my, T, (y1 - y0) / 2);
+        if (!cell(i, j - 1)) side(mx, y0, (x1 - x0) / 2, T);
+        if (!cell(i, j + 1)) side(mx, y1, (x1 - x0) / 2, T);
+      }
+    }
   }
 
   /** Static obstacle with a surface material (walls, blocks, pillars, ramps…). */

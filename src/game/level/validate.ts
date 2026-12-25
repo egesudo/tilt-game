@@ -1,7 +1,7 @@
 import { CONFIG } from '../config';
 import { terrainHeight } from '../objects/terrain';
 import { BALL_COLORS, OBJECT_TYPES, SURFACE_MATERIALS, ZONE_MATERIALS, type LevelData } from './schema';
-import { pieceHolds } from './path';
+import { onPathArea, onPathCircle, pieceHolds } from './path';
 
 /** Upper bounds so a shared level can never exhaust the device. */
 export const LIMITS = { maxObjects: 200, maxBalls: 5, maxHoles: 12 } as const;
@@ -121,7 +121,7 @@ export function validateLevel(data: unknown): ValidationResult {
   const isPath = isObj(board) && board.floor === 'path';
   /** Parkur: the path pieces, and every other thing that must stand on one: [path, centre, radius]. */
   const pieces: { i: number; pos: [number, number]; size: [number, number] }[] = [];
-  const onPath: { path: string; pos: [number, number]; r: number }[] = [];
+  const onPath: { path: string; pos: [number, number]; r: number; o: Obj }[] = [];
   /** Flat pads that must not sit on a hill: [path, footprint as circle-ish bounds]. */
   const flatPads: { path: string; pos: [number, number]; reach: number }[] = [];
   const range = (o: Obj, key: string, min: number, max: number, path: string, optional = false) => {
@@ -165,7 +165,7 @@ export function validateLevel(data: unknown): ValidationResult {
         return;
       }
       if (isPath && o.type === 'hill') return err(`${p}.type`, 'Hills need a floor: not on a path board');
-      if (isPath) onPath.push({ path: `${p}.${posKey}`, pos, r: o.type === 'checkpoint' && isNum(o.radius) ? o.radius : 0 });
+      if (isPath) onPath.push({ path: `${p}.${posKey}`, pos, r: o.type === 'checkpoint' && isNum(o.radius) ? o.radius : 0, o });
       const hasSize = ['wall', 'block', 'ramp', 'mover', 'zone', 'booster'].includes(o.type as string);
       const size = o.size;
       if (hasSize) {
@@ -278,6 +278,14 @@ export function validateLevel(data: unknown): ValidationResult {
         const ox = Math.min(a.pos[0] + a.size[0] / 2, b.pos[0] + b.size[0] / 2) - Math.max(a.pos[0] - a.size[0] / 2, b.pos[0] - b.size[0] / 2);
         const oy = Math.min(a.pos[1] + a.size[1] / 2, b.pos[1] + b.size[1] / 2) - Math.max(a.pos[1] - a.size[1] / 2, b.pos[1] - b.size[1] / 2);
         if (ox > 1e-6 && oy > 1e-6) return err(`objects[${a.i}].pos`, 'Path pieces overlap');
+        // Meeting at a single point with nothing else round it: the ball would roll across a pinch (Plan 8).
+        if (Math.abs(ox) < 1e-6 && Math.abs(oy) < 1e-6) {
+          const cx = a.pos[0] < b.pos[0] ? a.pos[0] + a.size[0] / 2 : a.pos[0] - a.size[0] / 2;
+          const cy = a.pos[1] < b.pos[1] ? a.pos[1] + a.size[1] / 2 : a.pos[1] - a.size[1] / 2;
+          const e = 0.01;
+          const filled = [[-e, -e], [e, -e], [e, e], [-e, e]].filter(([dx, dy]) => pieces.some((pc) => pieceHolds(pc, cx + dx!, cy + dy!, 0))).length;
+          if (filled === 2) return err(`objects[${a.i}].pos`, 'Path pieces may not meet only at a corner');
+        }
         // Apart but closer than a path width: a ball rolls straight across the slit, a shortcut.
         const gap = Math.hypot(Math.max(0, -ox), Math.max(0, -oy));
         if (gap > 1e-6 && gap < CONFIG.path.minWidth - 1e-6) return err(`objects[${a.i}].pos`, `Path pieces that do not touch must be at least ${CONFIG.path.minWidth} apart`);
@@ -290,7 +298,27 @@ export function validateLevel(data: unknown): ValidationResult {
     holes.forEach((h, i) => {
       if (!held(h.pos, h.r)) err(`holes[${i}].pos`, 'Hole must lie wholly on one path piece');
     });
-    for (const t of onPath) if (!held(t.pos, t.r)) err(t.path, 'Must stand on the path');
+    const vec = (v: unknown): v is [number, number] => isVec2(v);
+    const rect = (o: Obj, at: [number, number]) =>
+      vec(o.size) && isNum(o.rotDeg) ? onPathArea(pieces, { pos: at, size: o.size, rotDeg: o.rotDeg }) : true;
+    for (const t of onPath) {
+      const o = t.o;
+      // Plan 8: an obstacle's whole footprint stands on the path; a spinner only its hub (its arm may sweep the void).
+      if (o.type === 'checkpoint' || o.type === 'spinner') {
+        if (!held(t.pos, t.r)) err(t.path, 'Must stand on the path');
+      } else if (o.type === 'bumper' || o.type === 'pillar') {
+        if (!onPathCircle(pieces, t.pos, isNum(o.radius) ? o.radius : 0)) err(t.path, 'Must stand wholly on the path');
+      } else if (o.type === 'mover') {
+        if (!rect(o, t.pos)) err(t.path, 'The mover must stay on the path');
+        else if (vec(o.to)) {
+          const [f, to] = [t.pos, o.to];
+          const sweepOk = [0.25, 0.5, 0.75, 1].every((k) => rect(o, [f[0] + (to[0] - f[0]) * k, f[1] + (to[1] - f[1]) * k]));
+          if (!sweepOk) err(t.path.replace(/\.from$/, '.to'), 'The mover must stay on the path');
+        }
+      } else if (['zone', 'booster', 'wall', 'block', 'ramp'].includes(o.type as string)) {
+        if (!rect(o, t.pos)) err(t.path, 'Must lie wholly on the path');
+      } else if (!held(t.pos, t.r)) err(t.path, 'Must stand on the path');
+    }
   }
   balls.forEach((b, i) => {
     const inHole = holes.some((h) => Math.hypot(h.pos[0] - b.pos[0], h.pos[1] - b.pos[1]) < h.r + 0.05);

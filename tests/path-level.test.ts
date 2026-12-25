@@ -94,4 +94,54 @@ describe('path levels', () => {
       expect(isPathBoard(l), l.id).toBe(false);
     }
   });
+  describe('obstacles on the path (Plan 8)', () => {
+    const withObj = (o: Record<string, unknown>, extra?: Record<string, unknown>) => {
+      const d = pathFixture();
+      objs(d).push(o);
+      if (extra) objs(d).push(extra);
+      return d;
+    };
+    const at = (d: Record<string, unknown>) => objs(d).length - 1;
+
+    it('a zone or booster must lie wholly on the path', () => {
+      expect(errorsOf(withObj({ id: 'z', type: 'zone', material: 'ice', pos: [0, -3], size: [1.8, 1], rotDeg: 0 }))).toEqual([]);
+      const bad = withObj({ id: 'z', type: 'zone', material: 'ice', pos: [0, -3], size: [2.4, 1], rotDeg: 0 });
+      expect(errorsOf(bad)).toContain(`objects[${at(bad)}].pos`);
+      expect(errorsOf(withObj({ id: 'k', type: 'booster', pos: [0, -3], size: [1.8, 1], rotDeg: 0 }))).toEqual([]);
+      const badB = withObj({ id: 'k', type: 'booster', pos: [0, -3], size: [2.4, 1], rotDeg: 0 });
+      expect(errorsOf(badB)).toContain(`objects[${at(badB)}].pos`);
+    });
+
+    it('a zone may span two touching pieces', () => {
+      expect(errorsOf(withObj({ id: 'z', type: 'zone', material: 'ice', pos: [0, 0], size: [1.5, 1.5], rotDeg: 0 }))).toEqual([]);
+    });
+
+    it("a mover's whole sweep must be on the path", () => {
+      const mover = { id: 'm', type: 'mover', from: [0, -4], to: [0, 2], size: [1, 0.5], rotDeg: 0, periodSec: 2 };
+      expect(errorsOf(withObj(mover))).toEqual([]);
+      const bad = withObj({ ...mover, to: [2, 2] });
+      expect(errorsOf(bad)).toContain(`objects[${at(bad)}].to`);
+    });
+
+    it('a bumper or wall footprint must be on the path', () => {
+      const bad = withObj({ id: 'b', type: 'bumper', pos: [0.9, -3], radius: 0.4 });
+      expect(errorsOf(bad)).toContain(`objects[${at(bad)}].pos`);
+      expect(errorsOf(withObj({ id: 'b', type: 'bumper', pos: [0, -3], radius: 0.4 }))).toEqual([]);
+      const badW = withObj({ id: 'w', type: 'wall', pos: [0, -3], size: [2.4, 0.3], rotDeg: 0 });
+      expect(errorsOf(badW)).toContain(`objects[${at(badW)}].pos`);
+    });
+
+    it('a spinner needs only its hub on the path', () => {
+      expect(errorsOf(withObj({ id: 's', type: 'spinner', pos: [0, -3], length: 3, speedDeg: 90 }))).toEqual([]);
+    });
+
+    it('pieces touching only at a corner are rejected', () => {
+      // p2 moved so it meets p1 only at the corner (1, 0).
+      const d = pathFixture();
+      objs(d)[1] = { id: 'p2', type: 'path', pos: [2, 1], size: [2, 2] };
+      expect(errorsOf(d)).toContain('objects[1].pos');
+      const r = validateLevel(d);
+      expect(r.ok ? '' : r.errors.map((e) => e.message).join()).toMatch(/corner/);
+    });
+  });
 });
