@@ -105,3 +105,12 @@ export function fitView(dirs: Dir[], marginDeg: number): PlateView {
     vFovDeg: 2 * (Math.max(-ext.y0, ext.y1) + marginDeg),
   };
 }
+
+/**
+ * The panorama yaw shown at a world yaw when the background is turned by `turnDeg` (three's
+ * `backgroundRotation.y`). Measured in three r188: looking at −z (world yaw −90°) with a turn of
+ * +90° shows the panorama's yaw 0°.
+ */
+export function panoYawDeg(worldYawDeg: number, turnDeg: number): number {
+  return worldYawDeg + turnDeg;
+}

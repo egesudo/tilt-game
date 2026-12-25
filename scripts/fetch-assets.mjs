@@ -179,7 +179,7 @@ for (const [out, url, width, quality, build] of PLACE_JOBS) {
 // ---- Plan 7a: sharp backplates cut from the 16k HDR, toned to match today's panorama ----
 const { decodeRGBE } = await import('./lib/rgbe.mjs');
 const { fitToneCurve } = await import('./lib/tone.mjs');
-const { platePixelDir, equirectUv } = await import('../src/game/places/plate.ts');
+const { platePixelDir, equirectUv, panoYawDeg } = await import('../src/game/places/plate.ts');
 const { PLACE_SCENES } = await import('../src/game/places/scenes.ts');
 const PLATE_VIEWS = JSON.parse(await (await import('node:fs/promises')).readFile(join(import.meta.dirname, '..', 'src/game/places/plate-views.json'), 'utf8'));
 
@@ -298,8 +298,8 @@ for (const [id, asset, build, pxPerDeg] of PLATE_JOBS) {
   const { W, raw, source } = await tonedSource(asset);
   const img = build(raw, W);
   const rot = PLACE_SCENES[id].rotationDeg;
-  // Plates are cut in the panorama's own frame: a world yaw shows the panorama at yaw − rotation.
-  const cuts = ['play', 'far'].map((k) => [k, cutPlate(img, W, { ...PLATE_VIEWS[k], yawDeg: PLATE_VIEWS[k].yawDeg - rot }, pxPerDeg)]);
+  // Plates are cut in the panorama's own frame, at the yaw the turned background shows each view at.
+  const cuts = ['play', 'far'].map((k) => [k, cutPlate(img, W, { ...PLATE_VIEWS[k], yawDeg: panoYawDeg(PLATE_VIEWS[k].yawDeg, rot) }, pxPerDeg)]);
   for (let q = 82; ; q = Math.max(60, q - 5)) {
     const bufs = await Promise.all(cuts.map(([, c]) => sharp(c.out, { raw: { width: c.w, height: c.h, channels: 3 } }).webp({ quality: q }).toBuffer()));
     const total = bufs.reduce((n, b) => n + b.length, 0);

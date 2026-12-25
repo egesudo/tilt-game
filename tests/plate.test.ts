@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { equirectDir, equirectUv, fitView, plateFrame, platePixelDir, type Dir, type PlateView } from '../src/game/places/plate';
+import { describe, expect, it, test } from 'vitest';
+import { equirectDir, equirectUv, fitView, plateFrame, platePixelDir, type Dir, type PlateView, panoYawDeg } from '../src/game/places/plate';
 
 const deg = (r: number) => (r * 180) / Math.PI;
 const dot = (a: Dir, b: Dir) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -58,4 +58,13 @@ test('fitView covers every direction with its margin', () => {
     expect(Math.abs(Math.atan(dot(d, right) / z))).toBeLessThanOrEqual(Math.atan(limX) + 1e-6);
     expect(Math.abs(Math.atan(dot(d, up) / z))).toBeLessThanOrEqual(Math.atan(limY) + 1e-6);
   }
+});
+
+describe('panorama yaw', () => {
+  // Measured in three r188: looking at −z (world yaw −90°) with backgroundRotation.y = π/2 shows the
+  // panorama's column u = 0.5, which is its yaw 0°.
+  it('a turned background shows the panorama at world yaw plus the turn', () => {
+    expect(panoYawDeg(-90, 90)).toBe(0);
+    expect(panoYawDeg(-90, -115)).toBe(-205);
+  });
 });

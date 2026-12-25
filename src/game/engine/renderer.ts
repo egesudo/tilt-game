@@ -24,7 +24,9 @@ import { GhostView, type GhostKind } from './ghostView';
 import type { Ghost } from '../replay/ghost';
 import type { GhostPose } from '../replay/pose';
 import { needsFxaa, type Tier } from './quality';
-import type { Dir } from '../places/plate';
+import { panoYawDeg, type Dir, type PlateView } from '../places/plate';
+import PLATE_VIEWS from '../places/plate-views.json';
+import { Backplate, placeYawDeg } from './backplate';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -75,6 +77,13 @@ export class Renderer implements FeelFx {
   private readonly cameraMoves = new CameraDirector();
   private playPose: Pose = { pos: [0, 20, 20], target: [0, 0, 0] };
   private placeScene: PlaceScene | null = null;
+  /** When the current place went on screen (its sway counts from here). */
+  private placeShownAt = 0;
+  /** The sharp plates of the place on screen, once both have loaded (Plan 7a). */
+  private plates: Backplate[] = [];
+  /** Bumped on every place change and on dispose: a plate load that comes back late is dropped. */
+  private plateToken = 0;
+  private platesVisible = true;
   /** Called when a place's panorama is put on screen. */
   onPlaceShown: (() => void) | null = null;
   private placeBg: THREE.Texture | null = null;
@@ -190,6 +199,52 @@ export class Renderer implements FeelFx {
     return out;
   }
 
+  /**
+   * Loads the place's two sharp plates behind the panorama. Both must arrive (and the place must still
+   * be the one on screen) before either shows; a failed load simply leaves the panorama.
+   */
+  private loadPlates(sc: PlaceScene): void {
+    const token = ++this.plateToken;
+    this.clearPlates();
+    if (typeof document === 'undefined') return;
+    const loader = new THREE.TextureLoader();
+    const base = import.meta.env.BASE_URL;
+    Promise.allSettled([loader.loadAsync(base + sc.plates.play), loader.loadAsync(base + sc.plates.far)]).then((r) => {
+      const texs = r.flatMap((x) => (x.status === 'fulfilled' ? [x.value] : []));
+      if (token !== this.plateToken || this.disposed || texs.length < 2) {
+        for (const t of texs) t.dispose();
+        return;
+      }
+      const views = PLATE_VIEWS as Record<'play' | 'far', PlateView>;
+      this.plates = (['play', 'far'] as const).map((k, i) => {
+        const t = texs[i];
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = Math.min(8, this.gl.capabilities.getMaxAnisotropy());
+        // Cut in the panorama's own frame, at the yaw the background shows the measured view at.
+        const p = new Backplate({ ...views[k], yawDeg: panoYawDeg(views[k].yawDeg, sc.rotationDeg) }, t);
+        p.object.visible = this.platesVisible;
+        this.scene.add(p.object);
+        return p;
+      });
+    });
+  }
+
+  private clearPlates(): void {
+    for (const p of this.plates) p.dispose();
+    this.plates = [];
+  }
+
+  /** Debug: how many sharp plates are on screen. */
+  platesShown(): number {
+    return this.plates.length;
+  }
+
+  /** Debug: hide or show the sharp plates (alignment checks). */
+  setPlatesVisible(on: boolean): void {
+    this.platesVisible = on;
+    for (const p of this.plates) p.object.visible = on;
+  }
+
   /** The player acted: an intro ends at once. */
   cameraInput(): void {
     this.cameraMoves.input();
@@ -233,6 +288,8 @@ export class Renderer implements FeelFx {
     this.placeBg = tex;
     this.placeEnv = env;
     this.placeScene = sc;
+    this.placeShownAt = performance.now();
+    this.loadPlates(sc);
     const rot = THREE.MathUtils.degToRad(sc.rotationDeg);
     this.scene.background = tex;
     // The toy floats in a place: no table under it to catch a shadow.
@@ -392,8 +449,10 @@ export class Renderer implements FeelFx {
     this.camera.position.set(pose.pos[0], pose.pos[1], pose.pos[2]);
     this.camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
     const sc = this.placeScene;
-    if (sc && sc.driftDegPerSec && this.tier === 'high') {
-      this.scene.backgroundRotation.y = THREE.MathUtils.degToRad(sc.rotationDeg + (now / 1000) * sc.driftDegPerSec);
+    if (sc) {
+      const yaw = placeYawDeg(sc, this.placeShownAt, now, this.tier);
+      this.scene.backgroundRotation.y = THREE.MathUtils.degToRad(yaw);
+      for (const p of this.plates) p.update(this.camera.position, yaw, this.camera.far);
     }
 
     const states = sim.objectStates();
@@ -468,6 +527,8 @@ export class Renderer implements FeelFx {
     this.disposed = true;
     this.composer?.c.dispose();
     this.composer?.fxaa.material.dispose();
+    this.plateToken++;
+    this.clearPlates();
     this.places.dispose();
     this.placeBg?.dispose();
     this.placeEnv?.dispose();

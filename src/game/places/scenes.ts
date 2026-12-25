@@ -12,8 +12,9 @@ export interface PlaceScene {
   rotationDeg: number;
   /** Sharp plates (Plan 7a) for the play and far views, under the site base; cut in the panorama's own frame. */
   plates: { play: string; far: string };
-  /** Degrees per second the backdrop drifts on the high tier (clouds passing); 0 for none. */
-  driftDegPerSec: number;
+  /** High tier only: the backdrop sways ±swayDeg about rotationDeg over swayPeriodSec (clouds passing); 0 for none. */
+  swayDeg: number;
+  swayPeriodSec: number;
   sunColor: number;
   sunIntensity: number;
   hemiSky: number;
@@ -29,7 +30,8 @@ export const PLACE_SCENES: Partial<Record<PlaceId, PlaceScene>> = {
     file: (tier) => `assets/places/sky/sky_${tier === 'high' ? '4k' : '2k'}.webp`,
     plates: { play: 'assets/places/sky/sky_plate_play.webp', far: 'assets/places/sky/sky_plate_far.webp' },
     rotationDeg: -115,
-    driftDegPerSec: 0.15,
+    swayDeg: 4,
+    swayPeriodSec: 90,
     sunColor: 0xfff4e0,
     sunIntensity: 3.2,
     hemiSky: 0xdfeaff,
@@ -43,7 +45,8 @@ export const PLACE_SCENES: Partial<Record<PlaceId, PlaceScene>> = {
     file: (tier) => `assets/places/mountain/mountain_${tier === 'high' ? '4k' : '2k'}.webp`,
     plates: { play: 'assets/places/mountain/mountain_plate_play.webp', far: 'assets/places/mountain/mountain_plate_far.webp' },
     rotationDeg: -110,
-    driftDegPerSec: 0,
+    swayDeg: 0,
+    swayPeriodSec: 90,
     sunColor: 0xffc48a,
     sunIntensity: 3.0,
     hemiSky: 0xb3c0dc,
@@ -57,7 +60,8 @@ export const PLACE_SCENES: Partial<Record<PlaceId, PlaceScene>> = {
     file: (tier) => `assets/places/space/space_${tier === 'high' ? '4k' : '2k'}.webp`,
     plates: { play: 'assets/places/space/space_plate_play.webp', far: 'assets/places/space/space_plate_far.webp' },
     rotationDeg: 0,
-    driftDegPerSec: 0.08,
+    swayDeg: 0,
+    swayPeriodSec: 90,
     sunColor: 0xd6e2ff,
     sunIntensity: 2.6,
     hemiSky: 0x5a6a90,

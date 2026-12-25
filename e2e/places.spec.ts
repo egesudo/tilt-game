@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
 
-type TiltWindow = Window & { __tilt?: { placeShown(): string | null; setPlace(id: string): void; debugMemory(): { geometries: number; textures: number } } };
+type TiltWindow = Window & {
+  __tilt?: {
+    placeShown(): string | null;
+    setPlace(id: string): void;
+    debugMemory(): { geometries: number; textures: number };
+    renderer: { platesShown(): number; setPlatesVisible(on: boolean): void; startCameraMove(r: string, reduced: boolean): void };
+  };
+};
 const tilt = (page: Page) => page.waitForFunction(() => !!(window as unknown as TiltWindow).__tilt);
 const shown = (page: Page) => page.evaluate(() => (window as unknown as TiltWindow).__tilt!.placeShown());
 
@@ -109,4 +117,73 @@ test('crossing 15 stars celebrates and switches to the mountain', async ({ page 
   expect(onTop).toBe(true);
   await expect.poll(() => shown(page), { timeout: 20000 }).toBe('mountain');
   expect(await page.evaluate(() => localStorage.getItem('tilt.place.v1'))).toBe('"mountain"');
+});
+
+const plates = (page: Page) => page.evaluate(() => (window as unknown as TiltWindow).__tilt!.renderer.platesShown());
+
+test('each place shows both plates', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('./?debug');
+  await tilt(page);
+  for (const id of ['mountain', 'space', 'sky']) {
+    await page.evaluate((p) => (window as unknown as TiltWindow).__tilt!.setPlace(p), id);
+    await expect.poll(() => shown(page), { timeout: 20000 }).toBe(id);
+    await expect.poll(() => plates(page), { timeout: 30000 }).toBe(2);
+  }
+});
+
+test('a missing plate keeps the panorama and no error', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('**/*_plate_*.webp', (r) => r.abort());
+  await page.goto('./?debug');
+  await tilt(page);
+  await expect.poll(() => shown(page), { timeout: 15000 }).toBe('sky');
+  await page.waitForTimeout(2000);
+  expect(await plates(page)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('the plate lines up with the panorama and sharpens it', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  await page.goto('./?debug&quality=low#/level/w1-01');
+  await tilt(page);
+  // The mountain has the most fine detail to tell a sharp plate from the blurry panorama.
+  await page.evaluate(() => (window as unknown as TiltWindow).__tilt!.setPlace('mountain'));
+  await expect.poll(() => shown(page), { timeout: 20000 }).toBe('mountain');
+  await expect.poll(() => plates(page), { timeout: 30000 }).toBe(2);
+  const shot = async (on: boolean) => {
+    await page.evaluate((v) => (window as unknown as TiltWindow).__tilt!.renderer.setPlatesVisible(v), on);
+    await page.waitForTimeout(600);
+    const png = await page.screenshot();
+    const full = await sharp(png).removeAlpha().raw().toBuffer();
+    const soft = await sharp(png).removeAlpha().blur(3).raw().toBuffer();
+    const small = await sharp(png).removeAlpha().resize(39, 84).raw().toBuffer();
+    // Detail per 100 px band: the plate must sharpen the place wherever it shows, board or not.
+    const bands: number[] = [];
+    for (let y0 = 0; y0 + 100 <= 844; y0 += 100) {
+      let s = 0;
+      for (let i = y0 * 390 * 3; i < (y0 + 100) * 390 * 3; i++) s += Math.abs(full[i] - soft[i]);
+      bands.push(s / (100 * 390 * 3));
+    }
+    return { small, bands };
+  };
+  for (const far of [false, true]) {
+    if (far) {
+      await page.evaluate(() => (window as unknown as TiltWindow).__tilt!.renderer.startCameraMove('won', false));
+      await page.waitForTimeout(1600);
+    }
+    const a = await shot(true);
+    const b = await shot(false);
+    let d = 0;
+    for (let i = 0; i < a.small.length; i++) d += Math.abs(a.small[i] - b.small[i]);
+    const view = far ? 'far' : 'play';
+    const gain = Math.max(...a.bands.map((x, i) => x / b.bands[i]!));
+    console.log(view, 'colour diff', (d / a.small.length).toFixed(2), 'best detail gain', gain.toFixed(2));
+    expect(d / a.small.length, view).toBeLessThan(8);
+    expect(gain, view).toBeGreaterThan(1.2);
+  }
+  await ctx.close();
 });
