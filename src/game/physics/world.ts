@@ -18,6 +18,8 @@ export interface BoardSize {
   width: number;
   depth: number;
   wallHeight: number;
+  /** 'path': no tray and no walls; the level adds its path pieces (Parkur). */
+  floor?: 'board' | 'path';
 }
 
 export type StaticShape =
@@ -70,6 +72,11 @@ export class PhysicsWorld {
     const { width: w, depth: d, wallHeight: h } = this.board;
     const t = CONFIG.wallThickness;
     const lidY = h + CONFIG.lidGap;
+    if (this.board.floor === 'path') {
+      // A floating path: the pieces are added with the level's objects; only the glass lid stays.
+      this.addStaticBox({ x: 0, y: lidY + t / 2, z: 0 }, { x: w / 2 + t, y: t / 2, z: d / 2 + t }, 0, 0.1, 'lid');
+      return;
+    }
     if (floor) {
       // Heightfield over the playing area, with a solid safety slab under its deepest point.
       this.tag(
@@ -108,6 +115,46 @@ export class PhysicsWorld {
       .setRotation(yRotation(rotY))
       .setRestitution(restitution);
     this.tag(this.world.createCollider(desc), tag);
+  }
+
+  /**
+   * The floating path's walking surface (top at y = 0), from its axis-aligned pieces (level pos/size).
+   * One welded mesh, not a box per piece: separate boxes made a ball hop where two pieces touch.
+   * The pieces' edges cut the plane into a grid; every cell inside a piece becomes two triangles
+   * sharing the grid's vertices, so the mesh has no T-junctions and internal edges are smoothed.
+   */
+  addPathFloor(pieces: readonly { pos: readonly [number, number]; size: readonly [number, number] }[]): void {
+    if (!pieces.length) return;
+    const uniq = (v: number[]) => [...new Set(v.map((x) => Math.round(x * 1e6) / 1e6))].sort((a, b) => a - b);
+    const xs = uniq(pieces.flatMap((p) => [p.pos[0] - p.size[0] / 2, p.pos[0] + p.size[0] / 2]));
+    const ys = uniq(pieces.flatMap((p) => [p.pos[1] - p.size[1] / 2, p.pos[1] + p.size[1] / 2]));
+    const inside = (x: number, y: number) =>
+      pieces.some((p) => Math.abs(x - p.pos[0]) < p.size[0] / 2 && Math.abs(y - p.pos[1]) < p.size[1] / 2);
+    const index = new Map<number, number>();
+    const verts: number[] = [];
+    const tris: number[] = [];
+    const vert = (i: number, j: number) => {
+      const key = j * xs.length + i;
+      let v = index.get(key);
+      if (v === undefined) {
+        v = verts.length / 3;
+        index.set(key, v);
+        verts.push(xs[i]!, 0, ys[j] === 0 ? 0 : -ys[j]!);
+      }
+      return v;
+    };
+    for (let j = 0; j + 1 < ys.length; j++) {
+      for (let i = 0; i + 1 < xs.length; i++) {
+        if (!inside((xs[i]! + xs[i + 1]!) / 2, (ys[j]! + ys[j + 1]!) / 2)) continue;
+        const a = vert(i, j);
+        const b = vert(i + 1, j);
+        const c = vert(i + 1, j + 1);
+        const d = vert(i, j + 1);
+        tris.push(a, b, c, a, c, d); // wound so the normal points up
+      }
+    }
+    const desc = RAPIER.ColliderDesc.trimesh(new Float32Array(verts), new Uint32Array(tris), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setRestitution(0.1);
+    this.tag(this.world.createCollider(desc), 'floor');
   }
 
   /** Static obstacle with a surface material (walls, blocks, pillars, ramps…). */

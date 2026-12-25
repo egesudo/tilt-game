@@ -1,3 +1,4 @@
+import { isPathBoard, pathPieces } from '../level/path';
 import { CONFIG } from '../config';
 import { gravityFromTilt, stepTilt, targetTilt } from '../engine/tilt';
 import type { BallColor, BoosterObject, BumperObject, CheckpointObject, HillObject, LevelData, MoverObject, SpinnerObject, ZoneMaterial, ZoneObject } from '../level/schema';
@@ -37,13 +38,17 @@ export type SimEvent =
   /** A ball got out of the board (should never happen): the level silently starts over. */
   | { type: 'autoRestart' }
   | { type: 'levelWon'; timeMs: number; moves: number }
-  | { type: 'levelFailed'; reason: 'trap'; timeMs: number; moves: number };
+  | { type: 'ballFell'; ballId: string }
+  | { type: 'levelFailed'; reason: 'trap' | 'fall'; timeMs: number; moves: number };
 
 export interface SimBall {
   id: string;
   pos: Vec3;
   rot: Quat;
+  /** Out of play: sunk into a hole, or (with `fell`) dropped off a floating path. */
   captured: boolean;
+  /** Dropped off the path (Parkur); judged like a trap. */
+  fell: boolean;
   capturedIn?: string;
   capturedAtMs?: number;
   color?: BallColor;
@@ -75,6 +80,8 @@ export class Simulation {
   private readonly objState = new Map<string, ObjectState>();
   private readonly bumpers: BumperObject[];
   private readonly hills: HillObject[];
+  /** Parkur: a floating path with no walls, where a ball can fall. */
+  private readonly isPath: boolean;
   private readonly holeKind = new Map<string, 'goal' | 'trap'>();
   private readonly rings: CheckpointObject[];
   private readonly checkpoints: CheckpointSet | null;
@@ -100,10 +107,12 @@ export class Simulation {
     const floor = this.hills.length
       ? buildFloorField(level.board.width, level.board.depth, this.hills, CONFIG.terrainCellsPerUnit)
       : undefined;
+    this.isPath = isPathBoard(level);
     this.world = new PhysicsWorld(level.board, floor);
     this.maxTiltRad = deg2rad(level.board.maxTiltDeg);
     this.g = CONFIG.gravity * (level.board.gravityScale ?? 1);
     for (const o of level.objects) addObjectPhysics(this.world, o);
+    if (this.isPath) this.world.addPathFloor(pathPieces(level));
     this.bumpers = level.objects.filter((o): o is BumperObject => o.type === 'bumper');
     this.movers = level.objects.filter((o): o is MoverObject => o.type === 'mover');
     this.spinners = level.objects.filter((o): o is SpinnerObject => o.type === 'spinner');
@@ -126,7 +135,7 @@ export class Simulation {
       const pos = this.startPos(b.pos);
       if (this.world.getBall(b.id)) this.world.resetBall(b.id, pos);
       else this.world.addBall(b.id, pos);
-      this.ballState.set(b.id, { id: b.id, pos, rot: { x: 0, y: 0, z: 0, w: 1 }, captured: false, color: b.color });
+      this.ballState.set(b.id, { id: b.id, pos, rot: { x: 0, y: 0, z: 0, w: 1 }, captured: false, fell: false, color: b.color });
     }
   }
 
@@ -155,7 +164,21 @@ export class Simulation {
     this.observeContacts(events, velBefore);
     this.applyBumpers(events);
 
-    if (this.anyBallOutside()) {
+    if (this.isPath) {
+      for (const ball of this.ballState.values()) {
+        if (ball.captured) continue;
+        const p = this.world.getBall(ball.id);
+        if (!p || p.pos.y > -CONFIG.path.fallDepth) continue;
+        ball.captured = true;
+        ball.fell = true;
+        ball.pos = p.pos;
+        ball.capturedAtMs = this.time;
+        this.world.removeBall(ball.id);
+        this.hits.forget(ball.id);
+        this.ground.delete(ball.id);
+        events.push({ type: 'ballFell', ballId: ball.id });
+      }
+    } else if (this.anyBallOutside()) {
       this.restart();
       return [{ type: 'autoRestart' }];
     }
@@ -201,7 +224,9 @@ export class Simulation {
     // All captures of this step are judged together; a trap outranks a goal.
     let inGoal = 0;
     let inTrap = 0;
+    let fell = 0;
     for (const b of this.ballState.values()) {
+      if (b.fell) fell++;
       if (!b.capturedIn) continue;
       if (this.holeKind.get(b.capturedIn) === 'trap') inTrap++;
       else inGoal++;
@@ -210,12 +235,12 @@ export class Simulation {
       minBalls: this.level.goal.minBalls ?? this.level.balls.length,
       ballCount: this.level.balls.length,
       inGoal,
-      inTrap,
+      inTrap: inTrap + fell,
       checkpointsDone: !this.goalsLocked,
     });
     if (verdict === 'failed') {
       this.state = 'failed';
-      events.push({ type: 'levelFailed', reason: 'trap', timeMs: this.time, moves: this.moves });
+      events.push({ type: 'levelFailed', reason: fell ? 'fall' : 'trap', timeMs: this.time, moves: this.moves });
     } else if (verdict === 'won') {
       this.state = 'won';
       events.push({ type: 'levelWon', timeMs: this.time, moves: this.moves });

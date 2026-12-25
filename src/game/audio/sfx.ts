@@ -128,6 +128,9 @@ export function playCue(k: Kit, c: Cue, t: number): void {
       return knock(k, 0.14, 'wood', t + 0.11);
     case 'trap':
       return trap(k, t);
+    case 'fall':
+      // Off the path: a falling sine whoosh, a little softer than the trap.
+      return thump(k, t, 520, 140, 0.24, 0.35);
     case 'checkpoint':
       return tine(k, 91, t, 0.22);
     case 'goalsUnlocked':

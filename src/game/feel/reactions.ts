@@ -8,7 +8,7 @@ import { hitStrength, landStrength } from './levels';
 export type Cue = (
   | { kind: 'knock'; surface: 'wood' | 'metal' | 'rubber' | 'ball'; strength: number }
   | { kind: 'land'; floor: RollFloor; strength: number }
-  | { kind: 'bumper' | 'goal' | 'skim' | 'reject' | 'trap' | 'checkpoint' | 'goalsUnlocked' | 'record' }
+  | { kind: 'bumper' | 'goal' | 'skim' | 'reject' | 'trap' | 'fall' | 'checkpoint' | 'goalsUnlocked' | 'record' }
   | { kind: 'win'; stars: 1 | 2 | 3 }
 ) & { delayS?: number };
 
@@ -54,6 +54,10 @@ export function react(events: SimEvent[], level: LevelData): Reaction {
           r.cues.push({ kind: 'trap' });
           r.haptic = [60, 40, 60];
         }
+        break;
+      case 'ballFell':
+        r.cues.push({ kind: 'fall' });
+        r.haptic = [60, 40, 60];
         break;
       case 'ballSkimmed':
         r.cues.push({ kind: 'skim' });

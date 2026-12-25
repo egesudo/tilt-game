@@ -41,6 +41,8 @@ export function addObjectPhysics(world: PhysicsWorld, o: LevelObject): void {
       return mover.addPhysics(world, o);
     case 'spinner':
       return spinner.addPhysics(world, o);
+    case 'path':
+      return; // the simulation adds all pieces at once as one welded floor (PhysicsWorld.addPathFloor)
     default:
       return; // other types get physics in later tasks of Plan 2
   }
