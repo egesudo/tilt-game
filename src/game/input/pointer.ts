@@ -14,6 +14,7 @@ type PtrEvent = Event & { pointerId: number; clientX: number; clientY: number };
 /** Virtual joystick anywhere on the element; tracks only the first pointer. */
 export class PointerJoystick {
   private id: number | null = null;
+  private tapped = false;
   private origin = { x: 0, y: 0 };
   private pos = { x: 0, y: 0 };
 
@@ -23,6 +24,7 @@ export class PointerJoystick {
     const target = p.target as Partial<Element> | null;
     if (target?.closest?.('button, a, input, select, [data-ui]')) return;
     this.id = p.pointerId;
+    this.tapped = true;
     this.origin = { x: p.clientX, y: p.clientY };
     this.pos = { ...this.origin };
     (this.el as Partial<HTMLElement>).setPointerCapture?.call(this.el, p.pointerId);
@@ -45,6 +47,13 @@ export class PointerJoystick {
     el.addEventListener('pointermove', this.move);
     el.addEventListener('pointerup', this.up);
     el.addEventListener('pointercancel', this.up);
+  }
+
+  /** True once after each touch that lands on the board (not on a control). */
+  takeTap(): boolean {
+    const t = this.tapped;
+    this.tapped = false;
+    return t;
   }
 
   read(): { x: number; y: number; active: boolean; origin?: { x: number; y: number }; pos?: { x: number; y: number } } {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ambienceSpec } from '../src/game/audio/ambience';
+import { ambienceSpec, shouldChirp } from '../src/game/audio/ambience';
 import { FeelDirector, type FeelOut } from '../src/game/feel/director';
 import { defaultSettings } from '../src/game/store/settings';
 
@@ -36,5 +36,13 @@ describe('place ambience', () => {
     expect(calls).toContain('music:true');
     d.visibility(true);
     expect(calls[calls.length - 1]).toBe('music:false');
+  });
+
+  it('birds stay quiet while the sound is suspended', () => {
+    // A call or Siri suspends audio with the tab still visible; chirps queued then would all play at once on resume.
+    expect(shouldChirp('running', 0, 0.15)).toBe(true);
+    expect(shouldChirp('suspended', 0, 0.15)).toBe(false);
+    expect(shouldChirp('interrupted', 0, 0.15)).toBe(false);
+    expect(shouldChirp('running', 0.99, 0.15)).toBe(false);
   });
 });

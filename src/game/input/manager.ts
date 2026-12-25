@@ -31,6 +31,11 @@ export class InputManager {
   private permissionAsked = false;
   private permissionCb: (() => void) | null = null;
   private source: InputSource = 'touch';
+
+  /** True once after each touch on the board, whatever the source (a gyro player's tap skips the intro too). */
+  takeTap(): boolean {
+    return this.joystick.takeTap();
+  }
   private maxTiltDeg: number = CONFIG.defaultMaxTiltDeg;
 
   constructor(

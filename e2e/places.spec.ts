@@ -99,6 +99,14 @@ test('crossing 15 stars celebrates and switches to the mountain', async ({ page 
   await expect(page.getByRole('heading', { name: 'Harika!' })).toBeVisible({ timeout: 15_000 });
   await page.keyboard.up('ArrowUp');
   await expect(page.getByRole('status')).toHaveText('Yeni mekân: Dağ başı!');
+  // Seen, not just present: nothing (the result panel) covers the line's centre.
+  const onTop = await page.getByRole('status').evaluate((el) => {
+    (el as HTMLElement).style.pointerEvents = 'auto'; // the hint ignores pointers; hit-testing needs them
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!hit && (hit === el || el.contains(hit));
+  });
+  expect(onTop).toBe(true);
   await expect.poll(() => shown(page), { timeout: 20000 }).toBe('mountain');
   expect(await page.evaluate(() => localStorage.getItem('tilt.place.v1'))).toBe('"mountain"');
 });

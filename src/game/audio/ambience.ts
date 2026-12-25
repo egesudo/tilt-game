@@ -17,6 +17,11 @@ const SPECS: Record<PlaceId, AmbienceSpec> = {
   space: { noise: { type: 'lowpass', freq: 180, q: 0.8, gain: 0.05, lfoHz: 0.03, lfoDepth: 60 }, drone: { freqs: [55, 82.4, 110.3], gain: 0.05 }, birdsPerSec: 0 },
 };
 
+/** One 250 ms tick's bird roll: only while sound actually runs, so nothing queues up during an interruption. */
+export function shouldChirp(state: string, roll: number, perSec: number): boolean {
+  return state === 'running' && roll < perSec * 0.25;
+}
+
 export function ambienceSpec(id: PlaceId): AmbienceSpec {
   return SPECS[id];
 }
@@ -77,7 +82,7 @@ export function startAmbience(ctx: AudioContext, out: AudioNode, spec: AmbienceS
     o.start(now);
     o.stop(now + 0.16);
   };
-  const timer = spec.birdsPerSec > 0 ? setInterval(() => Math.random() < spec.birdsPerSec * 0.25 && chirp(), 250) : null;
+  const timer = spec.birdsPerSec > 0 ? setInterval(() => shouldChirp(ctx.state, Math.random(), spec.birdsPerSec) && chirp(), 250) : null;
   return () => {
     if (timer) clearInterval(timer);
     const s = ctx.currentTime;

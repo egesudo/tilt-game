@@ -94,6 +94,19 @@ describe('joystick', () => {
     expect(j.read().active).toBe(false);
   });
 
+  test('a tap on the board is reported once, a tap on a control never', () => {
+    const el = new EventTarget() as unknown as HTMLElement;
+    const j = new PointerJoystick(el, 90);
+    el.dispatchEvent(ptr('pointerdown', 1, 100, 100));
+    expect(j.takeTap()).toBe(true);
+    expect(j.takeTap()).toBe(false);
+    el.dispatchEvent(ptr('pointerup', 1, 100, 100));
+    const e = ptr('pointerdown', 2, 100, 100);
+    Object.defineProperty(e, 'target', { value: { closest: (sel: string) => (sel.includes('[data-ui]') ? {} : null) } });
+    el.dispatchEvent(e);
+    expect(j.takeTap()).toBe(false);
+  });
+
   test('ignores second pointer', () => {
     const el = new EventTarget() as unknown as HTMLElement;
     const j = new PointerJoystick(el, 90);

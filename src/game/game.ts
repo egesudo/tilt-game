@@ -228,7 +228,8 @@ export class Game {
     if (!sim) return;
     const before = sim.status;
     const input = this.autopilot ? inputAt(this.autopilot, this.boardClock) : this.input.read(dt);
-    if (!this.autopilot && input.engaged) this.renderer.cameraInput();
+    const tapped = this.input.takeTap();
+    if (!this.autopilot && (input.engaged || tapped)) this.renderer.cameraInput();
     const events = sim.step(input);
     // The board clock stands still once the run is over, like the sim's own.
     if (events.some((e) => e.type === 'autoRestart')) this.boardClock = 0;

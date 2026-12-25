@@ -76,6 +76,8 @@ export function App() {
   /** A thunk, so a hint on screen follows a language switch. */
   const hint = useSignal<(() => string) | null>(null);
   const hintTimer = useRef(0);
+  /** The hint sits above the result panel (a new place, celebrated on the win). */
+  const hintOver = useSignal(false);
   const [progress, setProgress] = useState<Progress>(() => loadProgress(storage));
   const progressRef = useRef(progress);
   const [place, setPlace] = useState<PlaceId>(() => loadPlace(storage, totalStars(progress)));
@@ -126,7 +128,8 @@ export function App() {
     game?.setPlace(id);
   };
 
-  const showHint = (text: () => string, ms: number) => {
+  const showHint = (text: () => string, ms: number, overResult = false) => {
+    hintOver.value = overResult;
     hint.value = text;
     clearTimeout(hintTimer.current);
     hintTimer.current = window.setTimeout(() => (hint.value = null), ms);
@@ -236,7 +239,7 @@ export function App() {
         if (opened.length) {
           const id = opened[opened.length - 1];
           choosePlace(id);
-          showHint(() => t('place.new', { name: t(`place.${id}` as Key) }), CONFIG.ui.placeToastMs);
+          showHint(() => t('place.new', { name: t(`place.${id}` as Key) }), CONFIG.ui.placeToastMs, true);
         }
         setProgress(r.progress);
         setResult({
@@ -331,7 +334,7 @@ export function App() {
         )}
         <div class="stage">
           <canvas ref={canvasRef} aria-label={t('a11y.board')} />
-          {onLevel && hint.value && <div class="hint" role="status">{hint.value()}</div>}
+          {onLevel && hint.value && <div class={hintOver.value ? 'hint over-result' : 'hint'} role="status">{hint.value()}</div>}
         </div>
         {hud && onLevel && (
           <BottomBar
