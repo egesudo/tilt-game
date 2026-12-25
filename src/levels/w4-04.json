@@ -49,11 +49,11 @@
       "id": "p2",
       "type": "path",
       "pos": [
-        -2.65,
+        -2.85,
         -2
       ],
       "size": [
-        2.9,
+        3.3,
         2.2
       ]
     },
@@ -61,7 +61,7 @@
       "id": "p3",
       "type": "path",
       "pos": [
-        -3,
+        -3.4,
         1.05
       ],
       "size": [
@@ -73,11 +73,11 @@
       "id": "p4",
       "type": "path",
       "pos": [
-        -0.05,
+        -0.25,
         2
       ],
       "size": [
-        3.9,
+        4.3,
         1.8
       ]
     },
@@ -98,8 +98,8 @@
     "type": "allBallsInGoals"
   },
   "par": {
-    "moves": 5,
-    "timeSec": 17
+    "moves": 6,
+    "timeSec": 18
   },
   "hint": {
     "tr": "Yol inceldikçe eğimi azalt.",

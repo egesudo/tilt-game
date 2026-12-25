@@ -278,6 +278,9 @@ export function validateLevel(data: unknown): ValidationResult {
         const ox = Math.min(a.pos[0] + a.size[0] / 2, b.pos[0] + b.size[0] / 2) - Math.max(a.pos[0] - a.size[0] / 2, b.pos[0] - b.size[0] / 2);
         const oy = Math.min(a.pos[1] + a.size[1] / 2, b.pos[1] + b.size[1] / 2) - Math.max(a.pos[1] - a.size[1] / 2, b.pos[1] - b.size[1] / 2);
         if (ox > 1e-6 && oy > 1e-6) return err(`objects[${a.i}].pos`, 'Path pieces overlap');
+        // Apart but closer than a path width: a ball rolls straight across the slit, a shortcut.
+        const gap = Math.hypot(Math.max(0, -ox), Math.max(0, -oy));
+        if (gap > 1e-6 && gap < CONFIG.path.minWidth - 1e-6) return err(`objects[${a.i}].pos`, `Path pieces that do not touch must be at least ${CONFIG.path.minWidth} apart`);
       }
     });
     const held = (q: [number, number], r: number) => pieces.some((pc) => pieceHolds(pc, q[0], q[1], r));

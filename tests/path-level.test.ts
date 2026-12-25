@@ -51,6 +51,16 @@ describe('path levels', () => {
     expect(errorsOf(side)).toEqual([]);
   });
 
+  it('pieces that do not touch are at least a path width apart', () => {
+    // A ball (0.6 across) rolls straight over a narrow slit, so a near gap would be a shortcut.
+    const near = pathFixture();
+    objs(near).push({ id: 'p3', type: 'path', pos: [2.2, -1], size: [2, 2] });
+    expect(errorsOf(near)).toContain('objects[2].pos');
+    const far = pathFixture();
+    objs(far).push({ id: 'p3', type: 'path', pos: [3, -1], size: [2, 2] });
+    expect(errorsOf(far)).toEqual([]);
+  });
+
   it('a piece narrower than 1.0 is rejected', () => {
     const d = pathFixture();
     objs(d)[0]!.size = [0.9, 6];

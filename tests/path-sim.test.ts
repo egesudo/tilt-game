@@ -6,10 +6,12 @@ import type { LevelData } from '../src/game/level/schema';
 import type { TiltInput } from '../src/game/types';
 import { react } from '../src/game/feel/reactions';
 import { WORLDS } from '../src/levels';
+import { evaluateGoal } from '../src/game/rules/goals';
 import { pathFixture } from './path-fixture';
 
 beforeAll(() => initPhysics());
 
+const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 const IDLE: TiltInput = { x: 0, y: 0, engaged: false };
 const tilt = (x: number, y: number): TiltInput => ({ x, y, engaged: true });
 function lvl(edit?: (d: Record<string, unknown>) => void): LevelData {
@@ -96,25 +98,61 @@ describe('a floating path', () => {
     return run(sim, IDLE, 1);
   };
 
-  it('one fall is allowed when minBalls says so', () => {
-    const lenient = new Simulation(twoBalls(1));
-    dropOne(lenient);
-    expect(ball(lenient, 'b2').fell).toBe(true);
-    expect(ball(lenient, 'b1').fell).toBe(false);
-    expect(lenient.status).not.toBe('failed');
-    const strict = new Simulation(twoBalls());
-    const ev = dropOne(strict);
-    expect(strict.status).toBe('failed');
-    expect(ev.length).toBeGreaterThanOrEqual(0);
+  it('one fall is allowed when minBalls says so: the other ball still wins', () => {
+    // b1 starts near the goal; a gentle tilt down drops b2 off the bottom of its island, then b1 climbs in.
+    const sim = new Simulation(
+      lvl((d) => {
+        (d.balls as { pos: number[] }[])[0]!.pos = [0, 3];
+        (d.objects as unknown[]).push({ id: 'p3', type: 'path', pos: [3, -4], size: [2, 2] });
+        (d.balls as unknown[]).push({ id: 'b2', pos: [3, -4] });
+        d.goal = { type: 'allBallsInGoals', minBalls: 1 };
+      }),
+    );
+    run(sim, tilt(0, -0.5), 4, (e) => e.type === 'ballFell');
+    expect(ball(sim, 'b2').fell).toBe(true);
+    expect(ball(sim, 'b1').fell).toBe(false);
+    expect(sim.status).not.toBe('failed');
+    // Steer b1 to the goal (y = 4.5): ease toward it, braking on its speed.
+    let won = false;
+    for (let i = 0; i < 12 * 120 && !won && sim.status !== 'failed'; i++) {
+      const b = sim.physics.getBall('b1')!;
+      const y = clamp1((4.5 + b.pos.z) * 0.6 - -b.vel.z * 0.9);
+      won = sim.step(tilt(clamp1(-b.pos.x - b.vel.x), y)).some((e) => e.type === 'levelWon');
+    }
+    expect(won).toBe(true);
   });
 
-  it('a fall outranks a goal in the same step', () => {
-    // Fallen balls are judged with traps in the same verdict: with one ball fallen and one in the goal,
-    // a level that needs both fails rather than wins.
-    const sim = new Simulation(twoBalls());
-    const ev = dropOne(sim);
-    expect(ev.concat(run(sim, IDLE, 0.1)).some((e) => e.type === 'levelWon')).toBe(false);
+  it('losing more balls than minBalls allows fails the level', () => {
+    const sim = new Simulation(twoBalls(1));
+    dropOne(sim);
+    const ev = run(sim, tilt(1, 0), 3, (e) => e.type === 'levelFailed');
+    expect(ball(sim, 'b1').fell).toBe(true);
+    expect(ev.find((e) => e.type === 'levelFailed')).toMatchObject({ reason: 'fall' });
     expect(sim.status).toBe('failed');
+  });
+
+  it('a fall outranks a ball already in the goal', () => {
+    // b1 sinks first; then b2 rolls off its island. A level that needs both fails, it never wins.
+    const sim = new Simulation(
+      lvl((d) => {
+        (d.balls as { pos: number[] }[])[0]!.pos = [0, 3.6];
+        (d.objects as unknown[]).push({ id: 'p3', type: 'path', pos: [3, -4], size: [2, 2] });
+        (d.balls as unknown[]).push({ id: 'b2', pos: [3, -4] });
+      }),
+    );
+    const ev = run(sim, tilt(0, 1), 4, (e) => e.type === 'levelFailed' || e.type === 'levelWon');
+    const sunk = ev.findIndex((e) => e.type === 'ballCaptured' && e.ballId === 'b1');
+    const fell = ev.findIndex((e) => e.type === 'ballFell' && e.ballId === 'b2');
+    expect(sunk).toBeGreaterThanOrEqual(0);
+    expect(fell).toBeGreaterThan(sunk);
+    expect(ev.some((e) => e.type === 'levelWon')).toBe(false);
+    expect(sim.status).toBe('failed');
+  });
+
+  it('the verdict counts a fall with the traps, before any goal', () => {
+    // Falls are added to inTrap in the one verdict (simulation.ts), so a fall in the same step as a goal fails.
+    expect(evaluateGoal({ minBalls: 2, ballCount: 2, inGoal: 1, inTrap: 1, checkpointsDone: true })).toBe('failed');
+    expect(evaluateGoal({ minBalls: 1, ballCount: 2, inGoal: 1, inTrap: 1, checkpointsDone: true })).toBe('won');
   });
 
   it('old boards keep their walls', () => {
