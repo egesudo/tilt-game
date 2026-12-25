@@ -109,6 +109,14 @@ export class Game {
     return this.sim?.level ?? null;
   }
 
+  /** The menu's look: cream at once, so a level's colour never shows behind the menu (even before or without the demo). */
+  showCream(): void {
+    this.target = CREAM_LOOK;
+    this.renderer.setLook(CREAM_LOOK, false);
+    if (this.sim && !this.loop.running) this.renderer.render(this.sim, performance.now(), this.ghostPose());
+    this.syncBg();
+  }
+
   /** Starts a level; with `autopilot` it plays itself (the menu demo), with `still` it only shows it. */
   loadLevel(level: LevelData, opts: LoadOptions = {}): void {
     this.sim?.dispose();

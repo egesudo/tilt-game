@@ -1,6 +1,6 @@
 import { useSignal } from '@preact/signals';
 import { canVibrate } from '../game/feel/haptics';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../game/config';
 import { Game } from '../game/game';
 import type { LevelData } from '../game/level/schema';
@@ -169,6 +169,9 @@ export function App() {
 
   // The menu: the demo plays the levels by their solutions behind it (still with reduced effects).
   const demoStill = settings.reducedEffects || prefersReducedMotion();
+  useLayoutEffect(() => {
+    if (game && route.name === 'menu') game.showCream();
+  }, [game, route.name === 'menu']);
   useEffect(() => {
     if (!game || route.name !== 'menu') return;
     const stop = runDemo(

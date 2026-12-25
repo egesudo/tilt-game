@@ -19,13 +19,13 @@ describe('solver', () => {
     const a = searchSolution(WORLD1[0], { seed: 7, tries: 40 });
     const b = searchSolution(WORLD1[0], { seed: 7, tries: 40 });
     expect(a).toEqual(b);
-  });
+  }, 20_000); // two full searches: over 5 s on a busy CI runner
 
   test('searchSolution finds a win on w1-01 with no start', () => {
     const s = searchSolution(WORLD1[0], { seed: 1, tries: 40 });
     expect(s).not.toBeNull();
     expect(playKeys(WORLD1[0], s!.keys).result).toBe('won');
-  });
+  }, 20_000);
 
   test('suggestPar applies the plan 2 rule', () => {
     expect(suggestPar(2600, 2)).toEqual({ timeSec: 4, moves: 3 });

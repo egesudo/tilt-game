@@ -86,3 +86,14 @@ test('3-10 to 4-1 goes to cream and shows the path at once', async ({ page }) =>
   expect(a.path).toBe(levelLook('w4-01').path);
   await expect.poll(async () => (await look(page)).bg.toUpperCase(), { timeout: 1000 }).toBe(CREAM);
 });
+
+test('coming back to the menu from a level shows cream at once, even when the demo cannot load', async ({ page }) => {
+  await page.route('**/solutions-*.js', (r) => r.abort());
+  await page.goto('./?debug#/level/w1-01');
+  await ready(page);
+  expect((await look(page)).bg.toUpperCase()).toBe(levelLook('w1-01').bg);
+  await page.evaluate(() => { location.hash = '#/'; });
+  await expect(page.getByRole('button', { name: 'Oyna' })).toBeVisible();
+  await expect.poll(async () => (await look(page)).bg.toUpperCase(), { timeout: 1500 }).toBe(CREAM);
+  expect((await look(page)).path).toBeNull();
+});
