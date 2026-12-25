@@ -109,6 +109,7 @@ export function App() {
     }
   }, []);
   const [fails, setFails] = useState(0);
+  const [fell, setFell] = useState(false);
   /** The level has a designer solution (known once the failure threshold is reached). */
   const [hasSolution, setHasSolution] = useState(false);
   const [solving, setSolving] = useState(false);
@@ -215,7 +216,10 @@ export function App() {
           showHint(() => colourHintText(color), 3000);
         }
       }
-      if (e.type === 'levelFailed') setFails(addFailure(storage, level.id));
+      if (e.type === 'levelFailed') {
+        setFell(e.reason === 'fall');
+        setFails(addFailure(storage, level.id));
+      }
       if (e.type === 'levelWon') {
         const stars = starsFor(e, level.par);
         clearFailures(storage, level.id);
@@ -353,6 +357,7 @@ export function App() {
         {hud && onLevel && (status === 'won' || status === 'failed') && (
           <ResultOverlay
             won={status === 'won'}
+            fell={fell}
             timeMs={hud.timeMs.value}
             moves={hud.moves.value}
             stars={result?.stars}

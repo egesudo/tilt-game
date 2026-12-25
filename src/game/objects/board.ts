@@ -20,7 +20,7 @@ function circlePath(x: number, y: number, r: number): THREE.Path {
 }
 
 /** Flat, up-facing rectangle [x0,x1]×[y0,y1] (level coords, y up-screen) with circular openings, at y = 0. */
-function flatWithHoles(x0: number, x1: number, y0: number, y1: number, holes: readonly HoleCut[]): THREE.BufferGeometry {
+export function flatWithHoles(x0: number, x1: number, y0: number, y1: number, holes: readonly HoleCut[]): THREE.BufferGeometry {
   const s = new THREE.Shape();
   s.moveTo(x0, y0);
   s.lineTo(x1, y0);

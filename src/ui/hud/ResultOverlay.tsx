@@ -17,6 +17,8 @@ function Stars({ count }: { count: 1 | 2 | 3 }) {
 
 export function ResultOverlay(p: {
   won: boolean;
+  /** Failed by rolling off a Parkur path (the same panel, its own title). */
+  fell?: boolean;
   timeMs: number;
   moves: number;
   stars?: 1 | 2 | 3;
@@ -36,7 +38,7 @@ export function ResultOverlay(p: {
   return (
     <div class="overlay" data-ui role="dialog" aria-modal="true" aria-labelledby="result-title">
       <div class="card">
-        <h2 id="result-title">{p.won ? t('result.won') : t('result.failed')}</h2>
+        <h2 id="result-title">{p.won ? t('result.won') : p.fell ? t('result.fell') : t('result.failed')}</h2>
         {p.won && p.stars && <Stars count={p.stars} />}
         {p.won && p.record && <span class="badge-record">{t('result.record')}</span>}
         {p.won ? (

@@ -337,6 +337,11 @@ export class Game {
     return { kind: this.ghostKind, visibleBalls: this.renderer.ghostVisibleBalls() };
   }
 
+  /** Debug (e2e): each ball's height, whether it fell off a path, and whether it is drawn. */
+  debugBalls(): { id: string; y: number; fell: boolean; visible: boolean }[] {
+    return (this.sim?.balls() ?? []).map((b) => ({ id: b.id, y: b.pos.y, fell: b.fell, visible: this.renderer.ballVisible(b.id) }));
+  }
+
   dispose(): void {
     for (const e of UNLOCK_EVENTS) window.removeEventListener(e, this.onGesture, true);
     document.removeEventListener('visibilitychange', this.onVisibility);

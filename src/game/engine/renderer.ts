@@ -14,6 +14,7 @@ import { createView as createHoleView } from '../objects/hole';
 import { PALETTE } from '../objects/materials';
 import { buildFloorField, createTerrainMesh, hillsOf } from '../objects/terrain';
 import { boardTopGeometry, cutHoles } from '../objects/board';
+import { isPathBoard } from '../level/path';
 import { floorMarks } from '../objects/marks';
 import type { Simulation } from '../sim/simulation';
 import { fitCamera } from './camera';
@@ -462,16 +463,33 @@ export class Renderer implements FeelFx {
     this.boardGroup.add(this.burstFx.object);
     this.level = level;
     const { width: w, depth: d, wallHeight: h } = level.board;
-    const t = CONFIG.wallThickness;
-
     const hills = hillsOf(level.objects);
     // With hills or pits the base sinks below the deepest pit and a displaced surface sits on top.
     const minH = hills.length ? buildFloorField(w, d, hills, CONFIG.terrainCellsPerUnit).min : 0;
     // The tray's base sits below the deepest pit and below the holes, so holes are real openings.
     const base = Math.min(minH < 0 ? minH - 0.05 : 0, -CONFIG.look.holeDepth - 0.05);
+    // Parkur: no tray, felt or rim; each path piece draws as its own beam (objects/path.ts).
+    if (!isPathBoard(level)) this.addTray(level, base);
+    for (const hole of level.holes) this.addView(hole.id, createHoleView(hole, this.mats));
+    const marked = floorMarks(level.holes, level.objects);
+    level.objects.forEach((o, i) => this.addView(o.id, createObjectView(o, this.mats, h, i, level.holes, marked)));
+    this.addBalls(level);
+    const s = this.sun.shadow.camera;
+    const ext = Math.max(w, d) / 2 + 3;
+    s.left = -ext; s.right = ext; s.top = ext; s.bottom = -ext; s.near = 1; s.far = 60;
+    s.updateProjectionMatrix();
+    this.refit();
+  }
+
+  /** The wooden tray: felt base, the felt top (flat or hills) with its openings, and the four rims. */
+  private addTray(level: LevelData, base: number): void {
+    const { width: w, depth: d, wallHeight: h } = level.board;
+    const t = CONFIG.wallThickness;
+    const hills = hillsOf(level.objects);
     const floorGeo = new THREE.BoxGeometry(w + 2 * t, 0.5, d + 2 * t);
     grainUV(floorGeo);
     const floor = new THREE.Mesh(floorGeo, this.mats.felt);
+    floor.name = 'tray';
     floor.position.y = base - 0.25;
     floor.receiveShadow = true;
     this.boardGroup.add(floor);
@@ -485,6 +503,7 @@ export class Renderer implements FeelFx {
       top.geometry = cut;
     }
     grainUV(top.geometry);
+    top.name = 'felt';
     top.receiveShadow = true;
     top.castShadow = true;
     this.boardGroup.add(top);
@@ -500,16 +519,15 @@ export class Renderer implements FeelFx {
       const geo = roundedBox(sx, h - base, sz);
       grainUV(geo);
       const m = new THREE.Mesh(geo, this.mats.wood);
+      m.name = 'rim';
       m.position.set(x, (h + base) / 2, z);
       m.castShadow = true;
       m.receiveShadow = true;
       this.boardGroup.add(m);
     }
+  }
 
-    for (const hole of level.holes) this.addView(hole.id, createHoleView(hole, this.mats));
-    const marked = floorMarks(level.holes, level.objects);
-    level.objects.forEach((o, i) => this.addView(o.id, createObjectView(o, this.mats, h, i, level.holes, marked)));
-
+  private addBalls(level: LevelData): void {
     for (const b of level.balls) {
       const mesh = new THREE.Mesh(this.ballGeo, this.mats.ball(b.color ?? 'silver'));
       mesh.castShadow = true;
@@ -520,12 +538,16 @@ export class Renderer implements FeelFx {
     this.boardGroup.add(this.ghostView.root);
     if (this.ghost && this.ghost.ghost.levelId !== level.id) this.ghost = null;
     if (this.ghost) this.ghostView.set(this.ghost.ghost, this.ghost.kind);
+  }
 
-    const s = this.sun.shadow.camera;
-    const ext = Math.max(w, d) / 2 + 3;
-    s.left = -ext; s.right = ext; s.top = ext; s.bottom = -ext; s.near = 1; s.far = 60;
-    s.updateProjectionMatrix();
-    this.refit();
+  /** Debug (e2e): whether a ball's mesh is drawn. */
+  ballVisible(id: string): boolean {
+    return this.balls.get(id)?.mesh.visible ?? false;
+  }
+
+  /** Debug (e2e): the named parts of the board — tray, felt, rim, path, … */
+  boardParts(): string[] {
+    return this.boardGroup.children.map((c) => c.name).filter(Boolean);
   }
 
   private addView(id: string, view: ObjectView): void {
@@ -596,6 +618,11 @@ export class Renderer implements FeelFx {
         mesh.scale.setScalar(1);
         mesh.position.set(b.pos.x, b.pos.y, b.pos.z);
         mesh.quaternion.set(b.rot.x, b.rot.y, b.rot.z, b.rot.w);
+        continue;
+      }
+      if (b.fell) {
+        // Off the path: drawn falling until the sim takes it out of play, then gone.
+        mesh.visible = false;
         continue;
       }
       view.sinkStart ??= now;

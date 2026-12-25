@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createPathView } from './path';
 import type { HoleCut } from './board';
 import type { LevelObject } from '../level/schema';
 import type { PhysicsWorld } from '../physics/world';
@@ -78,6 +79,8 @@ export function createObjectView(
       return booster.createView(o, mats);
     case 'checkpoint':
       return checkpoint.createView(o, mats);
+    case 'path':
+      return { root: createPathView(o, holes, mats) };
     default:
       return { root: new THREE.Group() };
   }
