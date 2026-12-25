@@ -175,3 +175,143 @@ for (const [out, url, width, quality, build] of PLACE_JOBS) {
     console.log(join(dirname(out), 'thumb.webp'), (thumb.length / 1024).toFixed(0), 'KB');
   }
 }
+
+// ---- Plan 7a: sharp backplates cut from the 16k HDR, toned to match today's panorama ----
+const { decodeRGBE } = await import('./lib/rgbe.mjs');
+const { fitToneCurve } = await import('./lib/tone.mjs');
+const { platePixelDir, equirectUv } = await import('../src/game/places/plate.ts');
+const { PLACE_SCENES } = await import('../src/game/places/scenes.ts');
+const PLATE_VIEWS = JSON.parse(await (await import('node:fs/promises')).readFile(join(import.meta.dirname, '..', 'src/game/places/plate-views.json'), 'utf8'));
+
+/** Pixels per degree a plate is cut at (spec floor 40; a 3× phone shows up to ~65). */
+const PLATE_PX_PER_DEG = 60;
+const PLATE_BUDGET = 2 * 1024 * 1024;
+/** Mean error (of 255) above which the HDR's fitted tone is not trusted and the 8k JPG is the source. */
+const TONE_MAX_ERR = 6;
+
+const PLATE_JOBS = [
+  ['sky', 'kloofendal_48d_partly_cloudy_puresky', cloudSea, PLATE_PX_PER_DEG],
+  ['mountain', 'kiara_8_sunset', asIs, PLATE_PX_PER_DEG],
+  // A dense star field does not compress: 45 px/° (still above the 40 floor) keeps it in budget.
+  ['space', 'rogland_clear_night', deepSpace, 45],
+];
+
+/** The HDR toned like Poly Haven's 8k JPG of the same view, at full 16k; or the JPG itself if the fit is poor. */
+async function tonedSource(asset) {
+  const jpgUrl = `${PH}/HDRIs/extra/Tonemapped%20JPG/${asset}.jpg`;
+  const ref = await sharp(await fetchBytes(jpgUrl)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const hdrBytes = await fetchBytes(`${PH}/HDRIs/hdr/16k%2B/${asset}_16k.hdr`);
+  const hdr = decodeRGBE(hdrBytes);
+  cache.delete(`${PH}/HDRIs/hdr/16k%2B/${asset}_16k.hdr`); // 400 MB: keep it no longer than needed
+  const RW = ref.info.width;
+  const RH = ref.info.height;
+  const k = hdr.width / RW;
+  // Pair a sample of reference pixels with the HDR averaged over the same footprint.
+  const n = Math.floor((RW * RH) / 7);
+  const sh = new Float32Array(n * 3);
+  const sr = new Uint8Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const p = i * 7;
+    const x = p % RW;
+    const y = Math.floor(p / RW);
+    for (let c = 0; c < 3; c++) {
+      let s = 0;
+      for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) s += hdr.data[((y * k + dy) * hdr.width + x * k + dx) * 3 + c];
+      sh[i * 3 + c] = s / (k * k);
+      sr[i * 3 + c] = ref.data[p * 3 + c];
+    }
+  }
+  const curve = fitToneCurve(sh, sr);
+  // One lookup table per channel over the HDR's log range keeps toning 134M pixels fast.
+  const LUT = 4096;
+  const luts = [0, 1, 2].map(() => new Uint8Array(LUT));
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < hdr.data.length; i += 97) {
+    const v = hdr.data[i];
+    if (v > 0) {
+      const l = Math.log2(v);
+      if (l < lo) lo = l;
+      if (l > hi) hi = l;
+    }
+  }
+  for (let c = 0; c < 3; c++) for (let j = 0; j < LUT; j++) luts[c][j] = Math.round(curve(2 ** (lo + ((hi - lo) * j) / (LUT - 1)), c));
+  const tone = (v, c) => luts[c][v > 0 ? Math.max(0, Math.min(LUT - 1, Math.round(((Math.log2(v) - lo) / (hi - lo)) * (LUT - 1)))) : 0];
+  // The fit is judged on colour and tone, not grain: both images at 512×256, mean error per channel.
+  const toned8 = Buffer.alloc(RW * RH * 3);
+  for (let y = 0; y < RH; y++) {
+    for (let x = 0; x < RW; x++) {
+      for (let c = 0; c < 3; c++) {
+        let s = 0;
+        for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) s += hdr.data[((y * k + dy) * hdr.width + x * k + dx) * 3 + c];
+        toned8[(y * RW + x) * 3 + c] = tone(s / (k * k), c);
+      }
+    }
+  }
+  const small = (b) => sharp(b, { raw: { width: RW, height: RH, channels: 3 } }).resize(512, 256).raw().toBuffer();
+  const [a, b] = await Promise.all([small(toned8), small(ref.data)]);
+  let err = 0;
+  for (let i = 0; i < a.length; i++) err += Math.abs(a[i] - b[i]);
+  err /= a.length;
+  console.log(asset, 'tone fit error', err.toFixed(2), '/ 255 (at 512×256)');
+  if (err > TONE_MAX_ERR) {
+    console.log(asset, '→ tone fit too poor: plates come from the 8k JPG');
+    return { W: RW, raw: ref.data, source: '8k jpg' };
+  }
+  const raw = Buffer.alloc(hdr.data.length);
+  for (let i = 0; i < hdr.data.length; i++) raw[i] = tone(hdr.data[i], i % 3);
+  return { W: hdr.width, raw, source: '16k hdr' };
+}
+
+/** Cuts one plate (gnomonic) out of an equirect RGB image with bilinear sampling. */
+function cutPlate(img, W, view, pxPerDeg) {
+  let w = Math.ceil(view.hFovDeg * pxPerDeg);
+  let h = Math.ceil(view.vFovDeg * pxPerDeg);
+  const s = Math.min(1, 4096 / Math.max(w, h));
+  w = Math.round(w * s);
+  h = Math.round(h * s);
+  const H = W / 2;
+  const out = Buffer.alloc(w * h * 3);
+  for (let py = 0; py < h; py++) {
+    for (let px = 0; px < w; px++) {
+      const [u, v] = equirectUv(platePixelDir(view, px + 0.5, py + 0.5, w, h));
+      const fx = u * W - 0.5;
+      const fy = (1 - v) * H - 0.5;
+      const x0 = Math.floor(fx);
+      const y0 = Math.max(0, Math.min(H - 2, Math.floor(fy)));
+      const ax = fx - x0;
+      const ay = Math.max(0, Math.min(1, fy - y0));
+      const xa = ((x0 % W) + W) % W;
+      const xb = (xa + 1) % W;
+      for (let c = 0; c < 3; c++) {
+        const t = img[(y0 * W + xa) * 3 + c] * (1 - ax) + img[(y0 * W + xb) * 3 + c] * ax;
+        const b = img[((y0 + 1) * W + xa) * 3 + c] * (1 - ax) + img[((y0 + 1) * W + xb) * 3 + c] * ax;
+        out[(py * w + px) * 3 + c] = Math.round(t * (1 - ay) + b * ay);
+      }
+    }
+  }
+  return { w, h, out };
+}
+
+for (const [id, asset, build, pxPerDeg] of PLATE_JOBS) {
+  if (!only || !(`plate ${id}`.includes(only) || only === 'plate')) continue;
+  const { W, raw, source } = await tonedSource(asset);
+  const img = build(raw, W);
+  const rot = PLACE_SCENES[id].rotationDeg;
+  // Plates are cut in the panorama's own frame: a world yaw shows the panorama at yaw − rotation.
+  const cuts = ['play', 'far'].map((k) => [k, cutPlate(img, W, { ...PLATE_VIEWS[k], yawDeg: PLATE_VIEWS[k].yawDeg - rot }, pxPerDeg)]);
+  for (let q = 82; ; q = Math.max(60, q - 5)) {
+    const bufs = await Promise.all(cuts.map(([, c]) => sharp(c.out, { raw: { width: c.w, height: c.h, channels: 3 } }).webp({ quality: q }).toBuffer()));
+    const total = bufs.reduce((n, b) => n + b.length, 0);
+    if (total <= PLATE_BUDGET || q <= 60) {
+      for (let i = 0; i < cuts.length; i++) {
+        const out = `assets/places/${id}/${id}_plate_${cuts[i][0]}.webp`;
+        await mkdir(dirname(join(ROOT, out)), { recursive: true });
+        await writeFile(join(ROOT, out), bufs[i]);
+        console.log(out, `${cuts[i][1].w}×${cuts[i][1].h}`, (bufs[i].length / 1024).toFixed(0), 'KB', `q${q}`, source);
+      }
+      if (total > PLATE_BUDGET) console.log(id, 'plates over budget even at q60:', (total / 1048576).toFixed(2), 'MB');
+      break;
+    }
+  }
+}

@@ -10,6 +10,8 @@ export interface PlaceScene {
    * −360 × (0.919 − u), u = the sun's horizontal position in the image (0.919 is the key light's).
    */
   rotationDeg: number;
+  /** Sharp plates (Plan 7a) for the play and far views, under the site base; cut in the panorama's own frame. */
+  plates: { play: string; far: string };
   /** Degrees per second the backdrop drifts on the high tier (clouds passing); 0 for none. */
   driftDegPerSec: number;
   sunColor: number;
@@ -25,6 +27,7 @@ export const PLACE_SCENES: Partial<Record<PlaceId, PlaceScene>> = {
   // Bright midday sun over a cloud sea.
   sky: {
     file: (tier) => `assets/places/sky/sky_${tier === 'high' ? '4k' : '2k'}.webp`,
+    plates: { play: 'assets/places/sky/sky_plate_play.webp', far: 'assets/places/sky/sky_plate_far.webp' },
     rotationDeg: -115,
     driftDegPerSec: 0.15,
     sunColor: 0xfff4e0,
@@ -38,6 +41,7 @@ export const PLACE_SCENES: Partial<Record<PlaceId, PlaceScene>> = {
   // Low warm sunset on a mountain summit.
   mountain: {
     file: (tier) => `assets/places/mountain/mountain_${tier === 'high' ? '4k' : '2k'}.webp`,
+    plates: { play: 'assets/places/mountain/mountain_plate_play.webp', far: 'assets/places/mountain/mountain_plate_far.webp' },
     rotationDeg: -110,
     driftDegPerSec: 0,
     sunColor: 0xffc48a,
@@ -51,6 +55,7 @@ export const PLACE_SCENES: Partial<Record<PlaceId, PlaceScene>> = {
   // Cold starlight in deep space: dark, with crisp shadows.
   space: {
     file: (tier) => `assets/places/space/space_${tier === 'high' ? '4k' : '2k'}.webp`,
+    plates: { play: 'assets/places/space/space_plate_play.webp', far: 'assets/places/space/space_plate_far.webp' },
     rotationDeg: 0,
     driftDegPerSec: 0.08,
     sunColor: 0xd6e2ff,
