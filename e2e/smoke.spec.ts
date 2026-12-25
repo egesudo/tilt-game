@@ -142,3 +142,11 @@ test.describe('lab', () => {
     await ctx.close();
   });
 });
+
+test('the debug line shows the DPR in use and FXAA on the low tier', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5 });
+  const page = await ctx.newPage();
+  await page.goto('./?debug&quality=low#/level/w1-01');
+  await expect(page.getByText(/fps · low ×1\.5 fxaa ·/)).toBeVisible({ timeout: 15_000 });
+  await ctx.close();
+});

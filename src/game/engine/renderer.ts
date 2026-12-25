@@ -23,7 +23,12 @@ import type { FeelFx } from '../feel/director';
 import { GhostView, type GhostKind } from './ghostView';
 import type { Ghost } from '../replay/ghost';
 import type { GhostPose } from '../replay/pose';
-import type { Tier } from './quality';
+import { needsFxaa, type Tier } from './quality';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { visualRotation } from './tilt';
 
 interface BallView {
@@ -32,6 +37,14 @@ interface BallView {
 }
 
 /** Three.js view of a Simulation. Owns no game state. */
+/** What the renderer is drawing at: the tier, its DPR cap, the DPR actually used and whether FXAA runs. */
+export interface RenderQuality {
+  tier: Tier;
+  dprCap: number;
+  effectiveDpr: number;
+  fxaa: boolean;
+}
+
 export class Renderer implements FeelFx {
   private readonly gl: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -111,8 +124,28 @@ export class Renderer implements FeelFx {
     this.scene.add(this.boardGroup);
   }
 
-  get quality(): { tier: Tier; dprCap: number } {
-    return { tier: this.tier, dprCap: this.dprCap };
+  get quality(): RenderQuality {
+    const effectiveDpr = Math.min(this.deviceDpr, this.dprCap);
+    return { tier: this.tier, dprCap: this.dprCap, effectiveDpr, fxaa: needsFxaa(this.tier, effectiveDpr) };
+  }
+
+  /** Built the first time FXAA is needed (low tier under 2×), then kept in step with the canvas. */
+  private composer: { c: EffectComposer; fxaa: ShaderPass } | null = null;
+
+  private syncFxaa(): void {
+    if (!this.quality.fxaa) return;
+    if (!this.composer) {
+      const c = new EffectComposer(this.gl);
+      c.addPass(new RenderPass(this.scene, this.camera));
+      c.addPass(new OutputPass());
+      const fxaa = new ShaderPass(FXAAShader);
+      c.addPass(fxaa);
+      this.composer = { c, fxaa };
+    }
+    const dpr = this.quality.effectiveDpr;
+    this.composer.c.setPixelRatio(dpr);
+    this.composer.c.setSize(this.size.w, this.size.h);
+    (this.composer.fxaa.material.uniforms.resolution.value as THREE.Vector2).set(1 / (this.size.w * dpr), 1 / (this.size.h * dpr));
   }
 
   /** Switches tier and/or pixel-ratio cap; a tier change rebuilds materials and the board. */
@@ -376,7 +409,8 @@ export class Renderer implements FeelFx {
     const o = shakeOffset(this.shakeStrength, now - this.shakeStart);
     this.camera.position.x += o.x;
     this.camera.position.y += o.y;
-    this.gl.render(this.scene, this.camera);
+    if (this.composer && this.quality.fxaa) this.composer.c.render();
+    else this.gl.render(this.scene, this.camera);
     this.camera.position.x -= o.x;
     this.camera.position.y -= o.y;
   }
@@ -386,6 +420,7 @@ export class Renderer implements FeelFx {
     this.deviceDpr = dpr;
     this.gl.setPixelRatio(Math.min(dpr, this.dprCap));
     this.gl.setSize(this.size.w, this.size.h, false);
+    this.syncFxaa();
     this.refit();
   }
 
@@ -416,6 +451,8 @@ export class Renderer implements FeelFx {
 
   dispose(): void {
     this.disposed = true;
+    this.composer?.c.dispose();
+    this.composer?.fxaa.material.dispose();
     this.places.dispose();
     this.placeBg?.dispose();
     this.placeEnv?.dispose();

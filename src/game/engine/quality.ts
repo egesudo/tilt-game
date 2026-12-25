@@ -18,13 +18,25 @@ export function startTier(forced: Tier | null, reduced: boolean): Tier {
   return forced ?? (reduced ? 'low' : 'high');
 }
 
-/** Downgrade ladder (spec §7): DPR first, then tier, then DPR again. */
+/** Downgrade ladder (Plan 7a): small DPR steps on the high tier, then the low tier, then DPR again. */
 const LADDER: QualityState[] = [
   { tier: 'high', dprCap: CONFIG.look.tiers.high.maxDpr },
+  { tier: 'high', dprCap: 2.5 },
+  { tier: 'high', dprCap: 2 },
+  { tier: 'high', dprCap: 1.75 },
   { tier: 'high', dprCap: 1.5 },
   { tier: 'low', dprCap: CONFIG.look.tiers.low.maxDpr },
+  { tier: 'low', dprCap: 1.25 },
   { tier: 'low', dprCap: 1 },
 ];
+
+/** Below this a sharp (≥ 2×) screen is not taken: 1× on such a screen is what reads as jagged. */
+const SHARP_FLOOR = 1.25;
+
+/** FXAA smooths edges only where MSAA alone is not enough: the low tier under 2×. */
+export function needsFxaa(tier: Tier, effectiveDpr: number): boolean {
+  return tier === 'low' && effectiveDpr < 2;
+}
 
 /**
  * Steps quality down when frames stay slow; never steps up, so it cannot oscillate.
@@ -33,6 +45,8 @@ const LADDER: QualityState[] = [
 export class QualityGovernor {
   private index: number;
   private slowMs = 0;
+  /** The fps that caused the latest step down; null until one happens. */
+  lastDropFps: number | null = null;
 
   constructor(start: Tier, private readonly deviceDpr: number) {
     this.index = LADDER.findIndex((s) => s.tier === start);
@@ -56,8 +70,10 @@ export class QualityGovernor {
     const eff = (s: QualityState) => Math.min(this.deviceDpr, s.dprCap);
     for (let i = this.index + 1; i < LADDER.length; i++) {
       const s = LADDER[i];
+      if (this.deviceDpr >= 2 && s.dprCap < SHARP_FLOOR) break;
       if (s.tier !== cur.tier || eff(s) !== eff(cur)) {
         this.index = i;
+        this.lastDropFps = fps;
         return this.state;
       }
     }

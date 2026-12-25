@@ -147,7 +147,7 @@ export const CONFIG = {
     /** Largest corner radius of rounded boxes. */
     bevel: 0.12,
     tiers: {
-      high: { shadowMapSize: 2048, shadowRadius: 6, physical: true, textureSize: 512, maxDpr: 2 },
+      high: { shadowMapSize: 2048, shadowRadius: 6, physical: true, textureSize: 512, maxDpr: 3 },
       low: { shadowMapSize: 1024, shadowRadius: 2, physical: false, textureSize: 256, maxDpr: 1.5 },
     },
     /** Draw order on the floor: zones lowest, then pads, grooves, rings, holes (spec §8). */

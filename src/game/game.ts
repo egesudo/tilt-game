@@ -4,7 +4,7 @@ import { CONFIG } from './config';
 import { Loop } from './engine/loop';
 import { QualityGovernor, startTier, tierFromUrl, type Tier } from './engine/quality';
 import type { GhostKind } from './engine/ghostView';
-import { Renderer } from './engine/renderer';
+import { Renderer, type RenderQuality } from './engine/renderer';
 import { AudioEngine } from './audio/engine';
 import { FeelDirector } from './feel/director';
 import { vibrate } from './feel/haptics';
@@ -40,7 +40,9 @@ export class Game {
     paused: signal(false),
     fps: signal(0),
     speed: signal(0),
-    quality: signal<{ tier: Tier; dprCap: number }>({ tier: 'high', dprCap: 2 }),
+    quality: signal<RenderQuality>({ tier: 'high', dprCap: 3, effectiveDpr: 1, fxaa: false }),
+    /** The fps that caused the latest quality step down (debug line). */
+    lastDropFps: signal<number | null>(null),
     /** The solution ghost's tilt in degrees (second dot on the gauge); null otherwise. */
     ghostTilt: signal<{ x: number; y: number } | null>(null),
   };
@@ -275,6 +277,7 @@ export class Game {
         if (change) {
           this.renderer.setQuality(change.tier, change.dprCap);
           this.hud.quality.value = this.renderer.quality;
+          this.hud.lastDropFps.value = this.governor?.lastDropFps ?? null;
         }
         this.fpsAcc = 0;
         this.frames = 0;
@@ -306,6 +309,7 @@ export class Game {
   private resize(): void {
     const r = this.canvas.getBoundingClientRect();
     this.renderer.resize(r.width, r.height, window.devicePixelRatio || 1);
+    this.hud.quality.value = this.renderer.quality; // the DPR in use is known only once sized
     if (this.sim && !this.loop.running) this.renderer.render(this.sim, performance.now(), this.ghostPose());
   }
 

@@ -392,7 +392,9 @@ export function App() {
         )}
         {DEBUG && hud && (
           <div class="debug">
-            {hud.fps.value} fps · {hud.quality.value.tier} ×{hud.quality.value.dprCap} · {hud.source.value}
+            {hud.fps.value} fps · {hud.quality.value.tier} ×{hud.quality.value.effectiveDpr}
+            {hud.quality.value.fxaa ? ' fxaa' : ''} · {hud.source.value}
+            {hud.lastDropFps.value !== null ? ` · ↓${hud.lastDropFps.value}` : ''}
             <br />
             tilt {hud.tiltDeg.value.total.toFixed(1)}° · speed {hud.speed.value.toFixed(2)}
           </div>
