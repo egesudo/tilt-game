@@ -62,16 +62,19 @@ function seed(page: Page, stars: number) {
   }, JSON.stringify({ v: 1, levels }));
 }
 
-test('the picker shows three places, locked ones with stars to go', async ({ page }) => {
+test('the picker shows three places and the plain backdrop, locked ones with stars to go', async ({ page }) => {
   await seed(page, 3);
   await page.goto('./?debug#/');
   await page.getByRole('button', { name: 'Mekân' }).click();
   await expect(page).toHaveURL(/#\/places$/);
   const cards = page.locator('.place-card');
-  await expect(cards).toHaveCount(3);
+  await expect(cards).toHaveCount(4);
   await expect(cards.nth(0)).toContainText('Bulutların üstü');
   await expect(cards.nth(1)).toContainText('12 yıldız daha');
   await expect(cards.nth(2)).toContainText('37 yıldız daha');
+  // The plain backdrop is open from the start.
+  await expect(cards.nth(3)).toContainText('Sade');
+  await expect(cards.nth(3)).not.toHaveAttribute('aria-disabled', 'true');
 });
 
 test('picking an open place switches it and survives a reload', async ({ page }) => {
@@ -216,4 +219,32 @@ test('the low tier with FXAA shows places in the same colours as the high tier',
     console.log(place, 'backdrop mean high', high.map((x) => x.toFixed(1)).join(','), 'low', low.map((x) => x.toFixed(1)).join(','));
     for (let c = 0; c < 3; c++) expect(Math.abs(low[c]! - high[c]!), place).toBeLessThan(4);
   }
+});
+
+test('the plain backdrop shows the toy on cream, with no photo, plates or life, and survives a reload', async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page, 0);
+  await page.goto('./?debug#/places');
+  await tilt(page);
+  await expect.poll(() => shown(page), { timeout: 20000 }).toBe('sky');
+  await page.locator('.place-card', { hasText: 'Sade' }).click();
+  await expect.poll(() => shown(page), { timeout: 10000 }).toBeNull();
+  await expect(page.locator('.place-card', { hasText: 'Sade' })).toHaveAttribute('aria-pressed', 'true');
+  const flat = async () => {
+    await page.goto('./?debug#/level/w1-01');
+    await tilt(page);
+    await page.waitForTimeout(3000);
+    expect(await shown(page)).toBeNull();
+    expect(await page.evaluate('window.__tilt.renderer.platesShown()')).toBe(0);
+    expect(await page.evaluate('window.__tilt.renderer.lifeLayers()')).toEqual([]);
+    // The backdrop above the board is the menus' cream, #F4F1EA.
+    const { data } = await sharp(await page.screenshot({ clip: { x: 40, y: 90, width: 300, height: 60 } })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const sum = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 3) for (let c = 0; c < 3; c++) sum[c]! += data[i + c]!;
+    const mean = sum.map((v) => v / (data.length / 3));
+    [0xf4, 0xf1, 0xea].forEach((want, c) => expect(Math.abs(mean[c]! - want)).toBeLessThan(6));
+  };
+  await flat();
+  await page.reload();
+  await flat();
 });

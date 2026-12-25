@@ -38,6 +38,18 @@ describe('place ambience', () => {
     expect(calls[calls.length - 1]).toBe('music:false');
   });
 
+  it('the plain backdrop plays no ambience', () => {
+    const calls: string[] = [];
+    const out: FeelOut = {
+      unlock: () => {}, suspend: () => {}, resume: () => {}, setVolumes: () => {}, play: () => {}, roll: () => {},
+      setMusic: () => {}, setAmbience: (id) => calls.push(`amb:${id}`), ambienceCue: () => {}, state: 'running',
+    };
+    const d = new FeelDirector(out, { shake: () => {}, burst: () => {} }, () => {});
+    d.setPlace('sky');
+    d.setPlace('plain');
+    expect(calls).toEqual(['amb:sky', 'amb:null']);
+  });
+
   it('life cues play only while music may', () => {
     const cues: string[] = [];
     const out: FeelOut = {

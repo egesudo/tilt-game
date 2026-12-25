@@ -90,5 +90,6 @@ html[data-reduced] *, html[data-reduced] *::before, html[data-reduced] *::after 
 .place-card { overflow: hidden; padding-top: 0; }
 .place-thumb { display: block; width: calc(100% + 2 * var(--space-5)); margin: 0 calc(-1 * var(--space-5)) var(--space-2); aspect-ratio: 8 / 3; object-fit: cover; background: var(--bg); }
 .place-card.locked .place-thumb { filter: grayscale(0.85) brightness(0.9); }
+.place-plain { box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--text) 8%, transparent); }
 .place-card.chosen { outline: 3px solid var(--accent); outline-offset: -3px; }
 .place-chosen { color: var(--accent); }

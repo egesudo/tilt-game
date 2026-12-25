@@ -9,6 +9,9 @@ export const PLACES: readonly { id: PlaceId; stars: number }[] = [
 
 export const isPlaceId = (v: unknown): v is PlaceId => PLACES.some((p) => p.id === v);
 
+/** What the toy sits in: a place, or the plain cream backdrop (open from the start, no photo, no life, no ambience). */
+export type Backdrop = PlaceId | 'plain';
+
 export function unlockedPlaces(totalStars: number): PlaceId[] {
   return PLACES.filter((p) => totalStars >= p.stars).map((p) => p.id);
 }

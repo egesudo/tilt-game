@@ -43,6 +43,10 @@ describe('places', () => {
   });
 
   it('a chosen place survives a reload', () => {
+    const plain = memory();
+    savePlace(plain, 'plain');
+    // The plain backdrop is open from the start, with no stars.
+    expect(loadPlace(plain, 0)).toBe('plain');
     const s = memory();
     savePlace(s, 'mountain');
     expect(loadPlace(s, 20)).toBe('mountain');

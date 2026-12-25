@@ -1,4 +1,4 @@
-import type { PlaceId } from './places/places';
+import type { Backdrop, PlaceId } from './places/places';
 import { signal } from '@preact/signals';
 import { CONFIG } from './config';
 import { Loop } from './engine/loop';
@@ -317,7 +317,7 @@ export class Game {
   }
 
   /** Puts the toy in a place (its panorama loads in the background; play never waits for it). */
-  setPlace(id: PlaceId): void {
+  setPlace(id: Backdrop): void {
     this.renderer.setPlace(id);
     this.feel.setPlace(id);
   }

@@ -5,7 +5,7 @@ import type { LevelData } from '../level/schema';
 import { TextureLibrary } from '../look/library';
 import { roundedBox } from '../look/shapes';
 import { applyWood, grainUV, loadWood, type WoodTextures } from '../look/wood';
-import type { PlaceId } from '../places/places';
+import type { Backdrop, PlaceId } from '../places/places';
 import { PLACE_SCENES, type PlaceScene } from '../places/scenes';
 import { PlaceLoader } from './placeLoader';
 import { CameraDirector, type MoveReason, type Pose } from './intro';
@@ -94,6 +94,8 @@ export class Renderer implements FeelFx {
   onPlaceShown: (() => void) | null = null;
   private placeBg: THREE.Texture | null = null;
   private placeEnv: THREE.WebGLRenderTarget | null = null;
+  /** The soft studio light the flat backdrop uses; kept so the plain backdrop can return to it. */
+  private roomEnv: THREE.Texture | null = null;
   private readonly places = new PlaceLoader<THREE.Texture>(
     (id) => this.loadPlace(id),
     (id, tex) => this.showPlace(id, tex),
@@ -115,7 +117,8 @@ export class Renderer implements FeelFx {
 
     this.scene.background = new THREE.Color(PALETTE.bg);
     const pmrem = new THREE.PMREMGenerator(this.gl);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.roomEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = this.roomEnv;
     this.scene.environmentIntensity = L.envIntensity;
     pmrem.dispose();
     this.startWood();
@@ -333,9 +336,39 @@ export class Renderer implements FeelFx {
     this.cameraMoves.input();
   }
 
-  /** Puts the toy in a place; until its panorama arrives (or if it never does) the flat backdrop stays. */
-  setPlace(id: PlaceId): void {
-    this.places.choose(id);
+  /**
+   * Puts the toy in a place; until its panorama arrives (or if it never does) the flat backdrop stays.
+   * 'plain' goes back to the flat cream backdrop and studio light, with no photo, plates or life.
+   */
+  setPlace(id: Backdrop): void {
+    if (id !== 'plain') return this.places.choose(id);
+    this.places.clear();
+    this.showFlat();
+  }
+
+  private showFlat(): void {
+    if (!this.placeScene && !this.placeBg) return;
+    const L = CONFIG.look.light;
+    this.clearPlates();
+    this.life.setPlace(null, this.tier, this.reducedEffects);
+    this.placeScene = null;
+    this.placeBg?.dispose();
+    this.placeEnv?.dispose();
+    this.placeBg = null;
+    this.placeEnv = null;
+    this.scene.background = new THREE.Color(PALETTE.bg);
+    this.scene.environment = this.roomEnv;
+    this.scene.environmentIntensity = L.envIntensity;
+    this.scene.backgroundRotation.set(0, 0, 0);
+    this.scene.environmentRotation.set(0, 0, 0);
+    this.ground.visible = true;
+    this.gl.toneMappingExposure = L.exposure;
+    this.sun.color.setHex(L.sunColor);
+    this.sun.intensity = L.sunIntensity;
+    this.hemi.color.setHex(L.hemiSky);
+    this.hemi.groundColor.setHex(L.hemiGround);
+    this.hemi.intensity = L.hemiIntensity;
+    this.onPlaceShown?.();
   }
 
   /** The place on screen, or null while the flat backdrop shows. */

@@ -126,13 +126,13 @@ export class AudioEngine {
   }
 
   /** Changes the place's sound bed; while music plays the old bed fades out and the new one in. */
-  setAmbience(id: PlaceId): void {
+  setAmbience(id: PlaceId | null): void {
     if (id === this.place) return;
     this.place = id;
     const ctx = this.ctx;
     if (!ctx || !this.music) return;
     this.music.stopAmb?.();
-    this.music.stopAmb = startAmbience(ctx, this.music.bus, ambienceSpec(id));
+    this.music.stopAmb = id ? startAmbience(ctx, this.music.bus, ambienceSpec(id)) : null;
   }
 
   /** A faint sound for a life event; only while the music bus plays (the director checks the music rule too). */

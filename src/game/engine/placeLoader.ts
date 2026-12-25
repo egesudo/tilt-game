@@ -38,6 +38,13 @@ export class PlaceLoader<A> {
     );
   }
 
+  /** Back to the flat backdrop: nothing shown, and a load in flight is dropped when it lands. */
+  clear(): void {
+    this.want = null;
+    this.current = null;
+    this.token++;
+  }
+
   dispose(): void {
     this.disposed = true;
     this.token++;

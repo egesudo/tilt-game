@@ -1,10 +1,10 @@
 import { t, type Key } from '../../i18n';
-import { PLACES, starsToUnlock, type PlaceId } from '../../game/places/places';
+import { PLACES, starsToUnlock, type Backdrop } from '../../game/places/places';
 import { Icon } from '../Icon';
 import { ScreenHeader } from './ScreenHeader';
 
-/** Where the toy plays: every place with its picture; one not yet open says how many stars it needs. */
-export function PlacePicker(p: { chosen: PlaceId; stars: number; onPick: (id: PlaceId) => void; onBack: () => void }) {
+/** Where the toy plays: every place with its picture (one not yet open says how many stars it needs), then the plain backdrop. */
+export function PlacePicker(p: { chosen: Backdrop; stars: number; onPick: (id: Backdrop) => void; onBack: () => void }) {
   return (
     <div class="shell solid screen-enter" data-ui>
       <ScreenHeader title={t('place.title')} onBack={p.onBack} />
@@ -32,6 +32,15 @@ export function PlacePicker(p: { chosen: PlaceId; stars: number; onPick: (id: Pl
             </button>
           );
         })}
+        <button
+          class={`world-card place-card open${p.chosen === 'plain' ? ' chosen' : ''}`}
+          aria-pressed={p.chosen === 'plain'}
+          onClick={() => p.onPick('plain')}
+        >
+          <span class="place-thumb place-plain" aria-hidden="true" />
+          <span class="world-name">{t('place.plain')}</span>
+          {p.chosen === 'plain' && <span class="world-note place-chosen"><Icon name="check" size={18} /></span>}
+        </button>
       </div>
     </div>
   );

@@ -54,6 +54,23 @@ describe('place loader', () => {
     expect(h.loads).toEqual(['sky']);
   });
 
+  it('clear goes back to the flat backdrop and drops a load in flight', async () => {
+    const h = harness();
+    h.loader.choose('sky');
+    h.pending.get('sky')!.resolve('S');
+    await h.flush();
+    h.loader.choose('mountain');
+    h.loader.clear();
+    expect(h.loader.shown).toBeNull();
+    h.pending.get('mountain')!.resolve('M');
+    await h.flush();
+    expect(h.dropped).toEqual(['M']);
+    expect(h.loader.shown).toBeNull();
+    // Choosing the sky again after clearing loads it afresh.
+    h.loader.choose('sky');
+    expect(h.loads).toEqual(['sky', 'mountain', 'sky']);
+  });
+
   it('dispose drops a load in flight', async () => {
     const h = harness();
     h.loader.choose('sky');

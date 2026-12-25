@@ -13,7 +13,7 @@ import { addFailure, clearFailures, countsAsFailure, loadFailures } from '../gam
 import { GhostStore, idbBackend } from '../game/store/ghosts';
 import { safeStorage } from '../game/store/safe-storage';
 import { loadPlace, savePlace } from '../game/store/place';
-import { newlyUnlocked, type PlaceId } from '../game/places/places';
+import { newlyUnlocked, type Backdrop } from '../game/places/places';
 import { decodeGhost, fromBase64 } from '../game/replay/codec';
 import { loadSolutions } from '../levels/solutions';
 import { LAB, WORLDS } from '../levels';
@@ -80,7 +80,7 @@ export function App() {
   const hintOver = useSignal(false);
   const [progress, setProgress] = useState<Progress>(() => loadProgress(storage));
   const progressRef = useRef(progress);
-  const [place, setPlace] = useState<PlaceId>(() => loadPlace(storage, totalStars(progress)));
+  const [place, setPlace] = useState<Backdrop>(() => loadPlace(storage, totalStars(progress)));
   const ctx = (): ShellCtx => ({ worlds: SHELL_WORLDS, progress: progressRef.current, lab: LAB_MODE });
   const [boot] = useState(() => {
     const initial = initialRoute({ ...ctx(), hash: location.hash, levelParam: params.get('level') });
@@ -122,7 +122,7 @@ export function App() {
   const onLevel = route.name === 'level';
 
   /** Puts the toy in a place and remembers it. */
-  const choosePlace = (id: PlaceId) => {
+  const choosePlace = (id: Backdrop) => {
     savePlace(storage, id);
     setPlace(id);
     game?.setPlace(id);
@@ -235,10 +235,11 @@ export function App() {
         progressRef.current = r.progress;
         saveProgress(storage, r.progress);
         // A new place opened: celebrate it and move the toy there (the player can switch back any time).
+        // A player who chose the plain backdrop stays on it: the toast still tells them what opened.
         const opened = newlyUnlocked(starsBefore, totalStars(r.progress));
         if (opened.length) {
           const id = opened[opened.length - 1];
-          choosePlace(id);
+          if (place !== 'plain') choosePlace(id);
           showHint(() => t('place.new', { name: t(`place.${id}` as Key) }), CONFIG.ui.placeToastMs, true);
         }
         setProgress(r.progress);
