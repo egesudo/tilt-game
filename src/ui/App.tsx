@@ -8,6 +8,8 @@ import { prefersReducedMotion } from '../game/look/motion';
 import { starsFor } from '../game/rules/scoring';
 import { isWorldUnlocked, type World } from '../game/rules/unlock';
 import { loadProgress, recordResult, saveProgress, type Progress } from '../game/store/progress';
+import { loadRace, saveRace, withLast, type RaceState } from '../game/store/race';
+import { RaceSelect } from './screens/RaceSelect';
 import { loadSettings, saveSettings, type Settings } from '../game/store/settings';
 import { addFailure, clearFailures, countsAsFailure, loadFailures } from '../game/store/failures';
 import { GhostStore, idbBackend } from '../game/store/ghosts';
@@ -19,7 +21,7 @@ import { LAB, WORLDS } from '../levels';
 import { demoItems, runDemo } from './demo';
 import { colourHintText } from './format';
 import { pick, setLang, t } from '../i18n';
-import { ancestors, initialRoute, type ShellCtx } from './router';
+import { ancestors, initialRoute, worldOf, type ShellCtx } from './router';
 import { levelTiles, worldCards } from './select';
 import { useRoute } from './useRoute';
 import { BottomBar } from './hud/BottomBar';
@@ -78,6 +80,14 @@ export function App() {
   const hintOver = useSignal(false);
   const [progress, setProgress] = useState<Progress>(() => loadProgress(storage));
   const progressRef = useRef(progress);
+  /** Race trophies and the last difficulty (Plan 7b); never touched in the lab. */
+  const [race, setRace] = useState<RaceState>(() => loadRace(storage));
+  const changeRace = (next: RaceState) => {
+    setRace(next);
+    saveRace(storage, next);
+  };
+  /** The race list opens on the world of the last race. */
+  const raceWorldRef = useRef(1);
   useState(() => clearLegacyPlace(storage));
   /** "Sonraki" eases the next level's colours in; any other way into a level shows them at once. */
   const fadeNextRef = useRef(false);
@@ -398,6 +408,7 @@ export function App() {
       {route.name === 'menu' && (
         <Menu
           onPlay={() => navigate({ name: 'play' })}
+          onRace={LAB_MODE ? undefined : () => navigate({ name: 'race' })}
           onSettings={() => navigate({ name: 'settings' })}
         />
       )}
@@ -416,6 +427,19 @@ export function App() {
           cards={worldCards(shellCtx)}
           lab={LAB_MODE}
           onOpen={(world) => navigate({ name: 'world', world })}
+          onBack={back}
+        />
+      )}
+      {route.name === 'race' && (
+        <RaceSelect
+          ctx={shellCtx}
+          race={race}
+          world={raceWorldRef.current}
+          onDifficulty={(d) => changeRace(withLast(race, d))}
+          onOpen={(id) => {
+            raceWorldRef.current = worldOf(id, shellCtx) ?? 1;
+            navigate({ name: 'raceLevel', id });
+          }}
           onBack={back}
         />
       )}

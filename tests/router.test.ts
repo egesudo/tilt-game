@@ -73,3 +73,25 @@ test('ancestors climb one screen at a time', () => {
   expect(ancestors({ name: 'settings' }, ctx)).toEqual([MENU]);
   expect(ancestors(MENU, ctx)).toEqual([]);
 });
+
+describe('race routes', () => {
+  const RACE: Route = { name: 'race' };
+  test('race hashes parse and round-trip', () => {
+    expect(parseHash('#/race')).toEqual(RACE);
+    expect(parseHash('#/race/w1-01')).toEqual({ name: 'raceLevel', id: 'w1-01' });
+    expect(parseHash('#/race/W1!')).toBeNull();
+    for (const r of [RACE, { name: 'raceLevel', id: 'w4-02' } as Route]) expect(parseHash(routeHash(r))).toEqual(r);
+  });
+  test('only a finished level can be raced', () => {
+    expect(resolveRoute({ name: 'raceLevel', id: 'w1-02' }, real())).toEqual(RACE);
+    expect(resolveRoute({ name: 'raceLevel', id: 'w1-02' }, real(done(emptyProgress(), ['w1-02', 2])))).toEqual({ name: 'raceLevel', id: 'w1-02' });
+    expect(resolveRoute({ name: 'raceLevel', id: 'nope' }, real())).toEqual(RACE);
+    expect(resolveRoute({ name: 'raceLevel', id: 'w1-01' }, lab())).toEqual(MENU);
+    expect(resolveRoute(RACE, lab())).toEqual(MENU);
+    expect(resolveRoute(RACE, real())).toEqual(RACE);
+  });
+  test('race screens sit under the menu', () => {
+    expect(ancestors(RACE, real())).toEqual([MENU]);
+    expect(ancestors({ name: 'raceLevel', id: 'w1-01' }, real())).toEqual([MENU, RACE]);
+  });
+});

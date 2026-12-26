@@ -8,6 +8,9 @@ export type Route =
   | { name: 'world'; world: number }
   | { name: 'level'; id: string }
   | { name: 'settings' }
+  /** Race (Plan 7b): the race list, and a race on one finished level. */
+  | { name: 'race' }
+  | { name: 'raceLevel'; id: string }
 
 export interface ShellCtx {
   worlds: readonly World[];
@@ -18,23 +21,35 @@ export interface ShellCtx {
 
 const MENU: Route = { name: 'menu' };
 const PLAY: Route = { name: 'play' };
+const RACE: Route = { name: 'race' };
+
+function decodeId(raw: string): string | null {
+  let id: string;
+  try {
+    id = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+  return /^[a-z0-9-]{1,40}$/.test(id) ? id : null;
+}
 
 /** Reads the shape of a hash only; whether the level or world exists is resolveRoute's job. */
 export function parseHash(hash: string): Route | null {
   if (hash === '#/') return MENU;
   if (hash === '#/play') return PLAY;
   if (hash === '#/settings') return { name: 'settings' };
+  if (hash === '#/race') return RACE;
+  const race = /^#\/race\/([^/]+)$/.exec(hash);
+  if (race) {
+    const id = decodeId(race[1]);
+    return id ? { name: 'raceLevel', id } : null;
+  }
   const world = /^#\/world\/([1-9]\d{0,2})$/.exec(hash);
   if (world) return { name: 'world', world: Number(world[1]) };
   const level = /^#\/level\/([^/]+)$/.exec(hash);
   if (!level) return null;
-  let id: string;
-  try {
-    id = decodeURIComponent(level[1]);
-  } catch {
-    return null;
-  }
-  return /^[a-z0-9-]{1,40}$/.test(id) ? { name: 'level', id } : null;
+  const id = decodeId(level[1]);
+  return id ? { name: 'level', id } : null;
 }
 
 export function routeHash(r: Route): string {
@@ -44,6 +59,8 @@ export function routeHash(r: Route): string {
     case 'settings': return '#/settings';
     case 'world': return `#/world/${r.world}`;
     case 'level': return `#/level/${encodeURIComponent(r.id)}`;
+    case 'race': return '#/race';
+    case 'raceLevel': return `#/race/${encodeURIComponent(r.id)}`;
   }
 }
 
@@ -55,6 +72,12 @@ export function worldOf(id: string, ctx: ShellCtx): number | null {
 
 /** Sends a route to the nearest screen that exists and is open. */
 export function resolveRoute(r: Route, ctx: ShellCtx): Route {
+  // Lab levels never race; a race needs a finished level of a real world.
+  if (r.name === 'race') return ctx.lab ? MENU : r;
+  if (r.name === 'raceLevel') {
+    if (ctx.lab) return MENU;
+    return worldOf(r.id, ctx) !== null && ctx.progress.levels[r.id] ? r : RACE;
+  }
   if (r.name === 'level') {
     const w = worldOf(r.id, ctx);
     if (w === null) return MENU;
@@ -88,7 +111,9 @@ export function ancestors(r: Route, ctx: ShellCtx): Route[] {
   switch (r.name) {
     case 'menu': return [];
     case 'play':
-    case 'settings': return [MENU];
+    case 'settings':
+    case 'race': return [MENU];
+    case 'raceLevel': return [MENU, RACE];
     case 'world': return [MENU, PLAY];
     case 'level': {
       const w = worldOf(r.id, ctx);

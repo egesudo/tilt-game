@@ -1,7 +1,8 @@
 import { WORLDS } from '../src/levels';
 import { expect, test } from 'vitest';
 import { emptyProgress } from '../src/game/store/progress';
-import { levelTiles, worldCards } from '../src/ui/select';
+import { levelTiles, raceTiles, worldCards } from '../src/ui/select';
+import { emptyRace } from '../src/game/store/race';
 import { done, fake, lab, real } from './shell-fixtures';
 
 test('world cards: world 1 and Parkur open; the worlds between locked, or soon while empty', () => {
@@ -33,4 +34,14 @@ test('lab tiles are all open with L- codes', () => {
   expect(tiles.every((t) => t.state === 'open')).toBe(true);
   expect(tiles[0].code).toBe('L-1');
   expect(tiles[9].code).toBe('L-10');
+});
+
+test('race tiles open only finished levels and show trophies', () => {
+  const ctx = real(done(emptyProgress(), ['w1-01', 3]));
+  const race = { ...emptyRace(), best: { 'w1-01': 'medium' as const } };
+  const tiles = raceTiles(1, ctx, race);
+  expect(tiles[0]).toMatchObject({ id: 'w1-01', code: '1-1', state: 'open', trophy: 'silver' });
+  expect(tiles[1]).toMatchObject({ id: 'w1-02', state: 'locked' });
+  expect(tiles[1]!.trophy).toBeUndefined();
+  expect(raceTiles(4, ctx, race).every((t) => t.state === 'locked')).toBe(true);
 });
