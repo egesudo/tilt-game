@@ -30,6 +30,18 @@ async function openEditor(page: Page) {
   await open(page, '?sandbox&debug');
   await page.getByRole('button', { name: 'Sandbox' }).click();
   await expect(page.locator('.editor')).toBeVisible();
+  await settle(page);
+}
+
+/** Waits until the board stops moving on screen (the bars settle after fonts and layout). */
+async function settle(page: Page) {
+  let last = '';
+  for (let i = 0; i < 40; i++) {
+    const now = JSON.stringify(await screenOf(page, [0, 0]));
+    if (now === last) return;
+    last = now;
+    await page.waitForTimeout(150);
+  }
 }
 
 test('the Sandbox button shows only with ?sandbox', async ({ page }) => {
@@ -69,6 +81,143 @@ test('the draft survives a reload', async ({ page }) => {
   await page.touchscreen.tap(c.x, c.y);
   await page.reload();
   await expect(page.locator('.editor')).toBeVisible();
+  await settle(page);
   const l = await level(page);
   expect(l.objects.map((o) => o.type)).toEqual(['pillar']);
+});
+
+const tapBoard = async (page: Page, p: [number, number]) => {
+  const c = await screenOf(page, p);
+  await page.touchscreen.tap(c.x, c.y);
+};
+const openSettings = async (page: Page) => {
+  await page.getByRole('button', { name: 'Bölüm ayarları' }).click();
+  await expect(page.getByRole('dialog', { name: 'Bölüm ayarları' })).toBeVisible();
+};
+
+test('palette places every type', async ({ page }) => {
+  await openEditor(page);
+  const tools: [string, string][] = [
+    ['Top ve delikler', 'Tuzak'],
+    ['Duvar ve engeller', 'Duvar'], ['Duvar ve engeller', 'Blok'], ['Duvar ve engeller', 'Direk'], ['Duvar ve engeller', 'Tampon'], ['Duvar ve engeller', 'Rampa'],
+    ['Zeminler', 'Zemin'], ['Zeminler', 'Hızlandırıcı'], ['Zeminler', 'Tepe'], ['Zeminler', 'Kontrol noktası'],
+    ['Hareketliler', 'Hareketli'], ['Hareketliler', 'Döner'],
+  ];
+  const spots: [number, number][] = [[-3, 6], [-3, 3], [3, 3], [-3, 0], [3, 0], [-3, -3], [3, -3], [3, 6.5], [-2.5, -6.5], [2.5, -6.5], [0, 1], [0, -1.5]];
+  for (let i = 0; i < tools.length; i++) {
+    const [group, name] = tools[i]!;
+    const before = (await level(page)).objects.length + (await level(page)).holes.length;
+    await page.getByRole('tab', { name: group }).click();
+    await page.getByRole('button', { name, exact: true }).click();
+    await tapBoard(page, spots[i]!);
+    const l = await level(page);
+    expect(l.objects.length + l.holes.length, name).toBe(before + 1);
+    await page.getByRole('button', { name: 'Seçimi kaldır' }).click();
+  }
+  await expect(page.locator('.editor-issues')).toHaveCount(0);
+});
+
+test('Parkur tools only on a path floor', async ({ page }) => {
+  await openEditor(page);
+  await expect(page.getByRole('tab', { name: 'Parkur' })).toHaveCount(0);
+  await openSettings(page);
+  await page.getByRole('radio', { name: 'Parkur' }).check();
+  await page.getByRole('button', { name: 'Kapat' }).click();
+  await expect(page.getByRole('tab', { name: 'Parkur' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Parkur' }).click();
+  await expect(page.getByRole('button', { name: 'Yol', exact: true })).toBeVisible();
+  const l = await level(page);
+  expect(l.board.floor).toBe('path');
+  await expect(page.locator('.editor-issues')).toHaveCount(0);
+});
+
+test('rotate and delete', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('tab', { name: 'Duvar ve engeller' }).click();
+  await page.getByRole('button', { name: 'Duvar', exact: true }).click();
+  await tapBoard(page, [0, 0]);
+  await page.getByRole('button', { name: '15° sola' }).click();
+  await page.getByRole('button', { name: '15° sola' }).click();
+  const wall = () => level(page).then((l) => l.objects.find((o) => o.type === 'wall') as { rotDeg: number } | undefined);
+  expect((await wall())!.rotDeg).toBe(30);
+  await page.getByRole('button', { name: 'Sil' }).click();
+  expect(await wall()).toBeUndefined();
+  await page.getByRole('button', { name: 'Geri al' }).click();
+  expect((await wall())!.rotDeg).toBe(30);
+});
+
+test('properties change only the selected item', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('tab', { name: 'Duvar ve engeller' }).click();
+  await page.getByRole('button', { name: 'Blok', exact: true }).click();
+  await tapBoard(page, [2, 0]);
+  await page.getByRole('button', { name: 'Yükseklik artır' }).click();
+  const block = (await level(page)).objects.find((o) => o.type === 'block') as { height: number };
+  expect(block.height).toBeCloseTo(0.9);
+  await page.getByRole('radio', { name: 'Lastik' }).check();
+  expect(((await level(page)).objects.find((o) => o.type === 'block') as { material?: string }).material).toBe('rubber');
+});
+
+test('undo clears a vanished selection', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('tab', { name: 'Duvar ve engeller' }).click();
+  await page.getByRole('button', { name: 'Direk', exact: true }).click();
+  await tapBoard(page, [2, 2]);
+  expect(await editor(page, (h) => h.selected())).not.toBeNull();
+  await page.getByRole('button', { name: 'Geri al' }).click();
+  expect((await level(page)).objects).toEqual([]);
+  expect(await editor(page, (h) => h.selected())).toBeNull();
+  await expect(page.locator('.editor .handle')).toHaveCount(0);
+});
+
+test('tapping an error selects its item', async ({ page }) => {
+  await openEditor(page);
+  await editor(page, (h) => {
+    const l = h.level();
+    h.set({ ...l, holes: l.holes.map((x) => ({ ...x, pos: [0, 9.5] as [number, number] })) });
+  });
+  await page.locator('.editor-issues').click();
+  await expect(page.getByRole('dialog', { name: 'Sorunlar' })).toBeVisible();
+  await page.getByRole('button', { name: /Hedef.*Tahtanın dışında/ }).click();
+  expect(await editor(page, (h) => h.selected())).toEqual({ kind: 'hole', id: 'g1' });
+});
+
+test('Yeni bölüm resets after confirming', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('tab', { name: 'Duvar ve engeller' }).click();
+  await page.getByRole('button', { name: 'Duvar', exact: true }).click();
+  await tapBoard(page, [0, 0]);
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Yeni bölüm' }).click();
+  await page.getByRole('button', { name: 'Evet, yeni bölüm' }).click();
+  const l = await level(page);
+  expect(l.objects).toEqual([]);
+  expect(l.balls).toHaveLength(1);
+  expect(l.holes).toHaveLength(1);
+});
+
+test('rebuild time', async ({ page }) => {
+  await openEditor(page);
+  const time = (n: number) => page.evaluate((n) => {
+    const w = window as unknown as { __tilt: { showEditor(l: unknown, v: unknown): void }; __tiltEditor: { level(): { objects: unknown[] } } };
+    const base = w.__tiltEditor.level();
+    const objects = [];
+    for (let i = 0; i < n; i++) {
+      const x = -4 + (i % 9);
+      const y = -7 + Math.floor(i / 9);
+      objects.push(i % 3 === 0 ? { id: `z${i}`, type: 'zone', material: 'sand', pos: [x, y], size: [0.8, 0.8], rotDeg: 0 }
+        : i % 3 === 1 ? { id: `p${i}`, type: 'pillar', pos: [x, y], radius: 0.3 }
+        : { id: `w${i}`, type: 'wall', pos: [x, y], size: [0.8, 0.2], rotDeg: 0 });
+    }
+    const big = { ...base, objects };
+    w.__tilt.showEditor(big, { center: [0, 0], zoom: 1 });
+    const t0 = performance.now();
+    w.__tilt.showEditor(big, { center: [0, 0], zoom: 1 });
+    return performance.now() - t0;
+  }, n);
+  // A busy level (40 pieces) redraws within 100 ms of the finger lifting; the full 120 is only logged
+  // (software GL in CI: about 130 ms), and checked by hand at the phone test.
+  const busy = await time(40);
+  console.log(`rebuild 40: ${busy.toFixed(1)} ms, 117: ${(await time(117)).toFixed(1)} ms`);
+  expect(busy).toBeLessThan(100);
 });

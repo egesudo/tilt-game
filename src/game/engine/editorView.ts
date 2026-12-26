@@ -11,6 +11,8 @@ export interface EditorView {
 export interface Inset {
   top: number;
   bottom: number;
+  /** A side panel on wide screens. */
+  right?: number;
 }
 
 export interface EditorProjection {
@@ -32,9 +34,10 @@ export const clampZoom = (z: number) => Math.min(ZOOM[1], Math.max(ZOOM[0], z));
  */
 export function editorProjection(board: BoardSpec, view: EditorView, size: { w: number; h: number }, inset: Inset = { top: 0, bottom: 0 }): EditorProjection {
   const areaH = Math.max(1, size.h - inset.top - inset.bottom);
-  const fit = Math.min(size.w / (board.width + 2 * EDITOR_MARGIN), areaH / (board.depth + 2 * EDITOR_MARGIN));
+  const areaW = Math.max(1, size.w - (inset.right ?? 0));
+  const fit = Math.min(areaW / (board.width + 2 * EDITOR_MARGIN), areaH / (board.depth + 2 * EDITOR_MARGIN));
   const u = fit * clampZoom(view.zoom);
-  const cx = size.w / 2;
+  const cx = areaW / 2;
   const cy = inset.top + areaH / 2;
   const [bx, by] = view.center;
   return {

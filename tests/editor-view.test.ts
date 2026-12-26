@@ -49,3 +49,9 @@ test('insets keep the board between the bars', () => {
   expect(p.toScreen([0, -8.6]).y).toBeLessThanOrEqual(600 + 1e-9);
   expect(p.toScreen([0, 0]).y).toBeCloseTo(60 + 540 / 2);
 });
+
+test('a right inset keeps the board left of a side panel', () => {
+  const p = editorProjection(board, { center: [0, 0], zoom: 1 }, { w: 1200, h: 800 }, { top: 60, bottom: 0, right: 320 });
+  expect(p.toScreen([0, 0]).x).toBeCloseTo(880 / 2);
+  expect(p.toScreen([5.6, 0]).x).toBeLessThanOrEqual(880 + 1e-9);
+});

@@ -1,4 +1,4 @@
-import type { ComponentChildren, JSX } from 'preact';
+import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Tool } from '../../game/editor/catalog';
 import { Gesture, type GestureEvent, type Pt } from '../../game/editor/gesture';
@@ -13,7 +13,11 @@ import { loadDraft, saveDraft } from '../../game/store/draft';
 import type { Vec2 } from '../../game/types';
 import { pick, t } from '../../i18n';
 import { Icon } from '../Icon';
+import { Inspector } from './Inspector';
+import { IssueList } from './IssueList';
+import { LevelSettings } from './LevelSettings';
 import { Overlay } from './Overlay';
+import { Palette } from './Palette';
 import './editor.css';
 
 /** Finger reach for handles and small items (CSS px). */
@@ -25,27 +29,10 @@ type Drag =
   | { kind: 'handle'; ref: Ref; handle: HandleKind }
   | { kind: 'pan'; last: Pt };
 
-/** What the editor's panels (Task 6) get to work with. */
-export interface EditorApi {
-  level: LevelData;
-  selected: Ref | null;
-  tool: Tool | null;
-  snap: boolean;
-  commit: (l: LevelData) => void;
-  select: (r: Ref | null) => void;
-  arm: (t: Tool | null) => void;
-  setSnap: (on: boolean) => void;
-  reset: (l: LevelData) => void;
-}
-
 export function Editor(p: {
   game: Game;
   onBack: () => void;
   debug?: boolean;
-  /** Bottom panels (palette, properties); measured so the board fits above them. */
-  bottom?: (api: EditorApi) => ComponentChildren;
-  /** Extra top-bar buttons (settings, issue list). */
-  top?: (api: EditorApi) => ComponentChildren;
 }): JSX.Element {
   const { game } = p;
   const history = useRef<History | null>(null);
@@ -72,9 +59,15 @@ export function Editor(p: {
     const c = canvasRect();
     if (!c || !topBar.current) return;
     const top = Math.max(0, topBar.current.getBoundingClientRect().bottom - c.top);
-    const bottom = bottomBar.current ? Math.max(0, c.bottom - bottomBar.current.getBoundingClientRect().top) : 0;
-    if (top !== inset.current.top || bottom !== inset.current.bottom) {
-      inset.current = { top, bottom };
+    // The palette, not the properties panel: selecting an item must not shrink the board.
+    const b = (bottomBar.current?.querySelector('.ed-palette') as HTMLElement | null) ?? bottomBar.current;
+    const side = !!bottomBar.current && getComputedStyle(bottomBar.current).position === 'absolute';
+    const br = b?.getBoundingClientRect();
+    const bottom = br && !side ? Math.max(0, c.bottom - br.top) : 0;
+    const sr = bottomBar.current?.getBoundingClientRect();
+    const right = sr && side ? Math.max(0, c.right - sr.left) : 0;
+    if (top !== inset.current.top || bottom !== inset.current.bottom || right !== (inset.current.right ?? 0)) {
+      inset.current = { top, bottom, right };
       game.editorView(live.current.view, inset.current);
       setTick((n) => n + 1);
     }
@@ -86,7 +79,8 @@ export function Editor(p: {
     setTick((n) => n + 1);
     const ro = new ResizeObserver(() => measure());
     if (root.current) ro.observe(root.current);
-    if (bottomBar.current) ro.observe(bottomBar.current);
+    const pal = bottomBar.current?.querySelector('.ed-palette');
+    if (pal) ro.observe(pal);
     return () => {
       ro.disconnect();
       game.leaveEditor();
@@ -131,7 +125,7 @@ export function Editor(p: {
     commit(l);
   };
 
-  const api: EditorApi = { level, selected, tool, snap, commit, select: setSelected, arm: setTool, setSnap, reset };
+  const [sheet, setSheet] = useState<'settings' | 'issues' | null>(null);
 
   useEffect(() => {
     if (!p.debug) return;
@@ -263,7 +257,8 @@ export function Editor(p: {
   };
 
   const shown = preview ?? level;
-  const n = issues(shown).length;
+  const found = issues(shown);
+  const n = found.length;
   const h = history.current;
   return (
     <div class="editor" ref={root}>
@@ -276,11 +271,13 @@ export function Editor(p: {
         </button>
         <span class="editor-name">{pick(level.name)}</span>
         {n > 0 && (
-          <span class="editor-issues" aria-label={t('editor.issues', { n })}>
+          <button class="editor-issues" onClick={() => setSheet('issues')} aria-label={t('editor.issues', { n })}>
             <Icon name="alert" size={18} /> {n}
-          </span>
+          </button>
         )}
-        {p.top?.(api)}
+        <button class="btn ghost icon" onClick={() => setSheet('settings')} aria-label={t('editor.settings')}>
+          <Icon name="sliders" size={22} />
+        </button>
         <button class="btn ghost icon" onClick={undo} disabled={!h.canUndo} aria-label={t('editor.undo')}>
           <Icon name="undo" size={22} />
         </button>
@@ -289,8 +286,23 @@ export function Editor(p: {
         </button>
       </div>
       <div class="editor-bottom" ref={bottomBar} data-ui>
-        {p.bottom?.(api)}
+        {selected && findRef(level, selected) && (
+          <Inspector level={level} selected={selected} commit={commit} onDeselect={() => setSelected(null)} />
+        )}
+        <Palette level={level} tool={tool} onTool={setTool} />
       </div>
+      {sheet === 'settings' && (
+        <LevelSettings level={level} snap={snap} commit={commit} onSnap={setSnap} onReset={reset} onClose={() => setSheet(null)} />
+      )}
+      {sheet === 'issues' && (
+        <IssueList
+          level={shown}
+          issues={found}
+          onItem={(r) => { setSelected(r); setSheet(null); }}
+          onSettings={() => setSheet('settings')}
+          onClose={() => setSheet(null)}
+        />
+      )}
     </div>
   );
 }
