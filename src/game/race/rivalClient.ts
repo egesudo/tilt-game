@@ -1,7 +1,7 @@
 import { initPhysics } from '../physics/world';
 import type { LevelData } from '../level/schema';
 import type { Keyframes } from '../../levels/solutions';
-import { makeRival, type RivalRun } from './rival';
+import { fallbackRival, makeRival, type RivalRun } from './rival';
 import type { Difficulty } from './types';
 
 type Reply = { id: number; run?: RivalRun; error?: string };
@@ -47,5 +47,10 @@ export async function requestRival(level: LevelData, keys: Keyframes, d: Difficu
   const run = await fromWorker(level, keys, d, seed);
   if (run) return run;
   await initPhysics();
-  return makeRival(level, keys, d, seed);
+  try {
+    return makeRival(level, keys, d, seed);
+  } catch {
+    // Last resort: the stored solution after a wait (spec §5.5).
+    return fallbackRival(level, keys, d);
+  }
 }

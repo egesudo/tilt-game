@@ -134,3 +134,30 @@ test('leaving while the rival is being prepared leaves no race ghost behind', as
   expect(g.kind).not.toBe('race');
   expect(g.race).toBeNull();
 });
+
+test('without the rival data the race says so and offers a way out', async ({ page }) => {
+  await page.route('**/solutions-*.js', (r) => r.abort());
+  await openRace(page, 'w1-01', 'Kolay');
+  await expect(page.getByRole('heading', { name: 'Rakip hazırlanamadı' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Rakip hazırlanıyor')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Seviyeler' }).click();
+  await expect(page.getByRole('heading', { name: 'Yarış' })).toBeVisible();
+});
+
+test.describe('on a phone that asks for motion', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('the motion card holds the race until it is answered', async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as { DeviceOrientationEvent: { requestPermission?: () => Promise<string> } }).DeviceOrientationEvent.requestPermission = async () => 'granted';
+    });
+    await openRace(page, 'w1-01', 'Kolay');
+    await expect(page.getByRole('button', { name: 'Hareket kontrolünü aç' })).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(5000);
+    const held = await race(page);
+    expect(held!.clockMs).toBe(0);
+    expect(held!.phase === 'intro' || held!.phase === 'countdown').toBe(true);
+    await expect(page.locator('.race-count')).toHaveCount(held!.phase === 'countdown' ? 1 : 0);
+    await page.getByRole('button', { name: 'Dokunmatikle oyna' }).click();
+    await expect.poll(() => phase(page), { timeout: 15_000 }).toBe('running');
+  });
+});

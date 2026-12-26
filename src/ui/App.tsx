@@ -134,6 +134,8 @@ export function App() {
   const onLevel = route.name === 'level';
   /** A race (Plan 7b): its own HUD, result and pause menu. */
   const raceEntry = route.name === 'raceLevel' ? ENTRIES.find((e) => e.level.id === route.id) : undefined;
+  // The motion card holds a race: its clock and rival must not run while the player reads it.
+  useEffect(() => game?.holdRace(askMotion.value), [game, askMotion.value]);
 
   const showHint = (text: () => string, ms: number, overResult = false) => {
     hintOver.value = overResult;

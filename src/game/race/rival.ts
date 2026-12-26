@@ -175,8 +175,9 @@ export function makeRival(level: LevelData, keys: Keyframes, d: Difficulty, seed
         if (exact.won) win = exact;
       }
       if (!win) break;
-      // Aim a little off the target, as a person would (within half the clean band).
-      const aim = target * (1 + (r() * 2 - 1) * (C.cleanBand / 2));
+      // Aim a little past the target, as a person would (up to half the clean band), never before it:
+      // on Hard the target is the star time, which a good player must be able to beat (spec §5.2).
+      const aim = target * (1 + r() * (C.cleanBand / 2));
       const hold = Math.max(0, aim - base - win.ms);
       const finish = base + hold + win.ms;
       const clean = mistakes > 0 || Math.abs(finish - target) <= target * C.cleanBand;

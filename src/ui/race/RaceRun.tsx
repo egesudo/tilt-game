@@ -12,6 +12,7 @@ import { loadSolutions } from '../../levels/solutions';
 import { BottomBar } from '../hud/BottomBar';
 import { PauseMenu } from '../hud/PauseMenu';
 import { TopBar } from '../hud/TopBar';
+import { Icon } from '../Icon';
 import { RaceResult, type RaceOutcome } from './RaceResult';
 import './race.css';
 
@@ -44,6 +45,8 @@ export function RaceRun(p: {
   const [preparing, setPreparing] = useState(false);
   const [outcome, setOutcome] = useState<RaceOutcome | null>(null);
   const [goShown, setGoShown] = useState(false);
+  /** The rival could not be prepared (no rival data: offline, or the app was updated meanwhile). */
+  const [broken, setBroken] = useState(false);
   const raceRef = useRef(p.race);
   raceRef.current = p.race;
 
@@ -53,6 +56,7 @@ export function RaceRun(p: {
     setRival(null);
     setOutcome(null);
     setPreparing(false);
+    setBroken(false);
     const hint = window.setTimeout(() => live && setPreparing(true), CONFIG.race.prepareHintMs);
     const seed = SEED ? SEED + runKey : (Date.now() + runKey) % 1e9;
     void loadSolutions()
@@ -68,6 +72,12 @@ export function RaceRun(p: {
         setPreparing(false);
         setRival(run);
         game.setRival(run);
+      })
+      .catch(() => {
+        if (!live) return;
+        clearTimeout(hint);
+        setPreparing(false);
+        setBroken(true);
       });
     const off = game.onRace((s) => {
       if (s.type === 'raceWon') {
@@ -130,6 +140,22 @@ export function RaceRun(p: {
           }}
           onExit={p.onLevels}
         />
+      )}
+      {broken && (
+        <div class="overlay" data-ui role="dialog" aria-modal="true" aria-labelledby="race-broken-title">
+          <div class="card">
+            <h2 id="race-broken-title">{t('race.unavailable')}</h2>
+            <p>{t('race.unavailableBody')}</p>
+            <div class="actions">
+              <button class="btn primary" onClick={again} autoFocus>
+                <Icon name="rotateCcw" size={20} /> {t('result.retry')}
+              </button>
+              <button class="btn ghost" onClick={p.onLevels}>
+                <Icon name="layoutGrid" size={20} /> {t('result.levels')}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {outcome && <RaceResult outcome={outcome} difficulty={difficulty} onRetry={again} onHarder={p.onHarder} onLevels={p.onLevels} />}
     </>

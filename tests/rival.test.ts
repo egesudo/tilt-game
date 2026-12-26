@@ -51,6 +51,17 @@ describe('rival', { timeout: 120_000 }, () => {
     }
   });
 
+  test('no rival run finishes before its target (Hard: the star time)', () => {
+    const early: string[] = [];
+    for (const id of ['w1-01', 'w2-05', 'w4-01'])
+      for (const d of DIFFICULTIES)
+        for (let seed = 1; seed <= 12; seed++) {
+          const r = makeRival(L(id), K(id), d, seed);
+          if (r.finishMs < r.targetMs - 1e-6) early.push(`${id} ${d} ${seed} ${Math.round(r.finishMs)} < ${r.targetMs}`);
+        }
+    expect(early).toEqual([]);
+  });
+
   test('easier rivals are slower', () => {
     const median = (d: (typeof DIFFICULTIES)[number]) => {
       const t = Array.from({ length: 9 }, (_, i) => makeRival(L('w1-01'), K('w1-01'), d, i + 1).finishMs).sort((a, b) => a - b);

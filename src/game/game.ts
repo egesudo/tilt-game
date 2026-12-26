@@ -74,6 +74,8 @@ export class Game {
   private ghost: { ghost: Ghost; kind: GhostKind; pose: GhostPose } | null = null;
   private readonly listeners = new Set<(e: SimEvent) => void>();
   private referee: RaceReferee | null = null;
+  /** The race stands still (a prompt such as the motion card is up). */
+  private raceHeld = false;
   private rival: RivalRun | null = null;
   private readonly raceListeners = new Set<(s: RaceSignal) => void>();
   private hudAcc = 0;
@@ -212,6 +214,11 @@ export class Game {
     this.setGhost(run.ghost, 'race');
   }
 
+  /** Holds the race where it is (intro, countdown or clock) while a prompt waits for an answer. */
+  holdRace(held: boolean): void {
+    this.raceHeld = held;
+  }
+
   /** Leaves race mode: no referee, no rival ghost. */
   endRace(): void {
     this.referee = null;
@@ -333,6 +340,7 @@ export class Game {
     if (!this.autopilot && (input.engaged || tapped)) this.renderer.cameraInput();
     const referee = this.referee;
     if (referee) {
+      if (this.raceHeld) return;
       this.raceSignals(referee.tick(dt * 1000, !this.renderer.cameraMoving));
       // Before "Başla" and after the result the board holds still (the input is read and dropped).
       if (referee.phase !== 'running') return;
