@@ -37,3 +37,15 @@ test('saveDraft is silent when storage fails', () => {
   const full = { ...mem(), setItem: () => { throw new Error('quota'); } } as Storage;
   expect(() => saveDraft(newDraft('board'), full)).not.toThrow();
 });
+
+test('a draft with a malformed item opens fresh (it would crash the board)', () => {
+  const base = newDraft('board');
+  const noPos = { ...base, balls: [{ id: 'b1' }] };
+  const noSize = place(base, 'wall', [0, 0])!.level;
+  delete (noSize.objects[0] as { size?: unknown }).size;
+  for (const bad of [noPos, noSize]) {
+    const d = loadDraft(mem({ [DRAFT_KEY]: JSON.stringify(bad) }));
+    expect(validateLevel(d).ok).toBe(true);
+    expect(d.objects).toEqual([]);
+  }
+});

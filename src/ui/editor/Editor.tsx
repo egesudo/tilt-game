@@ -25,7 +25,7 @@ const HANDLE_HIT_PX = 22;
 const HIT_SLOP_PX = 14;
 
 type Drag =
-  | { kind: 'move'; ref: Ref; start: Vec2; origin: Vec2 }
+  | { kind: 'move'; ref: Ref; start: Vec2; origin: Vec2; prev: Ref | null }
   | { kind: 'handle'; ref: Ref; handle: HandleKind }
   | { kind: 'pan'; last: Pt };
 
@@ -69,8 +69,9 @@ export function Editor(p: {
     if (top !== inset.current.top || bottom !== inset.current.bottom || right !== (inset.current.right ?? 0)) {
       inset.current = { top, bottom, right };
       game.editorView(live.current.view, inset.current);
-      setTick((n) => n + 1);
     }
+    // Even with the same insets the canvas may have changed size (rotation, browser bars): redraw the overlay.
+    setTick((n) => n + 1);
   };
 
   useLayoutEffect(() => {
@@ -79,6 +80,8 @@ export function Editor(p: {
     setTick((n) => n + 1);
     const ro = new ResizeObserver(() => measure());
     if (root.current) ro.observe(root.current);
+    const cv = document.querySelector('.play-area canvas');
+    if (cv) ro.observe(cv);
     const pal = bottomBar.current?.querySelector('.ed-palette');
     if (pal) ro.observe(pal);
     return () => {
@@ -178,7 +181,7 @@ export function Editor(p: {
       const it = ref ? findRef(L, ref) : null;
       if (ref && it) {
         setSelected(ref);
-        drag.current = { kind: 'move', ref, start: b, origin: outlineOf(it).c };
+        drag.current = { kind: 'move', ref, start: b, origin: outlineOf(it).c, prev: sel };
         return;
       }
       drag.current = { kind: 'pan', last: e.at };
@@ -211,6 +214,9 @@ export function Editor(p: {
       return;
     }
     if (e.type === 'cancel') {
+      // A second finger turned the drag into a pinch: the item goes back, and so does the selection.
+      const d = drag.current;
+      if (d?.kind === 'move') setSelected(d.prev);
       drag.current = null;
       setPreview(null);
       return;

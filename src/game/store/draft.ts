@@ -1,6 +1,6 @@
 import { newDraft } from '../editor/model';
 import type { LevelData } from '../level/schema';
-import { validateLevel } from '../level/validate';
+import { issues } from '../editor/issues';
 import { safeStorage } from './safe-storage';
 
 /** The single Sandbox draft of Plan 9a (9b moves levels to IndexedDB). */
@@ -22,13 +22,14 @@ export function loadDraft(s: Storage = store()): LevelData {
   return newDraft('board');
 }
 
-/** A draft may hold errors the player is fixing; only its shape must be a level. */
+/**
+ * A draft may hold the errors the player is fixing in the editor (overlaps, off the board, no goal…), and
+ * nothing else: an item with a missing or malformed field would crash the board, so such a draft opens fresh.
+ */
 function isEditable(l: unknown): boolean {
-  const v = validateLevel(l);
-  if (v.ok) return true;
   const d = l as LevelData;
-  return !!d.board && Array.isArray(d.balls) && Array.isArray(d.holes) && Array.isArray(d.objects) && !!d.goal && !!d.name && typeof d.id === 'string'
-    && !v.errors.some((e) => /schemaVersion|must be an object|must be a list|Missing board|Missing id|Name needs/.test(e.message));
+  if (!d.board || !Array.isArray(d.balls) || !Array.isArray(d.holes) || !Array.isArray(d.objects) || !d.goal || !d.name || typeof d.id !== 'string') return false;
+  return issues(d).every((i) => i.key !== 'editor.err.other');
 }
 
 export function saveDraft(l: LevelData, s: Storage = store()): void {

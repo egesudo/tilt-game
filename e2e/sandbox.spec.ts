@@ -221,3 +221,46 @@ test('rebuild time', async ({ page }) => {
   console.log(`rebuild 40: ${busy.toFixed(1)} ms, 117: ${(await time(117)).toFixed(1)} ms`);
   expect(busy).toBeLessThan(100);
 });
+
+test('a corrupt draft opens a fresh level', async ({ page }) => {
+  await open(page, '?sandbox&debug');
+  await page.evaluate(() => {
+    const l = { schemaVersion: 1, id: 'u-broken01', name: { tr: 'X', en: 'X' }, board: { width: 10, depth: 14, wallHeight: 0.6, maxTiltDeg: 45 }, balls: [{ id: 'b1' }], holes: [{ id: 'g1', kind: 'goal', pos: [0, 5], radius: 0.6 }], objects: [], goal: { type: 'allBallsIn' } };
+    localStorage.setItem('tilt.sandbox.draft.v1', JSON.stringify(l));
+  });
+  await page.getByRole('button', { name: 'Sandbox' }).click();
+  await expect(page.locator('.editor')).toBeVisible();
+  expect((await level(page)).balls[0]!.pos).toHaveLength(2);
+});
+
+test('a pinch that starts as a drag on an item leaves it unselected and in place', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('tab', { name: 'Duvar ve engeller' }).click();
+  await page.getByRole('button', { name: 'Duvar', exact: true }).click();
+  await tapBoard(page, [0, 0]);
+  await page.getByRole('button', { name: 'Seçimi kaldır' }).click();
+  const a = await screenOf(page, [0, 0]);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', pts: { x: number; y: number; id: number }[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p) => ({ x: p.x, y: p.y, id: p.id })) });
+  await touch('touchStart', [{ ...a, id: 1 }]);
+  await touch('touchMove', [{ x: a.x + 30, y: a.y, id: 1 }]);
+  await touch('touchStart', [{ x: a.x + 30, y: a.y, id: 1 }, { x: a.x + 30, y: a.y + 120, id: 2 }]);
+  await touch('touchMove', [{ x: a.x + 30, y: a.y - 20, id: 1 }, { x: a.x + 30, y: a.y + 160, id: 2 }]);
+  await touch('touchEnd', []);
+  expect(await editor(page, (h) => h.selected())).toBeNull();
+  expect(((await level(page)).objects[0] as { pos: number[] }).pos).toEqual([0, 0]);
+});
+
+test('the overlay follows the board when the screen changes size', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('tab', { name: 'Duvar ve engeller' }).click();
+  await page.getByRole('button', { name: 'Direk', exact: true }).click();
+  await tapBoard(page, [0, 0]);
+  await page.setViewportSize({ width: 600, height: 700 });
+  await page.waitForTimeout(600);
+  const box = (await page.locator('.editor .sel').boundingBox())!;
+  const c = await screenOf(page, [0, 0]);
+  expect(Math.abs(box.x + box.width / 2 - c.x)).toBeLessThan(2);
+  expect(Math.abs(box.y + box.height / 2 - c.y)).toBeLessThan(2);
+});
