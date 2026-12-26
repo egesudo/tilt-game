@@ -132,6 +132,14 @@ export const CONFIG = {
     hesitateChance: { easy: 0.35, medium: 0.2, hard: 0.08 },
     /** Uniform range of one hesitation (ms). */
     hesitateMs: [250, 700] as [number, number],
+    /** Chance that an attempt is a mistake (a trap or a fall shown on the tape); ×moverFactor on levels with movers or spinners. */
+    mistakeChance: { easy: 0.35, medium: 0.2, hard: 0.08 },
+    moverFactor: 1.5,
+    maxMistakes: 3,
+    /** A mistake is a failing copy at this many times the difficulty's error size. */
+    mistakeScale: 2.5,
+    /** Variants tried per error size when looking for a winning (or, for a mistake, a failing) attempt. */
+    searchTries: 4,
     /** The ghost is hidden this long between a mistake and the next attempt. */
     restartGapMs: 700,
     /** A run longer than target × this is regenerated. */
@@ -139,9 +147,8 @@ export const CONFIG = {
     maxRuns: 6,
     /** An error-free run ends within ±this share of the target. */
     cleanBand: 0.15,
-    /** Fallback: the "thinking" wait is searched in these steps, up to this far above its start value. */
+    /** Fallback: the "thinking" wait is rounded up to these steps. */
     waitStepMs: 100,
-    waitSearchMs: 10_000,
     /** One attempt longer than this counts as a mistake. */
     maxAttemptMs: 40_000,
     countdownStepMs: 1000,

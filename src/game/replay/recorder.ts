@@ -61,7 +61,8 @@ export class GhostRecorder {
   }
 }
 
-function snapshot(sim: Simulation): GhostSample {
+/** The sim's balls and tilt now, as one ghost sample. */
+export function snapshot(sim: Simulation): GhostSample {
   const byId = new Map(sim.balls().map((b) => [b.id, b]));
   return {
     tilt: [sim.tilt.x, sim.tilt.y],

@@ -8,7 +8,7 @@ const WOBBLE_MS = 250;
 const HORIZON_MS = 30_000;
 
 /**
- * A human-like copy of a solution. Each key moves ±jitterMs (200 by default) (order kept); while a key is held, its direction
+ * A human-like copy of a solution. Each key moves ±jitterMs (200 by default; the turn error scales with it) (order kept); while a key is held, its direction
  * wobbles ±8° and its strength ×0.9–1.1, drawn afresh every 250 ms, so the error averages out instead of
  * drifting the way a constant skew would (a player watching the ball corrects that).
  */
@@ -26,7 +26,7 @@ export function perturb(keys: Keyframes, r: () => number, jitterMs = JITTER_MS):
         out.push([k, 0, 0]);
         break;
       }
-      const a = (r() * 2 - 1) * TURN_RAD;
+      const a = (r() * 2 - 1) * TURN_RAD * (jitterMs / JITTER_MS);
       const m = 0.9 + 0.2 * r();
       const c = Math.cos(a);
       const s = Math.sin(a);
