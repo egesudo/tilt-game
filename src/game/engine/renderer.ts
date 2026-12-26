@@ -14,6 +14,7 @@ import { boardTopGeometry, cutHoles } from '../objects/board';
 import { isPathBoard } from '../level/path';
 import { floorMarks } from '../objects/marks';
 import type { Simulation } from '../sim/simulation';
+import { editorProjection, type EditorProjection, type EditorView, type Inset } from './editorView';
 import { fitCamera } from './camera';
 import { Burst } from '../fx/burst';
 import { shakeOffset } from '../fx/shake';
@@ -74,6 +75,9 @@ export class Renderer implements FeelFx {
   private disposed = false;
   /** Plan 8: the backdrop and path colours, eased on "Sonraki". */
   private readonly fader = new LookFader();
+  /** Sandbox editor (Plan 9a): a straight-down orthographic view instead of the play camera. */
+  private editor: { view: EditorView; inset: Inset } | null = null;
+  private readonly ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
 
   constructor(canvas: HTMLCanvasElement, opts: { tier?: Tier } = {}) {
     this.tier = opts.tier ?? 'high';
@@ -205,6 +209,35 @@ export class Renderer implements FeelFx {
     return { x: c.left + x0, y: c.top + y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
   }
 
+  /** Switches to the editor's top-down view (null: back to the play camera). */
+  setEditorView(view: EditorView | null, inset: Inset = { top: 0, bottom: 0 }): void {
+    this.editor = view ? { view, inset } : null;
+    this.fitEditor();
+  }
+
+  /** The editor's board ↔ canvas mapping (canvas-relative CSS px), or null outside the editor. */
+  editorProjection(): EditorProjection | null {
+    if (!this.editor || !this.level) return null;
+    return editorProjection(this.level.board, this.editor.view, this.size, this.editor.inset);
+  }
+
+  private fitEditor(): void {
+    const p = this.editorProjection();
+    if (!p) return;
+    const { w, h } = this.size;
+    const u = p.unitPx;
+    const c = p.toBoard(w / 2, h / 2);
+    const o = this.ortho;
+    o.left = -w / 2 / u;
+    o.right = w / 2 / u;
+    o.top = h / 2 / u;
+    o.bottom = -h / 2 / u;
+    o.position.set(c[0], 50, -c[1]);
+    o.up.set(0, 0, -1);
+    o.lookAt(c[0], 0, -c[1]);
+    o.updateProjectionMatrix();
+  }
+
   /** The player acted: an intro ends at once. */
   cameraInput(): void {
     this.cameraMoves.input();
@@ -246,6 +279,7 @@ export class Renderer implements FeelFx {
     this.clearBoard();
     this.boardGroup.add(this.burstFx.object);
     this.level = level;
+    this.fitEditor();
     const { width: w, depth: d, wallHeight: h } = level.board;
     const hills = hillsOf(level.objects);
     // With hills or pits the base sinks below the deepest pit and a displaced surface sits on top.
@@ -424,6 +458,10 @@ export class Renderer implements FeelFx {
     }
     this.ghostView?.update(ghostPose, now);
     this.burstFx.update(now);
+    if (this.editor) {
+      this.gl.render(this.scene, this.ortho);
+      return;
+    }
     // The shake moves the camera for this frame only, so it never drifts.
     const o = shakeOffset(this.shakeStrength, now - this.shakeStart);
     this.camera.position.x += o.x;
@@ -444,6 +482,7 @@ export class Renderer implements FeelFx {
     this.gl.setSize(this.size.w, this.size.h, false);
     this.syncFxaa();
     this.refit();
+    this.fitEditor();
   }
 
   private refit(): void {

@@ -16,6 +16,7 @@ import { ghostClockMs, ghostPoseAt, type GhostPose } from './replay/pose';
 import { GhostRecorder } from './replay/recorder';
 import { Simulation, type SimEvent, type SimStatus } from './sim/simulation';
 import { setReducedEffects } from './look/motion';
+import type { EditorProjection, EditorView, Inset } from './engine/editorView';
 import { CREAM, CREAM_LOOK, levelLook, type Look } from './look/levelLook';
 import type { Settings } from './store/settings';
 import type { Keyframes } from '../levels/solutions';
@@ -162,6 +163,27 @@ export class Game {
     }
     this.loop.start();
     if (!this.autopilot) void this.awake.enable();
+  }
+
+  /** Sandbox editor: draws `level` still, from straight above (Plan 9a). A new level rebuilds the board. */
+  showEditor(level: LevelData, view: EditorView, inset?: Inset): void {
+    this.renderer.setEditorView(view, inset);
+    this.loadLevel(level, { still: true });
+  }
+
+  /** Sandbox editor: new zoom or pan; the board is only redrawn, not rebuilt. */
+  editorView(view: EditorView, inset?: Inset): void {
+    this.renderer.setEditorView(view, inset);
+    if (this.sim) this.renderer.render(this.sim, performance.now(), null);
+  }
+
+  /** Leaves the editor view (back to the play camera). */
+  leaveEditor(): void {
+    this.renderer.setEditorView(null);
+  }
+
+  editorProjection(): EditorProjection | null {
+    return this.renderer.editorProjection();
   }
 
   /** True while the menu demo drives the board. */
