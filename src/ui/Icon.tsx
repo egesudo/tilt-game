@@ -15,8 +15,15 @@ import layoutGrid from 'lucide-static/icons/layout-grid.svg?raw';
 import mountain from 'lucide-static/icons/mountain.svg?raw';
 import check from 'lucide-static/icons/check.svg?raw';
 import trophy from 'lucide-static/icons/trophy.svg?raw';
+import pencil from 'lucide-static/icons/pencil.svg?raw';
+import undo from 'lucide-static/icons/undo-2.svg?raw';
+import redo from 'lucide-static/icons/redo-2.svg?raw';
+import alert from 'lucide-static/icons/triangle-alert.svg?raw';
+import trash from 'lucide-static/icons/trash-2.svg?raw';
+import rotateCw from 'lucide-static/icons/rotate-cw.svg?raw';
+import sliders from 'lucide-static/icons/sliders-horizontal.svg?raw';
 
-const ICONS = { mountain, check, pause, play, rotateCcw, settings, crosshair, smartphone, hand, arrowRight, x, star, route, lock, arrowLeft, layoutGrid, trophy } as const;
+const ICONS = { mountain, check, pause, play, rotateCcw, settings, crosshair, smartphone, hand, arrowRight, x, star, route, lock, arrowLeft, layoutGrid, trophy, pencil, undo, redo, alert, trash, rotateCw, sliders } as const;
 export type IconName = keyof typeof ICONS;
 
 const sized = (svg: string, size: number) =>

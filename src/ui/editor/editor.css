@@ -1,0 +1,73 @@
+.editor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.editor-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+}
+.editor-overlay .grid circle {
+  fill: rgb(31 35 40 / 0.28);
+}
+.editor-overlay .sel {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 4;
+}
+.editor-overlay .handle {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.editor-top,
+.editor-bottom {
+  position: relative;
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+}
+.editor-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: calc(env(safe-area-inset-top) + 6px) 8px 6px;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.06);
+}
+.editor-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.editor-bottom:empty {
+  padding: 0;
+}
+.editor .btn.icon {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  justify-content: center;
+}
+.editor-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editor-issues {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff3d6;
+  color: #7a4b00;
+  font-weight: 700;
+}

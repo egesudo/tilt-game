@@ -95,3 +95,13 @@ describe('race routes', () => {
     expect(ancestors({ name: 'raceLevel', id: 'w1-01' }, real())).toEqual([MENU, RACE]);
   });
 });
+
+test('the sandbox editor route', () => {
+  const r: Route = { name: 'editor', id: 'u-abc12345' };
+  expect(parseHash('#/sandbox/u-abc12345')).toEqual(r);
+  expect(parseHash(routeHash(r))).toEqual(r);
+  expect(parseHash('#/sandbox/Bad Id')).toBeNull();
+  expect(resolveRoute(r, real())).toEqual(r);
+  expect(resolveRoute(r, lab())).toEqual({ name: 'menu' });
+  expect(ancestors(r, real())).toEqual([{ name: 'menu' }]);
+});

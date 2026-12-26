@@ -11,6 +11,8 @@ export type Route =
   /** Race (Plan 7b): the race list, and a race on one finished level. */
   | { name: 'race' }
   | { name: 'raceLevel'; id: string }
+  /** Sandbox editor (Plan 9a): one level being built. */
+  | { name: 'editor'; id: string }
 
 export interface ShellCtx {
   worlds: readonly World[];
@@ -39,6 +41,11 @@ export function parseHash(hash: string): Route | null {
   if (hash === '#/play') return PLAY;
   if (hash === '#/settings') return { name: 'settings' };
   if (hash === '#/race') return RACE;
+  const sandbox = /^#\/sandbox\/([^/]+)$/.exec(hash);
+  if (sandbox) {
+    const id = decodeId(sandbox[1]);
+    return id ? { name: 'editor', id } : null;
+  }
   const race = /^#\/race\/([^/]+)$/.exec(hash);
   if (race) {
     const id = decodeId(race[1]);
@@ -61,6 +68,7 @@ export function routeHash(r: Route): string {
     case 'level': return `#/level/${encodeURIComponent(r.id)}`;
     case 'race': return '#/race';
     case 'raceLevel': return `#/race/${encodeURIComponent(r.id)}`;
+    case 'editor': return `#/sandbox/${encodeURIComponent(r.id)}`;
   }
 }
 
@@ -74,6 +82,7 @@ export function worldOf(id: string, ctx: ShellCtx): number | null {
 export function resolveRoute(r: Route, ctx: ShellCtx): Route {
   // Lab levels never race; a race needs a finished level of a real world.
   if (r.name === 'race') return ctx.lab ? MENU : r;
+  if (r.name === 'editor') return ctx.lab ? MENU : r;
   if (r.name === 'raceLevel') {
     if (ctx.lab) return MENU;
     return worldOf(r.id, ctx) !== null && ctx.progress.levels[r.id] ? r : RACE;
@@ -114,6 +123,7 @@ export function ancestors(r: Route, ctx: ShellCtx): Route[] {
     case 'settings':
     case 'race': return [MENU];
     case 'raceLevel': return [MENU, RACE];
+    case 'editor': return [MENU];
     case 'world': return [MENU, PLAY];
     case 'level': {
       const w = worldOf(r.id, ctx);

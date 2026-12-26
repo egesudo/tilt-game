@@ -33,6 +33,8 @@ import { ResultOverlay } from './hud/ResultOverlay';
 import { TopBar } from './hud/TopBar';
 import { GoalPanel } from './hud/GoalPanel';
 import { LevelGrid } from './screens/LevelGrid';
+import { Editor } from './editor/Editor';
+import { loadDraft } from '../game/store/draft';
 import { Menu } from './screens/Menu';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { WorldSelect, worldName } from './screens/WorldSelect';
@@ -43,6 +45,8 @@ const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
 /** `?lab`: one level per mechanic, all open, nothing saved. */
 const LAB_MODE = params.has('lab') && LAB.length > 0;
+/** `?sandbox`: the Sandbox button shows (Plan 9a; 9b opens it to everyone). */
+const SANDBOX = params.has('sandbox') && !LAB_MODE;
 const storage = safeStorage();
 /** The worlds the shell shows: the lab is one world of its own. */
 const SHELL_WORLDS: World[] = LAB_MODE ? [{ id: 'w1', levels: LAB }] : WORLDS;
@@ -364,6 +368,7 @@ export function App() {
           />
         )}
         {game && (onLevel || raceEntry) && <Joystick view={game.joystick} />}
+        {game && route.name === 'editor' && <Editor game={game} onBack={back} debug={DEBUG} />}
         {game && raceEntry && (
           <RaceRun
             game={game}
@@ -434,6 +439,7 @@ export function App() {
         <Menu
           onPlay={() => navigate({ name: 'play' })}
           onRace={LAB_MODE ? undefined : () => navigate({ name: 'race' })}
+          onSandbox={SANDBOX ? () => navigate({ name: 'editor', id: loadDraft().id }) : undefined}
           onSettings={() => navigate({ name: 'settings' })}
         />
       )}
