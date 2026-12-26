@@ -10,6 +10,8 @@ export interface GhostSample {
   tilt: [number, number];
   /** In `Ghost.ballIds` order. */
   balls: GhostBallPose[];
+  /** Race tapes: every ball is hidden here (between a rival's mistake and its next attempt). */
+  gone?: true;
 }
 
 /** A position recording of one won run; never an input replay, so it does not depend on physics determinism. */

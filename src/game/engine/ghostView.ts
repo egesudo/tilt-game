@@ -6,7 +6,7 @@ import { BALL_HEX } from '../objects/materials';
 import type { Ghost } from '../replay/ghost';
 import type { GhostPose } from '../replay/pose';
 
-export type GhostKind = 'record' | 'solution';
+export type GhostKind = 'record' | 'solution' | 'race';
 
 /** Dots behind each solution-ghost ball; one every DOT_MS of wall time. */
 const DOT_MS = 50;
@@ -89,7 +89,8 @@ export class GhostView {
     }
     this.order = ghost.ballIds.map((id) => this.ballsById.get(id)).filter((b): b is BallGhost => !!b);
     for (const b of this.ballsById.values()) {
-      if (b.silver) b.mat.color.setHex(kind === 'solution' ? CONFIG.ghost.solution : CONFIG.ghost.record);
+      if (b.silver) b.mat.color.setHex(kind === 'race' ? CONFIG.race.rivalColor : kind === 'solution' ? CONFIG.ghost.solution : CONFIG.ghost.record);
+      b.mat.opacity = kind === 'race' ? CONFIG.race.rivalOpacity : CONFIG.ghost.opacity;
       for (const d of b.dots) d.mat.color.copy(b.mat.color);
       b.mesh.visible = this.order.includes(b);
     }

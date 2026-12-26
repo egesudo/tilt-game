@@ -19,9 +19,11 @@ const PERIOD = 1000 / GHOST_HZ;
 /**
  * Where on its own time axis a ghost is. A record ghost races the player, so it starts with the
  * player's timer. A solution ghost shows the way past movers and spinners, so it runs on the board
- * clock, offset by when its run began, and starts as soon as the level (re)starts.
+ * clock, offset by when its run began, and starts as soon as the level (re)starts. A race tape runs
+ * on the race clock, which no restart of the player's resets.
  */
-export function ghostClockMs(g: Ghost, kind: 'record' | 'solution', simTimeMs: number, boardClockMs: number): number {
+export function ghostClockMs(g: Ghost, kind: 'record' | 'solution' | 'race', simTimeMs: number, boardClockMs: number, raceMs = 0): number {
+  if (kind === 'race') return raceMs;
   return kind === 'record' ? simTimeMs : boardClockMs - (g.startClockMs ?? 0);
 }
 
@@ -63,7 +65,8 @@ export function ghostPoseAt(g: Ghost, timeMs: number, out: GhostPose = blank(g.b
     qx /= len; qy /= len; qz /= len; qw /= len;
     o.rot.x = qx; o.rot.y = qy; o.rot.z = qz; o.rot.w = qw;
     const cap = g.capturedAtMs[n];
-    if (cap === null) o.sink = 0;
+    if (a.gone) o.sink = 1;
+    else if (cap === null) o.sink = 0;
     else o.sink = Math.max(0, Math.min(1, (timeMs - cap) / CONFIG.sinkMs));
   }
   return out;

@@ -126,3 +126,14 @@ describe('ghost view', () => {
     expect(geoReleased).toBe(false);
   });
 });
+
+test('the race ghost: silver takes the rival colour, coloured balls keep theirs, no trail', () => {
+  const v = new GhostView(level, geo);
+  v.set(ghost, 'race');
+  const mats = v.balls().map((m) => m.material as THREE.MeshStandardMaterial);
+  expect(mats.map((m) => m.color.getHex())).toEqual([CONFIG.race.rivalColor, BALL_HEX.coral]);
+  for (const m of mats) expect(m.opacity).toBe(CONFIG.race.rivalOpacity);
+  v.set(ghost, 'record');
+  expect(mats[0]!.color.getHex()).toBe(CONFIG.ghost.record);
+  expect(mats[0]!.opacity).toBe(CONFIG.ghost.opacity);
+});
