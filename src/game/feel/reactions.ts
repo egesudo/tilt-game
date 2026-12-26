@@ -10,6 +10,9 @@ export type Cue = (
   | { kind: 'land'; floor: RollFloor; strength: number }
   | { kind: 'bumper' | 'goal' | 'skim' | 'reject' | 'trap' | 'fall' | 'checkpoint' | 'goalsUnlocked' | 'record' }
   | { kind: 'win'; stars: 1 | 2 | 3 }
+  /** Race (Plan 7b): a countdown beat (`go` on "Başla"), the rival's ball in, the rival's win. */
+  | { kind: 'count'; go: boolean }
+  | { kind: 'rivalGoal' | 'raceLost' }
 ) & { delayS?: number };
 
 export interface Reaction {

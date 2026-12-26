@@ -20,6 +20,8 @@ import { CREAM, CREAM_LOOK, levelLook, type Look } from './look/levelLook';
 import type { Settings } from './store/settings';
 import type { Keyframes } from '../levels/solutions';
 import { ScreenAwake } from './wakeLock';
+import { RaceReferee, type RacePhase, type RaceSignal } from './race/referee';
+import type { RivalRun } from './race/rival';
 
 const rad2deg = (r: number) => (r * 180) / Math.PI;
 
@@ -43,10 +45,14 @@ export class Game {
     quality: signal<RenderQuality>({ tier: 'high', dprCap: 3, effectiveDpr: 1, fxaa: false }),
     /** The fps that caused the latest quality step down (debug line). */
     lastDropFps: signal<number | null>(null),
-    /** The solution ghost's tilt in degrees (second dot on the gauge); null otherwise. */
+    /** The solution or race ghost's tilt in degrees (second dot on the gauge); null otherwise. */
     ghostTilt: signal<{ x: number; y: number } | null>(null),
     /** The backdrop as drawn now (the play screen's page colour follows it). */
     bg: signal<string>(CREAM),
+    /** Race (Plan 7b): the race clock, the countdown beat on screen and the phase; null outside a race. */
+    raceMs: signal(0),
+    countdown: signal<3 | 2 | 1 | 0 | null>(null),
+    racePhase: signal<RacePhase | null>(null),
   };
   readonly joystick = signal<JoystickView>({ active: false });
 
@@ -67,6 +73,9 @@ export class Game {
   private boardClock = 0;
   private ghost: { ghost: Ghost; kind: GhostKind; pose: GhostPose } | null = null;
   private readonly listeners = new Set<(e: SimEvent) => void>();
+  private referee: RaceReferee | null = null;
+  private rival: RivalRun | null = null;
+  private readonly raceListeners = new Set<(s: RaceSignal) => void>();
   private hudAcc = 0;
   private frames = 0;
   private fpsAcc = 0;
@@ -124,7 +133,9 @@ export class Game {
     this.autopilot = opts.autopilot ?? null;
     this.feel.setLevel(level, this.autopilot !== null);
     this.feel.frame(null);
-    this.recorder = this.autopilot ? null : new GhostRecorder(level);
+    this.referee = opts.race ? new RaceReferee() : null;
+    this.rival = null;
+    this.recorder = this.autopilot || opts.race ? null : new GhostRecorder(level);
     this.boardClock = 0;
     this.recorder?.sample(this.sim, 0);
     this.won = null;
@@ -138,6 +149,7 @@ export class Game {
     this.input.calibrate();
     this.hud.paused.value = false;
     this.pushHud();
+    this.pushRace();
     if (opts.still) {
       this.loop.stop();
       this.awake.disable();
@@ -190,6 +202,55 @@ export class Game {
     this.renderer.setGhost(ghost, kind);
     this.hud.ghostTilt.value = null;
     if (this.sim && !this.loop.running) this.renderer.render(this.sim, performance.now(), this.ghostPose());
+  }
+
+  /** The race's rival (after loadLevel with `race`): its tape plays as the race ghost. */
+  setRival(run: RivalRun): void {
+    if (!this.referee) return;
+    this.rival = run;
+    this.referee.setRival(run);
+    this.setGhost(run.ghost, 'race');
+  }
+
+  /** Leaves race mode: no referee, no rival ghost. */
+  endRace(): void {
+    this.referee = null;
+    this.rival = null;
+    if (this.ghost?.kind === 'race') this.setGhost(null, 'record');
+    this.pushRace();
+  }
+
+  onRace(cb: (s: RaceSignal) => void): () => void {
+    this.raceListeners.add(cb);
+    return () => this.raceListeners.delete(cb);
+  }
+
+  /** e2e: the race as the referee sees it; null outside a race. */
+  debugRace(): { phase: RacePhase; clockMs: number; finishMs: number | null } | null {
+    if (!this.referee) return null;
+    return { phase: this.referee.phase, clockMs: this.referee.clockMs, finishMs: this.rival?.finishMs ?? null };
+  }
+
+  private raceSignals(signals: RaceSignal[]): void {
+    for (const s of signals) {
+      if (s.type === 'count') this.feel.cue({ kind: 'count', go: s.n === 0 });
+      else if (s.type === 'rivalGoal') this.feel.cue({ kind: 'rivalGoal' });
+      else if (s.type === 'raceLost') this.feel.cue({ kind: 'raceLost' });
+      else if (s.type === 'playerRestart' && this.sim) {
+        // Only the player starts over, at once: no camera move, no panel, the race clock runs on.
+        this.sim.restart();
+        this.boardClock = 0;
+      }
+      for (const l of this.raceListeners) l(s);
+    }
+    if (signals.length) this.pushRace();
+  }
+
+  private pushRace(): void {
+    const r = this.referee;
+    this.hud.raceMs.value = r?.clockMs ?? 0;
+    this.hud.countdown.value = r?.countdown ?? null;
+    this.hud.racePhase.value = r?.phase ?? null;
   }
 
   /** Recording of the last won run (null until a win on this level). */
@@ -270,6 +331,12 @@ export class Game {
     const input = this.autopilot ? inputAt(this.autopilot, this.boardClock) : this.input.read(dt);
     const tapped = this.input.takeTap();
     if (!this.autopilot && (input.engaged || tapped)) this.renderer.cameraInput();
+    const referee = this.referee;
+    if (referee) {
+      this.raceSignals(referee.tick(dt * 1000, !this.renderer.cameraMoving));
+      // Before "Başla" and after the result the board holds still (the input is read and dropped).
+      if (referee.phase !== 'running') return;
+    }
     const events = sim.step(input);
     // The board clock stands still once the run is over, like the sim's own.
     if (events.some((e) => e.type === 'autoRestart')) this.boardClock = 0;
@@ -281,6 +348,7 @@ export class Game {
     }
     this.feel.onStep(events);
     for (const e of events) for (const l of this.listeners) l(e);
+    if (referee) this.raceSignals(referee.onSim(events));
     if (sim.status !== before) this.pushHud();
     this.hudAcc += dt;
     if (this.hudAcc >= 1 / CONFIG.hudHz) {
@@ -301,6 +369,7 @@ export class Game {
     if (Math.abs(prev.x - next.x) > 0.2 || Math.abs(prev.y - next.y) > 0.2) this.hud.tiltDeg.value = next;
     this.hud.source.value = this.input.activeSource;
     this.hud.speed.value = sim.maxBallSpeed();
+    if (this.referee) this.pushRace();
   }
 
   private draw(): void {
@@ -328,7 +397,7 @@ export class Game {
       this.joystick.value = j.active && this.input.activeSource === 'touch' ? { active: true, origin: j.origin, pos: j.pos } : { active: false };
     }
     const pose = this.ghostPose();
-    if (this.ghost?.kind === 'solution' && pose) {
+    if ((this.ghost?.kind === 'solution' || this.ghost?.kind === 'race') && pose) {
       const next = { x: rad2deg(pose.tilt.x), y: rad2deg(pose.tilt.y) };
       const prev = this.hud.ghostTilt.value;
       if (!prev || Math.abs(prev.x - next.x) > 0.2 || Math.abs(prev.y - next.y) > 0.2) this.hud.ghostTilt.value = next;
@@ -342,7 +411,7 @@ export class Game {
   private ghostPose(): GhostPose | null {
     if (!this.ghost || !this.sim) return null;
     const { ghost, kind, pose } = this.ghost;
-    return ghostPoseAt(ghost, ghostClockMs(ghost, kind, this.sim.timeMs, this.boardClock), pose);
+    return ghostPoseAt(ghost, ghostClockMs(ghost, kind, this.sim.timeMs, this.boardClock, this.referee?.clockMs ?? 0), pose);
   }
 
   private resize(): void {

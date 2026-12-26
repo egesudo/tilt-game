@@ -140,6 +140,14 @@ export function playCue(k: Kit, c: Cue, t: number): void {
       return win(k, c.stars, t);
     case 'record':
       return record(k, t);
+    case 'count':
+      if (!c.go) return tine(k, 84, t, 0.2);
+      tine(k, 91, t, 0.24);
+      return tine(k, 96, t + 0.08, 0.2);
+    case 'rivalGoal':
+      return knock(k, 0.25, 'small', t, 520);
+    case 'raceLost':
+      return thump(k, t, 300, 180, 0.18, 0.3);
   }
 }
 
@@ -150,6 +158,10 @@ export function cueLength(c: Cue): number {
       return c.surface === 'metal' ? 0.9 : 0.5;
     case 'land':
       return 0.4;
+    case 'count':
+    case 'rivalGoal':
+    case 'raceLost':
+      return 0.6;
     case 'win':
     case 'record':
       return 3;

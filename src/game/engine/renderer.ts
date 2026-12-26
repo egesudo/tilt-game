@@ -114,6 +114,11 @@ export class Renderer implements FeelFx {
     this.scene.add(this.boardGroup);
   }
 
+  /** True while a camera move (the open fly-in, a restart, the win) is under way. */
+  get cameraMoving(): boolean {
+    return this.cameraMoves.active;
+  }
+
   get quality(): RenderQuality {
     const effectiveDpr = Math.min(this.deviceDpr, this.dprCap);
     return { tier: this.tier, dprCap: this.dprCap, effectiveDpr, fxaa: needsFxaa(this.tier, effectiveDpr) };

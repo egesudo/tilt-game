@@ -86,6 +86,11 @@ export class FeelDirector {
     if (!this.demo) this.play({ kind: 'record', delayS: CONFIG.audio.recordDelayS });
   }
 
+  /** A cue outside the sim's own events (the race's countdown, rival and result sounds). */
+  cue(c: Cue): void {
+    if (!this.demo) this.play(c);
+  }
+
   preview(): void {
     this.play({ kind: 'knock', surface: 'wood', strength: 0.55 });
   }

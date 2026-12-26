@@ -11,6 +11,8 @@ export interface LoadOptions {
   menu?: boolean;
   /** "Sonraki": ease in from the look on screen. */
   fade?: boolean;
+  /** A race (Plan 7b): no recording; the referee holds the board still until "Başla". */
+  race?: boolean;
 }
 
 /** The input a keyframe script holds at `ms`: each keyframe lasts until the next. */
