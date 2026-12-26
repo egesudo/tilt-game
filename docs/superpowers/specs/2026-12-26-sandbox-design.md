@@ -98,13 +98,14 @@ Ekran taslağı (telefon, dikey):
 - Paylaşım kodu: `LevelData` → JSON → `lz-string` `compressToEncodedURIComponent`. Link `<site>/#lvl=<kod>`. Açılınca bölüm doğrudan oynanır, "Seviyelerime kaydet" düğmesi çıkar.
 - "Kod gir" penceresi kod da, tam link de kabul eder.
 - Gelen veri denetlenir ve temizlenir: 50 KB sınırı, şema denetimi; bozuk girdi asla çökertmez.
-- Yalnız doğrulanmış bölüm paylaşılabilir.
+- Yalnız doğrulanmış bölüm paylaşılabilir (arkadaştan gelen bölüm, kurucusu doğruladığı için bu sayılır; §6.2).
 - Şema sürümü korunur; ileride biçim değişirse eski linkler için `migrate()` vardır.
 
 ### 6.2 Onaylanan önerilerim
 - **Par:** doğrulama koşusundan hesaplanır: `timeSec = ceil(süre × 1.5)`, `moves = ceil(hamle × 1.5)` (oyunun kendi bölümlerindeki "botun yaklaşık 1,5 katı" kuralının aynısı). Kurucu daha iyi bir koşu yaparsa par yeniden hesaplanmaz; doğrulandığı andaki koşu esas alınır.
 - **Paylaş** düğmesi telefonun paylaşım menüsünü açar (`navigator.share`); yoksa link panoya kopyalanır ve "Link kopyalandı" yazar.
 - **Arkadaştan gelen bölüm** "Seviyelerim"de "Arkadaştan" etiketiyle durur. Düzenlemeye başlamak kişinin kendi kopyasını yaratır (yeni kimlik, doğrulama silinir); gelen bölüm olduğu gibi kalır.
+- **Gelen bölüm olduğu gibi iletilebilir** (kullanıcı kararı: "Olduğu gibi iletilsin"). Arkadaştan gelen bölümde de "Paylaş" düğmesi vardır; kurucu onu zaten doğrulamıştı. İletilen veri, gelen verinin aynısıdır (aynı kimlik, aynı par). Gelen bölüm düzenlenirse kopyası kişinin kendi bölümü olur ve yeniden doğrulanmadan paylaşılamaz.
 - **Arkadaşın bölümünde** yıldızlar (kurucunun parıyla) ve rekor hayaleti çalışır; yarış ve "Nasıl yapılır?" yoktur. Sonuç panelinde "Sonraki" yerine "Seviyelerime kaydet" (kaydedilmemişse) ve "Seviyelerim" vardır.
 - **İlk kez açan** biri linke tıklarsa 1. bölüm yerine gelen bölüm açılır.
 - **Bozuk link:** "Bu bölüm açılamadı" yazan bir kart ve menüye dönüş düğmesi.
