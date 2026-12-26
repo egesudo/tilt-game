@@ -265,6 +265,29 @@ Yıldız alan iyi bir oyuncu Zor'u yener.
 - d. Kupa sevindirici mi?
 - e. Kare hızı yarışta da aynı mı?
 
+### 5.5 Güncelleme (2026-12-26): bugünkü oyuna göre
+
+Plan 7c (Parkur), Plan 8 (sade görünüm, Parkur 2) ve mekânların kaldırılması bu bölümden sonra geldi. §5.1–5.4 aşağıdaki değişikliklerle geçerlidir; çelişkide bu alt bölüm kazanır.
+
+**Kapsam (kullanıcı kararı):** yarış 5 dünyanın 50 bölümünün tamamını kapsar; Parkur 1 ve 2 dahildir. Lab bölümleri yarışta yoktur.
+
+**Mekân yok:**
+- Yarış seviyesi normal açılış kamerasıyla açılır.
+- Renkler normal oyundaki gibidir: bölümün kendi arka planı, Parkur'da krem zemin ve yol rengi.
+- §5.1/8'deki "mekân açılışı" maddesi düşer; yarış yıldız, en iyi süre, oyuncu hayaleti ve kilit açmayı yine değiştirmez.
+
+**Düşme (Parkur):**
+- Oyuncu yoldan düşerse tuzaktaki gibi yalnız oyuncu anında baştan başlar; yarış saati durmaz. Normal oyundaki başarısız paneli yarışta çıkmaz.
+- Rakibin koşusunda düşme de bir hatadır: rakip insan gibi baştan başlar.
+- Rakip hayaleti düşerken görünür biçimde aşağı iner, sonra başlangıçta yeniden belirir (ışınlanma gibi görünmemesi için kısa bir kaybolma ile).
+
+**Hareketli engeller (2-6…2-10, 5-7…5-9):**
+- Zamanı uzatılmış bir koşu, blok ya da kolla zamanlaması bozulduğu için sık hata yapar. Bu kabul edilir: hatalar ve üst sınır §5.2'deki gibi işler.
+- Yedek koşu da simülasyonda doğrulanır. Benim kararım: yedek, botun kayıtlı çözümünü değiştirmeden oynar ama başına bir "düşünme" beklemesi koyar. Bekleme, hedef süreye en yakın ve simülasyonda kazanan değer olarak 0,1 sn adımlarla aranır. Hiçbiri kazanmazsa beklemesiz çözüm oynar.
+- Her üretilen koşu (insanlaştırılmış ya da yedek) oyuncuya verilmeden önce simülasyonda sonuna kadar oynatılır; sonucu (kazandı, hatalar) koşuyla birlikte gelir.
+
+**Rakip çözümleri:** dünya 4–5'in çözümleri kapalı döngü pilotla üretildi ama `solutions.json` içinde aynı anahtar kare biçimindedir; rakip bunları diğerleri gibi kullanır.
+
 ## 6. Hedef dışı ve karşı-hedefler
 
 **Hedef dışı**
