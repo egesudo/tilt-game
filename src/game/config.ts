@@ -122,6 +122,35 @@ export const CONFIG = {
     /** Menu demo: a level still running after this (the script drifted on this device) is skipped. */
     demoMaxMs: 30_000,
   },
+  // Race against a rival (Plan 7b; spec 2026-12-25 §5)
+  race: {
+    /** Rival target finish = star time × pace. */
+    pace: { easy: 1.7, medium: 1.3, hard: 1.0 },
+    /** Each solution key moves by up to this much (ms). */
+    jitterMs: { easy: 200, medium: 140, hard: 80 },
+    /** Chance per key change of a short hesitation (zero tilt held). */
+    hesitateChance: { easy: 0.35, medium: 0.2, hard: 0.08 },
+    /** Uniform range of one hesitation (ms). */
+    hesitateMs: [250, 700] as [number, number],
+    /** The ghost is hidden this long between a mistake and the next attempt. */
+    restartGapMs: 700,
+    /** A run longer than target × this is regenerated. */
+    capFactor: 2,
+    maxRuns: 6,
+    /** An error-free run ends within ±this share of the target. */
+    cleanBand: 0.15,
+    /** Fallback: the "thinking" wait is searched in these steps, up to this far above its start value. */
+    waitStepMs: 100,
+    waitSearchMs: 10_000,
+    /** One attempt longer than this counts as a mistake. */
+    maxAttemptMs: 40_000,
+    countdownStepMs: 1000,
+    /** "Rakip hazırlanıyor" shows when the rival takes longer than this. */
+    prepareHintMs: 300,
+    rivalColor: 0xff8a00,
+    rivalOpacity: 0.5,
+  },
+
   ghost: {
     opacity: 0.35,
     /** Silver ball of the personal-best ghost (--ghost token). */
