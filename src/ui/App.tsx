@@ -10,6 +10,7 @@ import { isWorldUnlocked, type World } from '../game/rules/unlock';
 import { loadProgress, recordResult, saveProgress, type Progress } from '../game/store/progress';
 import { loadRace, saveRace, withLast, type RaceState } from '../game/store/race';
 import { RaceSelect } from './screens/RaceSelect';
+import { RaceRun } from './race/RaceRun';
 import { loadSettings, saveSettings, type Settings } from '../game/store/settings';
 import { addFailure, clearFailures, countsAsFailure, loadFailures } from '../game/store/failures';
 import { GhostStore, idbBackend } from '../game/store/ghosts';
@@ -131,6 +132,8 @@ export function App() {
   const nextLocked = !!nextEntry && nextEntry.world !== entry.world && !LAB_MODE && !isWorldUnlocked(WORLDS, nextEntry.world, progress);
   const canAdvance = !!nextEntry && !nextLocked;
   const onLevel = route.name === 'level';
+  /** A race (Plan 7b): its own HUD, result and pause menu. */
+  const raceEntry = route.name === 'raceLevel' ? ENTRIES.find((e) => e.level.id === route.id) : undefined;
 
   const showHint = (text: () => string, ms: number, overResult = false) => {
     hintOver.value = overResult;
@@ -307,6 +310,14 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!game || e.repeat) return;
+      if (raceEntry) {
+        // Escape pauses a race that is still on; once it is over, it leaves.
+        const ph = game.hud.racePhase.value;
+        if (e.code !== 'Escape') return;
+        if (ph === 'won' || ph === 'lost') back();
+        else game.hud.paused.value ? game.resume() : game.pause();
+        return;
+      }
       if (!onLevel) {
         if (e.code === 'Escape' && route.name !== 'menu') back();
         return;
@@ -350,7 +361,19 @@ export function App() {
             onRestart={restart}
           />
         )}
-        {game && onLevel && <Joystick view={game.joystick} />}
+        {game && (onLevel || raceEntry) && <Joystick view={game.joystick} />}
+        {game && raceEntry && (
+          <RaceRun
+            game={game}
+            level={raceEntry.level}
+            code={raceEntry.code}
+            difficulty={race.last}
+            race={race}
+            onRace={changeRace}
+            onHarder={(d) => changeRace(withLast(race, d))}
+            onLevels={back}
+          />
+        )}
 
         {hud && onLevel && (status === 'won' || status === 'failed') && (
           <ResultOverlay
@@ -381,7 +404,7 @@ export function App() {
             onExit={back}
           />
         )}
-        {onLevel && askMotion.value && (
+        {(onLevel || raceEntry) && askMotion.value && (
           <MotionPermission
             onEnable={async () => {
               askMotion.value = false;
